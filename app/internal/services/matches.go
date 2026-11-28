@@ -123,6 +123,18 @@ type MatchService struct {
 	// tick sends. Nil unless main.go wires one in, so tests and the cmd/
 	// tools are unaffected.
 	Notifier MatchEventNotifier
+	// ScheduleChanged is called after every committed write that can move
+	// when a time-driven notification falls due (a match created, deleted,
+	// or its roster or score saved), so the notifications tick reads the
+	// database again (NotificationService.InvalidateSchedule). Nil unless
+	// main.go wires it in.
+	ScheduleChanged func()
+}
+
+func (s *MatchService) scheduleChanged() {
+	if s.ScheduleChanged != nil {
+		s.ScheduleChanged()
+	}
 }
 
 // MatchEventNotifier is told, after the save has committed, that a match's
@@ -184,6 +196,7 @@ func (s *MatchService) CreateMatch(spec MatchSpec, groupID uuid.UUID) (uuid.UUID
 		if result.Error != nil {
 			return uuid.Nil, result.Error
 		}
+		s.scheduleChanged()
 		return match.ID, nil
 	}
 
@@ -199,6 +212,7 @@ func (s *MatchService) CreateMatch(spec MatchSpec, groupID uuid.UUID) (uuid.UUID
 	if err != nil {
 		return uuid.Nil, err
 	}
+	s.scheduleChanged()
 	return match.ID, nil
 }
 
@@ -688,7 +702,7 @@ func (s *MatchService) registrationCount(matchID uuid.UUID) (int, error) {
 // MatchRegistration and MatchVote rows are cleaned up in the same transaction
 // too — see the comments below for why nothing forces that one.
 func (s *MatchService) DeleteMatch(matchID, groupID uuid.UUID) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.Transaction(func(tx *gorm.DB) error {
 		var match models.Match
 		if err := tx.Select("id").Clauses(clause.Locking{Strength: "UPDATE"}).
 			First(&match, "id = ? AND group_id = ?", matchID, groupID).Error; err != nil {
@@ -720,6 +734,13 @@ func (s *MatchService) DeleteMatch(matchID, groupID uuid.UUID) error {
 		}
 		return tx.Delete(&models.Match{}, "id = ?", matchID).Error
 	})
+	if err != nil {
+		return err
+	}
+	// A deleted match owes nothing: the tick would only have found nothing
+	// to send at its old due time, but the schedule is kept exact.
+	s.scheduleChanged()
+	return nil
 }
 
 // UpdateMatch rewrites the roster and goal counts of one match, as a diff
@@ -855,6 +876,9 @@ func (s *MatchService) UpdateMatch(matchID, groupID uuid.UUID, teams []models.Te
 	if err != nil {
 		return err
 	}
+	// The roster decides whether predictions can open or settle, and the
+	// first score save starts the predictions_settled clock.
+	s.scheduleChanged()
 
 	if s.Notifier != nil {
 		after := make(map[uuid.UUID]uuid.UUID)

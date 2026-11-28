@@ -64,7 +64,7 @@ func motmAnnounceDue(match models.Match, now time.Time) bool {
 // motmAnnounceDue). Candidates are narrowed in SQL by date, one to four
 // days back in Rome (a scheduled match is due the day after it was played,
 // one without a kick-off two days after), then checked exactly.
-func (s *NotificationService) tickMotm(now time.Time) (int, error) {
+func (s *NotificationService) tickMotm(now time.Time, result *TickResult) error {
 	today := now.In(motmLocation)
 	from := time.Date(today.Year(), today.Month(), today.Day()-4, 0, 0, 0, 0, time.UTC)
 	to := time.Date(today.Year(), today.Month(), today.Day()-1, 0, 0, 0, 0, time.UTC)
@@ -72,9 +72,8 @@ func (s *NotificationService) tickMotm(now time.Time) (int, error) {
 	if err := s.DB.
 		Where("date >= ? AND date <= ? AND motm_notified_at IS NULL", models.Date(from), models.Date(to)).
 		Find(&closed).Error; err != nil {
-		return 0, err
+		return err
 	}
-	sent := 0
 	for _, match := range closed {
 		if !motmAnnounceDue(match, now) {
 			continue
@@ -82,13 +81,14 @@ func (s *NotificationService) tickMotm(now time.Time) (int, error) {
 		ok, err := s.notifyMotm(match, now)
 		if err != nil {
 			log.Printf("[push] man-of-the-match notification for match %s failed: %v", match.ID, err)
+			result.retry = true
 			continue
 		}
 		if ok {
-			sent++
+			result.MotmAnnounced++
 		}
 	}
-	return sent, nil
+	return nil
 }
 
 // notifyMotm tells the Man of the Match winners (ComputeMotmWinners, ties

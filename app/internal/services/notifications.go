@@ -53,7 +53,9 @@ import (
 // every minute with Authorization: Bearer <NOTIFICATIONS_TICK_SECRET>,
 // which runs Tick. Each match records when each of the time-driven ones went
 // out, so however many ticks see it, it is sent once, and a tick that runs
-// late still sends what is due.
+// late still sends what is due. The route calls TickIfDue, which skips the
+// database entirely until the next notification is due, so Neon can suspend
+// between notifications (notifications_schedule.go).
 //
 // Every player can subscribe (models.FeaturePushNotifications is launched,
 // see models.LaunchedFeatures), and each can turn any of them off
@@ -195,6 +197,9 @@ type NotificationService struct {
 	// goroutine, so an admin saving a roster never waits on push services;
 	// tests replace it to run inline.
 	Dispatch func(func())
+	// schedule is what TickIfDue remembers about the next notification due
+	// (notifications_schedule.go).
+	schedule tickSchedule
 }
 
 func NewNotificationService(db *gorm.DB, sender PushSender, matches *MatchService) *NotificationService {
@@ -505,8 +510,11 @@ func (s *NotificationService) rosterSaved(event RosterSavedEvent, now time.Time)
 	// The first save that places anyone starts the predictions_open clock
 	// (see PredictionsOpenDelay). Later saves only move players: they still
 	// tell them, but the clock keeps its first value.
-	if _, err := s.claim(match.ID, "team_assigned_notified_at", now); err != nil {
+	if claimed, err := s.claim(match.ID, "team_assigned_notified_at", now); err != nil {
 		log.Printf("[push] could not record the first team notification for match %s: %v", match.ID, err)
+	} else if claimed {
+		// predictions_open now falls due PredictionsOpenDelay from here.
+		s.InvalidateSchedule()
 	}
 	s.send(match.GroupID, messages)
 	return nil
@@ -660,6 +668,13 @@ type TickResult struct {
 	KickoffReminders   int `json:"kickoff_reminders"`
 	PredictionsSettled int `json:"predictions_settled"`
 	MotmAnnounced      int `json:"motm_announced"`
+	// Skipped is set by TickIfDue when nothing could be due, so the tick
+	// answered without querying the database.
+	Skipped bool `json:"skipped,omitempty"`
+	// retry is set when a match that was due could not be read, so it was
+	// left unclaimed for the next tick: TickIfDue then keeps no due time and
+	// the next tick runs in full, as every tick did before it.
+	retry bool
 }
 
 // Tick sends every time-driven notification that is due at now. Each type is
@@ -677,11 +692,7 @@ func (s *NotificationService) Tick(now time.Time) (TickResult, error) {
 		{PushTypePredictionsOpen, func() error { return s.tickPredictionsOpen(now, &result) }},
 		{PushTypePredictionsSettled, func() error { return s.tickPredictionsSettled(now, &result) }},
 		{PushTypeKickoffReminder, func() error { return s.tickKickoffReminders(now, &result) }},
-		{PushTypeMotmAnnounced, func() error {
-			sent, err := s.tickMotm(now)
-			result.MotmAnnounced = sent
-			return err
-		}},
+		{PushTypeMotmAnnounced, func() error { return s.tickMotm(now, &result) }},
 	}
 	var errs []error
 	for _, step := range steps {
@@ -733,6 +744,7 @@ func (s *NotificationService) tickPredictionsOpen(now time.Time, result *TickRes
 		sent, err := s.notifyPredictionsOpen(match, now)
 		if err != nil {
 			log.Printf("[push] predictions-open notification for match %s failed: %v", match.ID, err)
+			result.retry = true
 			continue
 		}
 		if sent {
@@ -757,6 +769,7 @@ func (s *NotificationService) tickPredictionsSettled(now time.Time, result *Tick
 		sent, err := s.notifyPredictionsSettled(match, now)
 		if err != nil {
 			log.Printf("[push] predictions-settled notification for match %s failed: %v", match.ID, err)
+			result.retry = true
 			continue
 		}
 		if sent {

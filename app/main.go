@@ -84,10 +84,16 @@ func main() {
 	}
 	notificationService := services.NewNotificationService(db, pushSender, matchService)
 	matchService.Notifier = notificationService
+	// Writes that can move a notification's due time make the next tick read
+	// the database again; between them the tick queries nothing, so Neon can
+	// suspend (services/notifications_schedule.go).
+	matchService.ScheduleChanged = notificationService.InvalidateSchedule
 	authService.Notifier = notificationService
 	notificationHandler := handlers.NewNotificationHandler(notificationService, vapidPublicKey, os.Getenv("NOTIFICATIONS_TICK_SECRET"))
 	matchHandler := handlers.NewMatchHandler(matchService, groupMembershipService)
-	matchRegistrationHandler := handlers.NewMatchRegistrationHandler(services.NewMatchRegistrationService(db))
+	matchRegistrationService := services.NewMatchRegistrationService(db)
+	matchRegistrationService.ScheduleChanged = notificationService.InvalidateSchedule
+	matchRegistrationHandler := handlers.NewMatchRegistrationHandler(matchRegistrationService)
 	matchVoteHandler := handlers.NewMatchVoteHandler(services.NewMatchVoteService(db))
 	matchPredictionHandler := handlers.NewMatchPredictionHandler(services.NewMatchPredictionService(db, matchService))
 	standingsHandler := handlers.NewStandingsHandler(services.NewStandingsService(db, groupMembershipService), groupMembershipService)

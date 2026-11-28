@@ -136,14 +136,16 @@ func writePreferenceError(c *gin.Context, err error) {
 // Tick sends the time-driven notifications that are due. cron-job.org calls
 // POST https://api.agoran.app/internal/notifications/tick every
 // minute with `Authorization: Bearer <NOTIFICATIONS_TICK_SECRET>`, compared
-// in constant time; anything else is a 401 that says nothing more.
+// in constant time; anything else is a 401 that says nothing more. Until the
+// next notification is due it answers {"skipped": true} without querying the
+// database, so Neon can suspend between notifications (TickIfDue).
 func (h *NotificationHandler) Tick(c *gin.Context) {
 	token, found := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !found || h.TickSecret == "" || subtle.ConstantTimeCompare([]byte(token), []byte(h.TickSecret)) != 1 {
 		c.JSON(http.StatusUnauthorized, messageBody("unauthorized"))
 		return
 	}
-	result, err := h.Service.Tick(time.Now())
+	result, err := h.Service.TickIfDue(time.Now())
 	if err != nil {
 		// Still a 500, so the scheduler reports it, but every other step ran:
 		// sent says what went out anyway.

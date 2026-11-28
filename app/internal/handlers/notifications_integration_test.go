@@ -73,6 +73,11 @@ func TestNotificationRoutes_Integration(t *testing.T) {
 	if rec := sendJSON(router, http.MethodPost, "/internal/notifications/tick", "Bearer tick-secret", nil); rec.Code != http.StatusOK {
 		t.Errorf("tick with the secret = %d %s, want 200", rec.Code, rec.Body.String())
 	}
+	// The first tick worked out the next due time; until then the route
+	// answers without reading the database (NotificationService.TickIfDue).
+	if rec := sendJSON(router, http.MethodPost, "/internal/notifications/tick", "Bearer tick-secret", nil); rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"skipped":true`)) {
+		t.Errorf("second tick = %d %s, want 200 skipped", rec.Code, rec.Body.String())
+	}
 }
 
 func preferenceBody(t *testing.T, rec *httptest.ResponseRecorder) map[string]bool {
