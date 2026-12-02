@@ -297,7 +297,7 @@ import { POSITIONS, normalizePositions } from '@/services/v2Positions';
 import { apiErrorMessage } from '@/services/apiError';
 import { actionErrorMessage } from '@/services/v2Match';
 import AppToast from '@/components/AppToast.vue';
-import { getPushState, enablePush, disablePush, PUSH_STATE, PUSH_FEATURE } from '@/services/pushNotifications';
+import { getPushState, enablePush, disablePush, checkPushOnLoad, PUSH_STATE, PUSH_FEATURE } from '@/services/pushNotifications';
 import { getInstallTracker, INSTALL_STATE, PWA_INSTALL_FEATURE } from '@/services/pwaInstall';
 import { buildGroupInviteShareText } from '@/services/shareMessages';
 import InvitationV2 from './InvitationV2.vue';
@@ -605,6 +605,9 @@ export default {
         } else {
           this.seasons = Array.isArray(profile.Seasons) ? profile.Seasons : [];
         }
+        // A lost subscription may be being put back (App.vue): wait for it so
+        // the switch doesn't read "off" in the meantime.
+        await checkPushOnLoad(true);
         this.pushState = await getPushState().catch(() => PUSH_STATE.UNSUPPORTED);
         this.syncChrome();
         if (this.page === 'settings') await this.loadSettings();

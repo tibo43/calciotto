@@ -15,7 +15,8 @@ vi.mock('@/services/api', () => ({
   getSessionKey: vi.fn(),
   completeGuide: vi.fn(),
   logoutSession: vi.fn(),
-  clearToken: vi.fn()
+  clearToken: vi.fn(),
+  getToken: vi.fn(() => 'token')
 }));
 
 vi.mock('@/services/playerLocale', () => ({
@@ -36,7 +37,7 @@ vi.mock('@/services/theme', () => ({
 
 vi.mock('@/services/pushNotifications', () => ({
   disablePushOnLogout: vi.fn(() => Promise.resolve()),
-  stopPushIfAppUninstalled: vi.fn(() => Promise.resolve(false))
+  checkPushOnLoad: vi.fn(() => Promise.resolve())
 }));
 
 const mountAt = async (path) => {

@@ -72,11 +72,11 @@ import PlayerGuide from '@/components/PlayerGuide.vue';
 import { messageKey, showText } from '@/i18n';
 import GearLink from '@/components/v2/GearLink.vue';
 import LocaleSaveErrorToast from '@/components/LocaleSaveErrorToast.vue';
-import { clearToken, completeGuide, getSessionKey, logoutSession } from '@/services/api';
+import { clearToken, completeGuide, getSessionKey, getToken, logoutSession } from '@/services/api';
 import { clearActiveGroupId, clearMyGroupsCache } from '@/services/activeGroup';
 import { syncThemeColorMeta, prefersDarkTheme } from '@/services/theme';
 import { resetSavedLocale, syncSavedLocale } from '@/services/playerLocale';
-import { disablePushOnLogout, stopPushIfAppUninstalled } from '@/services/pushNotifications';
+import { checkPushOnLoad, disablePushOnLogout } from '@/services/pushNotifications';
 import {
   knownFeatureStatus, loadFeatureStatus, rememberGuideCompletion, resetFeatureStatus
 } from '@/services/featureStatus';
@@ -160,10 +160,11 @@ export default {
     this.syncLocale();
   },
   mounted() {
-    // Android keeps an uninstalled app's notifications going through Chrome;
-    // this turns them off when the site is opened again in a tab (see
-    // stopPushIfAppUninstalled). Fire and forget: it never blocks the page.
-    stopPushIfAppUninstalled();
+    // Android keeps an uninstalled app's notifications going through Chrome,
+    // and Chrome can drop a subscription on its own: checkPushOnLoad turns
+    // the first off and, signed in, puts the second back. Fire and forget:
+    // it never blocks the page.
+    checkPushOnLoad(Boolean(getToken()));
 
     syncThemeColorMeta(this.isDarkMode);
   },

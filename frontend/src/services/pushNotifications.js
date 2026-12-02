@@ -65,20 +65,102 @@ export async function getPushState(win = window) {
   return isStandalone(win) ? PUSH_STATE.OFF : PUSH_STATE.NEEDS_INSTALL;
 }
 
-// Re-sends this device's subscription when it is on. The backend may have
-// dropped it (it expired, or another account subscribed this browser since),
-// and the upsert is harmless otherwise. Best effort: the card shows "on"
-// either way, since the browser side is.
-export async function resyncPushSubscription(win = window) {
+// --- Keeping a device subscribed ------------------------------------------
+// Chrome can drop a subscription on its own (the push service then answers
+// the backend's next send with 410 and the row is deleted), and nothing tells
+// the page: Chrome does not fire `pushsubscriptionchange`. The player only
+// finds out when the switch reads "off" days later. So the app remembers, on
+// this device, that the player turned notifications on (WANTED_KEY), and on
+// each signed-in page load puts a lost subscription back, as long as the
+// permission is still granted (subscribing again then needs no click). A
+// permission Chrome took back can't be restored without the player: the
+// switch shows "off" and turning it on asks again.
+//
+// The flag only goes away when the app itself turns notifications off (the
+// switch, logout, a lost session, the uninstalled-app check), so a player who
+// turned them off is never subscribed again behind their back.
+const WANTED_KEY = 'calciotto-push-wanted';
+// Re-sending a subscription that is still there is a write per page load;
+// once a day is enough to repair a backend row lost some other way.
+const SYNCED_KEY = 'calciotto-push-synced-at';
+const RESYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function readStorage(win, key) {
   try {
-    const registration = await registrationOf(win);
-    const subscription = registration && await registration.pushManager.getSubscription();
-    if (subscription) {
-      await savePushSubscription(subscription.toJSON());
-    }
-  } catch (error) {
-    console.error('Could not re-send the push subscription:', error);
+    return win.localStorage.getItem(key);
+  } catch {
+    return null;
   }
+}
+
+function writeStorage(win, key, value) {
+  try {
+    if (value === null) win.localStorage.removeItem(key);
+    else win.localStorage.setItem(key, value);
+  } catch {
+    // Private mode or blocked storage: restoring just stays inactive.
+  }
+}
+
+function rememberWanted(win, wanted) {
+  writeStorage(win, WANTED_KEY, wanted ? 'on' : null);
+  if (!wanted) writeStorage(win, SYNCED_KEY, null);
+}
+
+async function save(win, subscription, reason) {
+  await savePushSubscription({ ...subscription.toJSON(), reason });
+  writeStorage(win, SYNCED_KEY, String(Date.now()));
+}
+
+// Called on a signed-in page load (App.vue), after the uninstalled-app check.
+// Resolves to 'restored' when it subscribed this device again, 'resynced'
+// when it re-sent a subscription that was still there, else null. Never
+// throws: it must not get in the way of the page.
+export async function restorePushSubscription(win = window) {
+  try {
+    if (!('PushManager' in win) || !('Notification' in win)) return null;
+    const registration = await registrationOf(win);
+    if (!registration) return null;
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      // Subscribed before this flag existed: it was turned on, so remember it.
+      rememberWanted(win, true);
+      const syncedAt = Number(readStorage(win, SYNCED_KEY));
+      if (syncedAt && Date.now() - syncedAt < RESYNC_INTERVAL_MS) return null;
+      await save(win, subscription, 'resync');
+      return 'resynced';
+    }
+    if (readStorage(win, WANTED_KEY) !== 'on' || win.Notification.permission !== 'granted') {
+      return null;
+    }
+    const publicKey = await getPushPublicKey();
+    if (!publicKey) return null;
+    const restored = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey)
+    });
+    await save(win, restored, 'restore');
+    return 'restored';
+  } catch (error) {
+    console.error('Could not restore the push subscription:', error);
+    return null;
+  }
+}
+
+// The page-load checks, once per page load and in this order: the
+// uninstalled-app check first, so a device it just turned off isn't
+// subscribed again; then, signed in, a lost subscription is put back. Shared
+// by App.vue and the profile, so the switch waits for a restore in progress
+// instead of reading "off" meanwhile. Never throws.
+let loadCheck;
+export function checkPushOnLoad(signedIn, win = window) {
+  if (!loadCheck) {
+    loadCheck = (async () => {
+      const stopped = await stopPushIfAppUninstalled(win).catch(() => false);
+      if (!stopped && signedIn) await restorePushSubscription(win);
+    })();
+  }
+  return loadCheck;
 }
 
 // Must run from a click: browsers only show the permission prompt for a user
@@ -97,7 +179,8 @@ export async function enablePush(win = window) {
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(publicKey)
   });
-  await savePushSubscription(subscription.toJSON());
+  await save(win, subscription, 'enable');
+  rememberWanted(win, true);
   return PUSH_STATE.ON;
 }
 
@@ -105,6 +188,7 @@ export async function enablePush(win = window) {
 // still subscribed and the card still says so, rather than the backend
 // keeping a subscription the device has thrown away.
 export async function disablePush(win = window) {
+  rememberWanted(win, false);
   const registration = await registrationOf(win);
   const subscription = registration && await registration.pushManager.getSubscription();
   if (subscription) {
@@ -119,6 +203,7 @@ export async function disablePush(win = window) {
 // then answers the backend's next send with "gone", and the backend deletes
 // its row on its own (NotificationService.send). Never throws.
 export async function forgetPushOnThisBrowser(win = window) {
+  rememberWanted(win, false);
   try {
     const registration = await registrationOf(win);
     const subscription = registration && await registration.pushManager.getSubscription();
