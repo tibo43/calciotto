@@ -177,6 +177,12 @@ type PushSubscriptionInput struct {
 		P256dh string `json:"p256dh"`
 		Auth   string `json:"auth"`
 	} `json:"keys"`
+	// Reason says why the frontend is sending it (pushNotifications.js):
+	// "enable" (the player turned them on), "restore" (Chrome had dropped
+	// the subscription and the app put it back, permission still granted) or
+	// "resync" (the daily re-send of a live one). Only logged, so a lost
+	// subscription can be told apart from one the player turned back on.
+	Reason string `json:"reason"`
 }
 
 // PushSender delivers one encrypted payload to one subscription. It returns

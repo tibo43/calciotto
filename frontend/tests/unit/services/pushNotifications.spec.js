@@ -1,6 +1,6 @@
 import {
   PUSH_STATE, getPushState, enablePush, disablePush, urlBase64ToUint8Array,
-  disablePushOnLogout, forgetPushOnThisBrowser, stopPushIfAppUninstalled
+  disablePushOnLogout, forgetPushOnThisBrowser, stopPushIfAppUninstalled, restorePushSubscription
 } from '@/services/pushNotifications';
 import { getPushPublicKey, savePushSubscription, deletePushSubscription } from '@/services/api';
 
@@ -35,7 +35,8 @@ function fakeWindow({
     Notification: { permission, requestPermission: vi.fn(() => Promise.resolve(permission)) },
     localStorage: {
       getItem: (key) => (key in storage ? storage[key] : null),
-      setItem: (key, value) => { storage[key] = value; }
+      setItem: (key, value) => { storage[key] = value; },
+      removeItem: (key) => { delete storage[key]; }
     }
   };
   // undefined: the browser has no getInstalledRelatedApps at all.
@@ -83,7 +84,14 @@ describe('enablePush', () => {
     const { win, pushManager } = fakeWindow({ permission: 'granted' });
     await expect(enablePush(win)).resolves.toBe(PUSH_STATE.ON);
     expect(pushManager.subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: new Uint8Array([1, 2, 3]) });
-    expect(savePushSubscription).toHaveBeenCalledWith({ endpoint: 'https://push.test/new', keys: { p256dh: 'k', auth: 'a' } });
+    expect(savePushSubscription).toHaveBeenCalledWith({ endpoint: 'https://push.test/new', keys: { p256dh: 'k', auth: 'a' }, reason: 'enable' });
+  });
+
+  it('remembers on this device that notifications were turned on', async () => {
+    getPushPublicKey.mockResolvedValue('AQID');
+    const storage = {};
+    await enablePush(fakeWindow({ permission: 'granted', storage }).win);
+    expect(storage['calciotto-push-wanted']).toBe('on');
   });
 
   it('stops at a refused permission without subscribing', async () => {
@@ -106,6 +114,65 @@ describe('disablePush', () => {
     await expect(disablePush(fakeWindow({ subscription }).win)).resolves.toBe(PUSH_STATE.OFF);
     expect(deletePushSubscription).toHaveBeenCalledWith('https://push.test/old');
     expect(order).toEqual(['backend', 'browser']);
+  });
+});
+
+describe('restorePushSubscription', () => {
+  const live = () => ({
+    endpoint: 'https://push.test/live',
+    toJSON: () => ({ endpoint: 'https://push.test/live', keys: { p256dh: 'k', auth: 'a' } })
+  });
+
+  it('puts back a subscription Chrome dropped while the permission is still granted', async () => {
+    getPushPublicKey.mockResolvedValue('AQID');
+    const storage = { 'calciotto-push-wanted': 'on' };
+    const { win, pushManager } = fakeWindow({ standalone: true, permission: 'granted', storage });
+    await expect(restorePushSubscription(win)).resolves.toBe('restored');
+    expect(pushManager.subscribe).toHaveBeenCalledWith({ userVisibleOnly: true, applicationServerKey: new Uint8Array([1, 2, 3]) });
+    expect(savePushSubscription).toHaveBeenCalledWith({ endpoint: 'https://push.test/new', keys: { p256dh: 'k', auth: 'a' }, reason: 'restore' });
+  });
+
+  it('never subscribes a device whose player did not turn notifications on', async () => {
+    const { win, pushManager } = fakeWindow({ standalone: true, permission: 'granted' });
+    await expect(restorePushSubscription(win)).resolves.toBeNull();
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('leaves it to the player once Chrome has taken the permission back', async () => {
+    for (const permission of ['default', 'denied']) {
+      const { win, pushManager } = fakeWindow({ standalone: true, permission, storage: { 'calciotto-push-wanted': 'on' } });
+      await expect(restorePushSubscription(win)).resolves.toBeNull();
+      expect(pushManager.subscribe).not.toHaveBeenCalled();
+    }
+  });
+
+  it('stops wanting them once the app turns them off, so they are not put back', async () => {
+    deletePushSubscription.mockResolvedValue();
+    const storage = { 'calciotto-push-wanted': 'on' };
+    const subscription = { endpoint: 'https://push.test/old', unsubscribe: vi.fn(() => Promise.resolve(true)) };
+    await disablePush(fakeWindow({ subscription, storage }).win);
+    expect(storage['calciotto-push-wanted']).toBeUndefined();
+
+    const lost = { 'calciotto-push-wanted': 'on' };
+    await forgetPushOnThisBrowser(fakeWindow({ subscription, storage: lost }).win);
+    expect(lost['calciotto-push-wanted']).toBeUndefined();
+  });
+
+  it('re-sends a live subscription at most once a day, and remembers it was wanted', async () => {
+    const storage = {};
+    const { win } = fakeWindow({ standalone: true, permission: 'granted', subscription: live(), storage });
+    await expect(restorePushSubscription(win)).resolves.toBe('resynced');
+    expect(savePushSubscription).toHaveBeenCalledWith({ endpoint: 'https://push.test/live', keys: { p256dh: 'k', auth: 'a' }, reason: 'resync' });
+    expect(storage['calciotto-push-wanted']).toBe('on');
+
+    await expect(restorePushSubscription(win)).resolves.toBeNull();
+    expect(savePushSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it('never throws, so it cannot break the page', async () => {
+    getPushPublicKey.mockRejectedValue(new Error('offline'));
+    const { win } = fakeWindow({ standalone: true, permission: 'granted', storage: { 'calciotto-push-wanted': 'on' } });
+    await expect(restorePushSubscription(win)).resolves.toBeNull();
   });
 });
 

@@ -37,7 +37,8 @@ vi.mock('@/services/api', () => ({
 
 vi.mock('@/services/pushNotifications', async (importOriginal) => ({
   ...(await importOriginal()),
-  getPushState: vi.fn(() => Promise.resolve('off'))
+  getPushState: vi.fn(() => Promise.resolve('off')),
+  checkPushOnLoad: vi.fn(() => Promise.resolve())
 }));
 
 vi.mock('@/services/pwaInstall', async (importOriginal) => ({

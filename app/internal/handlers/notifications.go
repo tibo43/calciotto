@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/subtle"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -55,6 +56,11 @@ func (h *NotificationHandler) Subscribe(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, errorBody(err))
 		}
 		return
+	}
+	// Only the known reasons are logged verbatim: the field comes from the client.
+	switch input.Reason {
+	case "enable", "restore", "resync":
+		log.Printf("[push] subscription saved for player %s (%s)", playerID, input.Reason)
 	}
 	c.JSON(http.StatusOK, gin.H{"subscribed": true})
 }
