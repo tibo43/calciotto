@@ -422,3 +422,15 @@ type EloStandingRow struct {
 	GamesPlayed int       `json:"GamesPlayed"`
 	IsMember    bool      `json:"IsMember"`
 }
+
+// ChatMessageEntry is one message as the chat routes return it, both in a
+// history page and in the stream. Lowercase JSON, like the other
+// group-scoped DTOs (PlayerWithRole). AuthorName is joined from players at
+// read time (see ChatMessage).
+type ChatMessageEntry struct {
+	ID         int64     `json:"id"`
+	AuthorID   uuid.UUID `json:"author_id"`
+	AuthorName string    `json:"author_name"`
+	Text       string    `json:"text"`
+	CreatedAt  time.Time `json:"created_at"`
+}

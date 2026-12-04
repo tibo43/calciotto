@@ -50,7 +50,7 @@ func main() {
 	r.Use(cors.New(cors.Config{
 		AllowOrigins:     origins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Last-Event-ID"},
 		ExposeHeaders:    []string{"Content-Length", "X-Next-Cursor"},
 		AllowCredentials: true,
 	}))
@@ -66,8 +66,15 @@ func main() {
 	// Initialize handlers
 	groupService := services.NewGroupService(db)
 	groupMembershipService := services.NewGroupMembershipService(db)
+	// Group chat: stored in the database, delivered live from memory (see
+	// services/chat.go). A player who leaves or is removed from a group is
+	// dropped from its open streams at once.
+	chatHub := services.NewChatHub()
+	groupMembershipService.MemberRemoved = chatHub.DisconnectMember
 	authService := services.NewAuthService(db, jwtSecret)
-	playerHandler := handlers.NewPlayerHandler(services.NewPlayerService(db))
+	playerService := services.NewPlayerService(db)
+	playerHandler := handlers.NewPlayerHandler(playerService)
+	chatHandler := handlers.NewChatHandler(services.NewChatService(db, chatHub))
 	groupHandler := handlers.NewGroupHandler(groupService, groupMembershipService)
 	teamHandler := handlers.NewTeamHandler(services.NewTeamService(db))
 	matchService := services.NewMatchService(db)
@@ -216,6 +223,15 @@ func main() {
 	// admin besides its creator, so it has to be reachable by any existing
 	// admin, and by no one else.
 	r.PATCH("/groups/:id/members/:playerId/role", authRequired, requireGroupAdminByPathID, groupHandler.UpdateMemberRole)
+
+	// Group chat, a hidden feature for now (models.FeatureChat). Any member
+	// reads and posts; the group always comes from the path. The stream only
+	// checks auth, membership and the feature when it opens: delivering new
+	// messages to it reads nothing from the database.
+	requireChat := handlers.RequireChatFeature(playerService)
+	r.GET("/groups/:id/chat/messages", authRequired, requireGroupMemberByPathID, requireChat, chatHandler.History)
+	r.POST("/groups/:id/chat/messages", authRequired, handlers.PlayerRateLimit(rate.Every(time.Second), 5), requireGroupMemberByPathID, requireChat, chatHandler.Post)
+	r.GET("/groups/:id/chat/stream", authRequired, requireGroupMemberByPathID, requireChat, chatHandler.Stream)
 
 	// Matches
 	// Creating a match and editing its scores are admin-only; reading them

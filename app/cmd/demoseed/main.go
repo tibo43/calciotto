@@ -179,7 +179,7 @@ func main() {
 // the foreign keys (match_players → matches/players/teams) whatever order
 // they were created in.
 func wipe(db *gorm.DB) error {
-	return db.Exec(`TRUNCATE match_predictions, match_votes, match_registrations, match_players,
+	return db.Exec(`TRUNCATE chat_messages, match_predictions, match_votes, match_registrations, match_players,
 		matches, password_reset_tokens, group_memberships, teams, groups, players CASCADE`).Error
 }
 

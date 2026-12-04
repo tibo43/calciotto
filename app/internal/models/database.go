@@ -111,6 +111,10 @@ const FeaturePasskeys = "passkeys"
 // GET /standings/agoranking. Still hidden: only players with a row see it.
 const FeatureAgoranking = "agoranking"
 
+// FeatureChat opens the group chat (GET/POST /groups/:id/chat/messages and
+// GET /groups/:id/chat/stream). Still hidden: only players with a row get it.
+const FeatureChat = "chat"
+
 // LaunchedFeatures started as hidden features and are now on for every
 // player, row or no row. GET /players/me/features still lists them, so the
 // frontend's checks keep working unchanged, and the rows written while they
@@ -131,6 +135,25 @@ type PushSubscription struct {
 	Auth      string    `gorm:"type:text;not null" json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	Player    Player    `gorm:"foreignKey:PlayerID" json:"-"`
+}
+
+// ChatMessage is one text message posted in a group's chat. Text only: no
+// attachment, no edit, no reaction. ID is a bigserial rather than
+// BaseModel's UUID because it doubles as the chat's cursor: history pages
+// with ?before=<id>, and a reconnecting stream resumes with ?after=<id> (or
+// Last-Event-ID), which needs an order the database hands out.
+//
+// The author's name is not stored: it is joined from players at read time,
+// so a deleted account (anonymized, never removed) shows as "Deleted
+// account" on every message it ever posted, the same as in match history.
+type ChatMessage struct {
+	ID        int64     `gorm:"primaryKey;autoIncrement;index:idx_chat_messages_group_id,priority:2" json:"id"`
+	GroupID   uuid.UUID `gorm:"type:uuid;not null;index:idx_chat_messages_group_id,priority:1" json:"group_id"`
+	AuthorID  uuid.UUID `gorm:"type:uuid;not null" json:"author_id"`
+	Text      string    `gorm:"type:text;not null" json:"text"`
+	CreatedAt time.Time `gorm:"not null" json:"created_at"`
+	Group     Group     `gorm:"foreignKey:GroupID" json:"-"`
+	Author    Player    `gorm:"foreignKey:AuthorID" json:"-"`
 }
 
 // NotificationPreference is one player's choice for one push type
