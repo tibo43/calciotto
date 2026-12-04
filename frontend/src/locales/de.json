@@ -629,6 +629,28 @@
       "roleError": "Die Rolle konnte nicht geändert werden."
     }
   },
+  "chat": {
+    "label": "Gruppenchat",
+    "webIntro": "Alle in der Gruppe können hier lesen und schreiben.",
+    "open": "Chat",
+    "openUnread": "Chat, {n} ungelesene Nachricht | Chat, {n} ungelesene Nachrichten",
+    "openUnreadMore": "Chat, {n}+ ungelesene Nachrichten",
+    "logLabel": "Nachrichten",
+    "placeholder": "Schreib eine Nachricht …",
+    "send": "Senden",
+    "notSent": "Nicht gesendet",
+    "retry": "Wiederholen",
+    "discard": "Verwerfen",
+    "newMessages": "Neue Nachrichten",
+    "latest": "Neueste",
+    "loadingEarlier": "Frühere Nachrichten werden geladen …",
+    "reconnecting": "Verbindung wird wiederhergestellt …",
+    "loadError": "Die Nachrichten konnten nicht geladen werden",
+    "emptyLabel": "Noch keine Nachrichten",
+    "emptyTitle": "Sag der Gruppe Hallo",
+    "emptyText": "Alle in {group} können das lesen. Bleib freundlich und beim Fußball.",
+    "deletedAccount": "Gelöschtes Konto"
+  },
   "apiError": {
     "add_player_failed": "Der Spieler konnte nicht hinzugefügt werden.",
     "admin_required": "Du musst Admin dieser Gruppe sein.",

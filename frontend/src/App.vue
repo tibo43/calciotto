@@ -3,7 +3,7 @@
     <PlayerGuide v-if="guideMode" :required="guideMode === 'required'" :saving="savingGuide"
       :dark="isDarkMode" :error="showText(guideError)" @finish="finishGuide" @dismiss="closeGuide" @skip="skipGuide" />
     <div v-else class="app-container wrap" :class="{ 'is-confirming': v2Context.confirming, 'is-picking-csc': v2Context.pickingCsc }">
-        <header class="topbar">
+        <header class="topbar" :class="{ 'has-chat': showChatLink }">
           <div class="topbar-left">
             <template v-if="v2Context.pageTitle">
               <router-link class="back" :to="v2Context.backTo || '/profile'" :aria-label="$t('common.back')">
@@ -12,11 +12,22 @@
               <h1 class="page-title">{{ v2Context.pageTitle }}</h1>
             </template>
             <template v-else>
-            <router-link class="brand" to="/" :aria-label="$t('nav.home')">
+            <!-- The chat page on a phone: a page header (back, group name,
+                 « Group chat »), with no selects and no tab bar. -->
+            <div v-if="isChatRoute" class="topbar-chat-mobile">
+              <router-link class="back" to="/" :aria-label="$t('common.back')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>
+              </router-link>
+              <div class="chat-page-title">
+                <h1>{{ v2Context.chatTitle }}</h1>
+                <p>{{ v2Context.chatSub }}</p>
+              </div>
+            </div>
+            <router-link class="brand" :class="{ 'chat-web-only': isChatRoute }" to="/" :aria-label="$t('nav.home')">
               <img class="brand-mark brand-mark-dark" src="/icons/v2/header-symbole-sombre.png" width="40" height="40" alt="">
               <img class="brand-mark brand-mark-light" src="/icons/v2/header-symbole-clair.png" width="40" height="40" alt="">
             </router-link>
-            <div v-if="isAuthenticatedRoute && !v2Context.hide" class="ctx-pair" :aria-label="$t('context.label')">
+            <div v-if="isAuthenticatedRoute && !v2Context.hide" class="ctx-pair" :class="{ 'chat-web-only': isChatRoute }" :aria-label="$t('context.label')">
               <label class="ctx">
                 <span class="sr-only">{{ $t('context.group') }}</span>
                 <span class="ctx-name" aria-hidden="true">{{ v2GroupLabel }}</span>
@@ -27,7 +38,8 @@
               </label>
               <label class="ctx" :class="{ 'is-disabled': !v2HasSeasons }">
                 <span class="sr-only">{{ $t('context.season') }}</span>
-                <span class="ctx-name" aria-hidden="true">{{ v2SeasonLabel }}</span>
+                <span v-if="showChatLink && v2SeasonShort !== v2SeasonLabel" class="ctx-name" aria-hidden="true"><span class="season-full">{{ v2SeasonLabel }}</span><span class="season-short">{{ v2SeasonShort }}</span></span>
+                <span v-else class="ctx-name" aria-hidden="true">{{ v2SeasonLabel }}</span>
                 <select :value="v2Context.season" :disabled="!v2HasSeasons" @change="onV2Season">
                   <option v-for="season in v2Context.seasons" :key="season" :value="season">{{ season }}</option>
                 </select>
@@ -45,15 +57,19 @@
               {{ item.label }}
             </router-link>
           </nav>
+          <template v-if="showChatLink">
+            <span class="chat-sep" aria-hidden="true"></span>
+            <ChatLink :class="{ 'chat-web-only': isChatRoute }" :count="chatUnread.count" :capped="chatUnread.capped" :active="isChatRoute" />
+          </template>
           <!-- No theme toggle here: in v2 the theme is a setting, on the
                Account page (ProfileV2), not a control on every page. -->
         </header>
         <!-- Main Content -->
-        <main class="main-content" :class="{ 'no-top-bar-on-mobile': isAuthenticatedRoute }">
+        <main class="main-content" :class="{ 'no-top-bar-on-mobile': isAuthenticatedRoute, 'is-chat': isChatRoute }">
           <router-view />
         </main>
 
-        <nav v-if="isAuthenticatedRoute" class="tabbar" :aria-label="$t('nav.main')">
+        <nav v-if="isAuthenticatedRoute && !isChatRoute" class="tabbar" :aria-label="$t('nav.main')">
           <router-link v-for="item in v2NavItems" :key="item.to" :to="item.to" class="nav-ico" :class="{ 'is-on': item.on }"
             :aria-current="item.on ? 'page' : null">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="item.icon" /></svg>
@@ -71,6 +87,9 @@
 import PlayerGuide from '@/components/PlayerGuide.vue';
 import { messageKey, showText } from '@/i18n';
 import GearLink from '@/components/v2/GearLink.vue';
+import ChatLink from '@/components/v2/ChatLink.vue';
+import { hasChatFeature, shortSeason } from '@/services/chatThread';
+import { chatUnread, refreshChatUnread, resetChatUnread } from '@/services/chatUnread';
 import LocaleSaveErrorToast from '@/components/LocaleSaveErrorToast.vue';
 import { clearToken, completeGuide, getSessionKey, getToken, logoutSession } from '@/services/api';
 import { clearActiveGroupId, clearMyGroupsCache } from '@/services/activeGroup';
@@ -86,7 +105,7 @@ const PUBLIC_ROUTE_NAMES = ['Login', 'Signup', 'ForgotPassword', 'ResetPassword'
 
 export default {
   name: 'App',
-  components: { GearLink, LocaleSaveErrorToast, PlayerGuide },
+  components: { ChatLink, GearLink, LocaleSaveErrorToast, PlayerGuide },
   provide() {
     return {
       v2Context: this.v2Context,
@@ -99,7 +118,10 @@ export default {
       guideMode: null,
       savingGuide: false,
       guideError: '',
-      v2Context: { label: '', confirming: false, pickingCsc: false, hide: false, pageTitle: '', backTo: '', pageAction: null, groups: [], seasons: [], groupId: '', season: '', onGroup: null, onSeason: null },
+      v2Context: { label: '', confirming: false, pickingCsc: false, hide: false, pageTitle: '', backTo: '', pageAction: null, groups: [], seasons: [], groupId: '', season: '', onGroup: null, onSeason: null, chatTitle: '', chatSub: '' },
+      // The hidden `chat` feature: the header bubble and the /chat page.
+      chatEnabled: false,
+      chatUnread,
       // Bumped on logout, so a guide answer for the previous session is
       // ignored when it lands.
       guideRequest: 0
@@ -122,6 +144,16 @@ export default {
     v2GroupLabel() {
       const group = (this.v2Context.groups || []).find((item) => item.id === this.v2Context.groupId);
       return group ? group.name : '';
+    },
+    isChatRoute() {
+      return this.$route.name === 'Chat';
+    },
+    showChatLink() {
+      return this.chatEnabled && this.isAuthenticatedRoute && !this.v2Context.pageTitle;
+    },
+    // « 26-27 » for a header that also holds the bubble, under 400px.
+    v2SeasonShort() {
+      return this.v2HasSeasons ? shortSeason(this.v2Context.season) : this.v2SeasonLabel;
     },
     v2HasSeasons() {
       return (this.v2Context.seasons || []).length > 0;
@@ -153,6 +185,9 @@ export default {
     '$route.name'() {
       this.syncGuide();
       this.syncLocale();
+    },
+    'v2Context.groupId'() {
+      this.refreshChatUnread();
     }
   },
   created() {
@@ -167,6 +202,10 @@ export default {
     checkPushOnLoad(Boolean(getToken()));
 
     syncThemeColorMeta(this.isDarkMode);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+  },
+  beforeUnmount() {
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
   },
   methods: {
     showText,
@@ -200,6 +239,8 @@ export default {
       const status = knownFeatureStatus() ?? await loadFeatureStatus();
       if (requestId !== this.guideRequest || sessionKey !== getSessionKey()) return;
       if (!this.isAuthenticatedRoute) return;
+      this.chatEnabled = hasChatFeature(status.features);
+      this.refreshChatUnread();
       if (status.guideCompleted === false) {
         if (!this.guideMode) {
           this.guideMode = 'required';
@@ -218,6 +259,16 @@ export default {
       rememberGuideCompletion();
       this.guideMode = null;
       this.guideError = '';
+    },
+    // The bubble's badge (services/chatUnread.js): on the first page, on
+    // each page change and when the app comes back to the foreground, at
+    // most once every 2 minutes, never on the chat page itself.
+    refreshChatUnread() {
+      if (!this.chatEnabled || !this.isAuthenticatedRoute || this.isChatRoute || !this.v2Context.groupId) return;
+      refreshChatUnread(this.v2Context.groupId);
+    },
+    onVisibilityChange() {
+      if (document.visibilityState === 'visible') this.refreshChatUnread();
     },
     openGuide() {
       if (!this.guideMode) this.guideMode = 'replay';
@@ -261,6 +312,8 @@ export default {
       this.guideRequest += 1;
       this.guideMode = null;
       resetFeatureStatus();
+      this.chatEnabled = false;
+      resetChatUnread();
       // Before the token goes: the next account on this device must not get
       // this one's notifications, and the backend needs the token to forget
       // the device.
@@ -346,6 +399,13 @@ export default {
      content (e.g. a "Danger zone" card) isn't hidden underneath it. */
   .main-content {
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The chat page has no tab bar: its composer takes the bottom edge. */
+  .main-content.is-chat,
+  .main-content.no-top-bar-on-mobile.is-chat {
+    padding-bottom: 0;
+    min-height: 0;
   }
 }
 </style>

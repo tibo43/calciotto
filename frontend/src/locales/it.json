@@ -629,6 +629,28 @@
       "roleError": "Impossibile cambiare il ruolo."
     }
   },
+  "chat": {
+    "label": "Chat del gruppo",
+    "webIntro": "Tutti i membri del gruppo possono leggere e scrivere qui.",
+    "open": "Chat",
+    "openUnread": "Chat, {n} messaggio non letto | Chat, {n} messaggi non letti",
+    "openUnreadMore": "Chat, {n}+ messaggi non letti",
+    "logLabel": "Messaggi",
+    "placeholder": "Scrivi un messaggio…",
+    "send": "Invia",
+    "notSent": "Non inviato",
+    "retry": "Riprova",
+    "discard": "Scarta",
+    "newMessages": "Nuovi messaggi",
+    "latest": "Ultimi",
+    "loadingEarlier": "Caricamento dei messaggi precedenti…",
+    "reconnecting": "Riconnessione…",
+    "loadError": "Impossibile caricare i messaggi",
+    "emptyLabel": "Nessun messaggio",
+    "emptyTitle": "Saluta il gruppo",
+    "emptyText": "Tutti i membri di {group} possono leggerlo. Sii gentile, parla di calcio.",
+    "deletedAccount": "Account eliminato"
+  },
   "apiError": {
     "add_player_failed": "Impossibile aggiungere il giocatore.",
     "admin_required": "Devi essere admin di questo gruppo.",

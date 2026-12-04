@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { getToken, getMatchDetailsByID } from '@/services/api';
 import { decodeMatchId } from '@/services/shortLink';
 import { loadMyGroups } from '@/services/activeGroup';
+import { loadFeatureStatus } from '@/services/featureStatus';
+import { hasChatFeature } from '@/services/chatThread';
 
 // The match's own group isn't known ahead of time from a bare match id (it
 // only ever appears alone, in a URL or a `/m/:code` link), and
@@ -163,6 +165,18 @@ const routes = [
     path: '/predictions',
     name: 'Predictions',
     component: () => import('@/components/v2/PredictionsV2.vue')
+  },
+  // The group chat (hidden `chat` feature, ChatV2.vue): the active group's
+  // thread. Without the feature the page sends the player home, as the API
+  // would answer 403 on every route.
+  {
+    path: '/chat',
+    name: 'Chat',
+    component: () => import('@/components/v2/ChatV2.vue'),
+    beforeEnter: async () => {
+      const status = await loadFeatureStatus();
+      return hasChatFeature(status?.features) ? true : { path: '/' };
+    },
   },
   {
     path: '/login',

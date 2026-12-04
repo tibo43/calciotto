@@ -635,6 +635,28 @@
       "roleError": "Could not change the role."
     }
   },
+  "chat": {
+    "label": "Group chat",
+    "webIntro": "Everyone in the group can read and write here.",
+    "open": "Chat",
+    "openUnread": "Chat, {n} unread message | Chat, {n} unread messages",
+    "openUnreadMore": "Chat, {n}+ unread messages",
+    "logLabel": "Messages",
+    "placeholder": "Write a message…",
+    "send": "Send",
+    "notSent": "Not sent",
+    "retry": "Retry",
+    "discard": "Discard",
+    "newMessages": "New messages",
+    "latest": "Latest",
+    "loadingEarlier": "Loading earlier messages…",
+    "reconnecting": "Reconnecting…",
+    "loadError": "Couldn't load the messages",
+    "emptyLabel": "No messages yet",
+    "emptyTitle": "Say hi to the group",
+    "emptyText": "Everyone in {group} can read this. Be kind, keep it about football.",
+    "deletedAccount": "Deleted account"
+  },
   "apiError": {
     "add_player_failed": "Unable to add the player.",
     "admin_required": "Not an admin of this group.",
