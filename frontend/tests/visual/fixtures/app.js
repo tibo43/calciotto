@@ -84,7 +84,7 @@ async function stubApi(page, overrides = {}) {
       await route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 900, author_id: data.CURRENT_PLAYER_ID, author_name: 'Thibaut Fabre', text, created_at: data.FIXED_NOW.toISOString() }),
+        body: JSON.stringify({ id: 900, revision: 900, author_id: data.CURRENT_PLAYER_ID, author_name: 'Thibaut Fabre', text, created_at: data.FIXED_NOW.toISOString(), mentions: [], reactions: [] }),
       });
       return;
     }
@@ -94,11 +94,17 @@ async function stubApi(page, overrides = {}) {
     }
     if (new URL(request.url()).searchParams.get('before')) {
       if (overrides.chatEarlier === 'pending') return;
-      await json(route, { messages: overrides.chatEarlier ?? [], has_more: false });
+      await json(route, { messages: overrides.chatEarlier ?? [], has_more: false, has_newer: false });
       return;
     }
-    await json(route, { messages: overrides.chatMessages ?? data.chatMessages, has_more: Boolean(overrides.chatHasMore) });
+    await json(route, { messages: overrides.chatMessages ?? data.chatMessages, has_more: Boolean(overrides.chatHasMore), has_newer: false });
   });
+  // Chat v2 reads: the pinned messages (`chatPinned`), my mute, and search
+  // results (`chatSearch`); typing answers 204.
+  await page.route(`${API}/groups/*/chat/pinned`, (route) => json(route, { messages: overrides.chatPinned ?? [] }));
+  await page.route(`${API}/groups/*/chat/mute`, (route) => json(route, { muted: Boolean(overrides.chatMuted) }));
+  await page.route(`${API}/groups/*/chat/search*`, (route) => json(route, { messages: overrides.chatSearch ?? [] }));
+  await page.route(`${API}/groups/*/chat/typing`, (route) => route.fulfill({ status: 204, body: '' }));
   await page.route(`${API}/groups/*/chat/stream*`, async (route) => {
     if (overrides.chatStream === 'fail') await route.abort('connectionreset');
   });

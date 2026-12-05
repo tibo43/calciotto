@@ -151,7 +151,7 @@ export default {
 .design-v2 .chat-group.is-mine .chat-msg{align-items:flex-end;}
 .design-v2 .chat-msg .chat-bubble{max-width:100%;}
 .design-v2 .chat-text{margin:0;white-space:pre-wrap;}
-.design-v2 .chat-quote{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:-3px -6px 8px;padding:6px 10px;border-left:3px solid var(--chat-accent-text);border-radius:6px;background:var(--v2-surface-2);color:var(--v2-text);text-align:left;font:400 13px/1.3 var(--v2-font-body);}
+.design-v2 .chat-quote{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:calc(100% + 12px);min-width:min(240px, 60vw);margin:-3px -6px 8px;padding:6px 10px;border-left:3px solid var(--chat-accent-text);border-radius:6px;background:var(--v2-surface-2);color:var(--v2-text);text-align:left;font:400 13px/1.3 var(--v2-font-body);}
 .design-v2 .chat-group.is-mine .chat-quote{background:rgba(0,0,0,0.14);border-left-color:currentColor;color:inherit;}
 .design-v2 .chat-quote b{font-weight:700;font-size:12px;}
 .design-v2 .chat-quote span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:0.85;}

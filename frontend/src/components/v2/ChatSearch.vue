@@ -17,7 +17,7 @@
               <b>{{ authorOf(result) }}</b>
               <span>{{ dateOf(result) }}</span>
             </span>
-            <span class="chat-search-text"><template v-for="(part, index) in highlight(result.text)" :key="index"><mark v-if="part.match">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span>
+            <span class="chat-search-text"><span><template v-for="(part, index) in highlight(result.text)" :key="index"><mark v-if="part.match">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span></span>
           </button>
         </li>
       </ul>
@@ -128,6 +128,6 @@ export default {
 .design-v2 .chat-search-meta{display:flex;justify-content:space-between;gap:8px;font:400 12px/1.2 var(--v2-font-label);color:var(--v2-text-muted);}
 .design-v2 .chat-search-meta b{color:var(--v2-text);font-weight:700;}
 .design-v2 .chat-search-text{font-size:15px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
-.design-v2 .chat-search-text mark{background:transparent;color:var(--chat-accent-text);font-weight:700;}
+.design-v2 .chat-search-text mark{background:transparent;color:var(--chat-accent-text);font-weight:700;padding:0;}
 @media(min-width:900px){.design-v2 .chat-sheet-backdrop.is-top{padding-top:80px;}.design-v2 .chat-sheet.chat-search{border-radius:12px;}}
 </style>
