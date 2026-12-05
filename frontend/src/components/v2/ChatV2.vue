@@ -7,6 +7,9 @@
       <span>{{ limitedText }}</span>
       <button class="btn btn-ghost" type="button" @click="restartStream">{{ $t('common.tryAgain') }}</button>
     </div>
+    <div v-if="notice" class="chat-banner" :class="{ 'is-error': notice.error }" :role="notice.error ? 'alert' : 'status'">
+      <span>{{ notice.text }}</span>
+    </div>
 
     <header class="chat-head">
       <p class="label">{{ $t('chat.label') }}</p>
@@ -20,6 +23,28 @@
     </section>
 
     <div v-else class="chat-card">
+      <div class="chat-tools">
+        <p class="chat-presence">
+          <i v-if="othersOnline.length" class="chat-dot" aria-hidden="true"></i>{{ presenceLabel }}
+        </p>
+        <button class="chat-tool" type="button" :aria-label="$t('chat.search')" :title="$t('chat.search')"
+          :disabled="loading" @click="searchOpen = true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+        </button>
+        <button class="chat-tool" type="button" :class="{ 'is-on': muted }" :aria-pressed="String(muted)"
+          :aria-label="$t('chat.mute')" :title="muted ? $t('chat.mutedNote') : $t('chat.mute')" @click="toggleMute">
+          <svg v-if="muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-7.6-3.3M7.5 11v4L6 17M10 20a2 2 0 0 0 4 0M4 4l16 16" /></svg>
+          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-9 0v4L6 17zM10 20a2 2 0 0 0 4 0" /></svg>
+        </button>
+      </div>
+      <button v-if="currentPin" class="chat-pin" type="button" @click="openPin">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5zM12 14v6" /></svg>
+        <span class="chat-pin-body">
+          <b>{{ $t('chat.pinned') }}<template v-if="pinned.length > 1"> · {{ $t('chat.pinnedCount', { i: formatNumber(pinPosition), n: formatNumber(pinned.length) }) }}</template></b>
+          <span>{{ currentPin.text }}</span>
+        </span>
+      </button>
+
       <div ref="thread" class="chat-thread" role="log" :aria-label="$t('chat.logLabel')" aria-live="polite"
         aria-relevant="additions">
         <div ref="sentinel" class="chat-sentinel" aria-hidden="true"></div>
@@ -46,11 +71,12 @@
             <li v-if="!row.mine" class="chat-who" aria-hidden="true">{{ authorLabel(row.authorName) }}</li>
             <li v-for="(item, index) in row.items" :key="item.id || item.localId" class="chat-line"
               :class="{ 'is-sending': item.status === 'sending', 'is-failed': item.status === 'failed' }">
-              <span v-if="!row.mine" class="chat-avatar" :class="{ 'is-blank': index !== row.items.length - 1 }"
+              <span v-if="!row.mine" class="chat-avatar"
+                :class="{ 'is-blank': index !== row.items.length - 1, 'is-online': index === row.items.length - 1 && isOnline(row.authorId) }"
                 aria-hidden="true">{{ index === row.items.length - 1 ? row.initials : '' }}</span>
-              <p class="chat-bubble" :class="{ 'is-first': index === 0, 'is-last': index === row.items.length - 1 }">
-                <span class="sr-only">{{ row.mine ? $t('match.you') : authorLabel(row.authorName) }}: </span>{{ item.text }}
-              </p>
+              <ChatMessage :message="item" :my-id="myId" :author-name="authorLabel(row.authorName)" :members="members"
+                :first="index === 0" :last="index === row.items.length - 1" :highlighted="item.id === highlightId"
+                @menu="openMenu" @react="toggleReaction" @reactors="openReactors" @jump="jumpTo" @reply="startReply" />
             </li>
             <li v-if="lastItem(row).status === 'failed'" class="chat-failed">
               <span class="chat-failed-note">{{ $t('chat.notSent') }}</span>
@@ -67,64 +93,62 @@
         </template>
       </div>
 
-
-      <form class="chat-composer" @submit.prevent="submit">
-        <!-- Inside the sticky composer so that, from 900px, it can sit at the
-             bottom right of the card instead of the viewport. -->
-        <button v-if="latestCount > 0 && !atBottom" class="chat-latest" type="button" @click="scrollToBottom(true)">
-          {{ $t('chat.latest') }} <b>{{ latestCount }}</b>
-        </button>
-        <div class="chat-composer-in">
-          <label class="sr-only" for="chat-input">{{ $t('chat.placeholder') }}</label>
-          <textarea id="chat-input" ref="input" v-model="draft" class="chat-input" rows="1"
-            :placeholder="$t('chat.placeholder')" :disabled="loading || failed" @input="autosize"
-            @keydown.enter="onEnter"></textarea>
-          <button class="chat-send" type="submit" :class="{ 'is-off': !sendable }" :aria-disabled="String(!sendable)"
-            :aria-label="$t('chat.send')" :title="$t('chat.send')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+      <ChatComposer ref="composer" v-model="draft" :disabled="loading || failed" :sendable="sendable" :max-length="maxLength"
+        :context="composerContext" :members="members" :my-id="myId" @submit="submit" @cancel-context="cancelContext"
+        @typing="onDraftTyping">
+        <template #above>
+          <!-- Inside the sticky composer so that, from 900px, it can sit at the
+               bottom right of the card instead of the viewport. -->
+          <button v-if="showLatest" class="chat-latest" type="button" @click="goToLatest">
+            {{ $t('chat.latest') }} <b v-if="latestCount > 0">{{ latestCount }}</b>
           </button>
-        </div>
-        <p v-if="showCounter" class="chat-counter" :class="{ 'is-over': draftRunes > maxLength }">
-          {{ formatNumber(draftRunes) }} / {{ formatNumber(maxLength) }}
-        </p>
-      </form>
+          <p v-if="typingLabel" class="chat-typing" aria-live="polite"><span class="chat-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ typingLabel }}</p>
+        </template>
+      </ChatComposer>
     </div>
+
+    <ChatMessageMenu v-if="menuMessage" :message="menuMessage" :my-id="myId" :is-admin="isAdmin" @close="menuId = 0"
+      @react="(reaction) => toggleReaction(menuMessage, reaction)" @reply="startReply(menuMessage)" @copy="copyText(menuMessage)"
+      @edit="startEdit(menuMessage)" @pin="(on) => setPinned(menuMessage, on)" @delete="removeMessage(menuMessage)" />
+    <ChatReactorsSheet v-if="reactorsMessage" :message="reactorsMessage" :my-id="myId" :name-of="nameOf"
+      @close="reactorsId = 0" />
+    <ChatSearch v-if="searchOpen" :group-id="groupId" :my-id="myId" @close="searchOpen = false" @jump="jumpFromSearch" />
   </main>
 </template>
 
 <script>
 import { nextTick } from 'vue';
-import { getChatMessages, getSeasons, postChatMessage } from '@/services/api';
+import {
+  deleteChatMessage, editChatMessage, getChatMessages, getChatMute, getGroupMembers, getPinnedChatMessages, getSeasons,
+  pinChatMessage, postChatMessage, reactToChatMessage, removeChatReaction, sendChatTyping, setChatMute, unpinChatMessage,
+} from '@/services/api';
 import { resolveActiveGroup, setActiveGroupId } from '@/services/activeGroup';
-import { i18n } from '@/i18n';
 import { formatNumber } from '@/services/intl';
 import {
-  CHAT_COUNTER_FROM, CHAT_MAX_LENGTH, buildThread, canSend, currentPlayerId, firstUnreadAfter,
-  formatDayLabel, formatMessageTime, isDeletedAccount, mergeMessages, trimmedRunes,
-  applyStreamMessage, latestRevision,
+  CHAT_MAX_LENGTH, CHAT_TYPING_SEND_EVERY_MS, CHAT_TYPING_SHOWN_MS, buildThread, canSend, currentPlayerId,
+  firstUnreadAfter, formatDayLabel, formatMessageTime, isDeleted, isDeletedAccount, mergeMessages, mentionsInText,
+  myReaction, applyStreamMessage, latestRevision,
 } from '@/services/chatThread';
 import { createChatStream } from '@/services/chatStream';
 import { markChatRead, readMarker } from '@/services/chatUnread';
+import { apiErrorText } from '@/services/chatErrors';
+import ChatComposer from './ChatComposer.vue';
+import ChatMessage from './ChatMessage.vue';
+import ChatMessageMenu from './ChatMessageMenu.vue';
+import ChatReactorsSheet from './ChatReactorsSheet.vue';
+import ChatSearch from './ChatSearch.vue';
 
 const NEAR_BOTTOM_PX = 80;
 const BANNER_DELAY_MS = 3000;
 const MARK_READ_DELAY_MS = 500;
+const NOTICE_MS = 4000;
+const HIGHLIGHT_MS = 2200;
 
 let nextLocalId = 1;
 
-// The API's own error text only when it is one of its known codes
-// (chat_message_too_long, rate_limited...), never a raw server message.
-function knownErrorText(error) {
-  const data = error?.response?.data;
-  const code = data?.code;
-  if (typeof code !== 'string' || !i18n.global.te(`apiError.${code}`, 'en')) return '';
-  const params = data.params && typeof data.params === 'object' ? data.params : {};
-  return i18n.global.t(`apiError.${code}`, params);
-}
-
 export default {
   name: 'ChatV2',
+  components: { ChatComposer, ChatMessage, ChatMessageMenu, ChatReactorsSheet, ChatSearch },
   inject: {
     v2Context: { default: () => ({}) },
   },
@@ -135,11 +159,18 @@ export default {
       groupId: '',
       groupName: '',
       myId: '',
+      isAdmin: false,
+      members: [],
       messages: [],
       hasMore: false,
+      // The window was opened away from the latest messages (a jump): newer
+      // ones exist below it, and the stream's new messages wait for "Latest".
+      hasNewer: false,
       loadingEarlier: false,
+      loadingNewer: false,
       pending: [],
       draft: '',
+      composerContext: null,
       firstUnreadId: 0,
       latestCount: 0,
       atBottom: true,
@@ -147,9 +178,19 @@ export default {
       streamState: 'closed',
       showReconnecting: false,
       limitedText: '',
+      notice: null,
       keyboardInset: 0,
       viewportHeight: 0,
       maxLength: CHAT_MAX_LENGTH,
+      online: [],
+      typing: {},
+      pinned: [],
+      pinIndex: 0,
+      muted: false,
+      menuId: 0,
+      reactorsId: 0,
+      searchOpen: false,
+      highlightId: 0,
     };
   },
   computed: {
@@ -159,17 +200,42 @@ export default {
     isEmpty() {
       return !this.loading && !this.failed && this.messages.length === 0 && this.pending.length === 0;
     },
-    draftRunes() {
-      return trimmedRunes(this.draft);
-    },
     sendable() {
       return !this.loading && canSend(this.draft);
     },
-    showCounter() {
-      return this.draftRunes >= CHAT_COUNTER_FROM;
-    },
     lastId() {
       return this.messages.length ? this.messages[this.messages.length - 1].id : 0;
+    },
+    showLatest() {
+      return this.hasNewer || (this.latestCount > 0 && !this.atBottom);
+    },
+    menuMessage() {
+      return this.menuId ? this.messages.find((message) => message.id === this.menuId) || null : null;
+    },
+    reactorsMessage() {
+      return this.reactorsId ? this.messages.find((message) => message.id === this.reactorsId) || null : null;
+    },
+    othersOnline() {
+      return this.online.filter((id) => id !== this.myId);
+    },
+    presenceLabel() {
+      const names = this.othersOnline.map((id) => this.nameOf(id));
+      if (names.length === 0) return '';
+      if (names.length <= 2) return this.$t('chat.onlineNames', { names: this.listOf(names) });
+      return this.$t('chat.onlineCount', { n: formatNumber(names.length) });
+    },
+    typingLabel() {
+      const names = Object.keys(this.typing).filter((id) => id !== this.myId).map((id) => this.nameOf(id));
+      if (names.length === 0) return '';
+      if (names.length === 1) return this.$t('chat.typingOne', { name: names[0] });
+      if (names.length === 2) return this.$t('chat.typingTwo', { a: names[0], b: names[1] });
+      return this.$t('chat.typingMany');
+    },
+    currentPin() {
+      return this.pinned.length ? this.pinned[this.pinIndex % this.pinned.length] : null;
+    },
+    pinPosition() {
+      return this.pinned.length ? (this.pinIndex % this.pinned.length) + 1 : 0;
     },
     viewportStyle() {
       const style = { '--chat-kb': `${this.keyboardInset}px` };
@@ -177,9 +243,16 @@ export default {
       return style;
     },
   },
+  watch: {
+    presenceLabel(label) {
+      if (this.v2Context && this.groupId) this.v2Context.chatSub = label || this.$t('chat.label');
+    },
+  },
   created() {
     this.myId = currentPlayerId();
     this.sendQueue = Promise.resolve();
+    this.typingTimers = {};
+    this.lastTypingSent = 0;
     this.load();
   },
   mounted() {
@@ -207,6 +280,9 @@ export default {
     if (this.stream) this.stream.stop();
     clearTimeout(this.bannerTimer);
     clearTimeout(this.readTimer);
+    clearTimeout(this.noticeTimer);
+    clearTimeout(this.highlightTimer);
+    Object.values(this.typingTimers).forEach(clearTimeout);
     if (!this.v2Context) return;
     this.v2Context.chatTitle = '';
     this.v2Context.chatSub = '';
@@ -225,6 +301,31 @@ export default {
     lastItem(row) {
       return row.items[row.items.length - 1];
     },
+    listOf(names) {
+      try {
+        return new Intl.ListFormat(this.$i18n.locale, { style: 'long', type: 'conjunction' }).format(names);
+      } catch {
+        return names.join(', ');
+      }
+    },
+    // A member's name; someone who left keeps the name their messages carry.
+    nameOf(id) {
+      const member = this.members.find((item) => item.id === id);
+      if (member) return member.name;
+      const message = [...this.messages].reverse().find((item) => item.author_id === id);
+      return message ? this.authorLabel(message.author_name) : this.$t('chat.someone');
+    },
+    isOnline(id) {
+      return Boolean(id) && this.online.includes(id);
+    },
+    showNotice(text, error = false) {
+      clearTimeout(this.noticeTimer);
+      this.notice = { text, error };
+      this.noticeTimer = setTimeout(() => { this.notice = null; }, NOTICE_MS);
+    },
+    actionFailed(error) {
+      this.showNotice(apiErrorText(error) || this.$t('chat.actionError'), true);
+    },
     async load() {
       this.loading = true;
       this.failed = false;
@@ -232,14 +333,15 @@ export default {
       try {
         const { groups, activeGroupId } = await resolveActiveGroup();
         let groupId = activeGroupId || '';
-        // `?group=<id>` (a future notification link) switches the active
-        // group first, when it is one of mine.
+        // `?group=<id>` (a notification link) switches the active group
+        // first, when it is one of mine; `&message=<id>` jumps to a message.
         const wanted = this.$route.query.group;
+        const wantedMessage = Number(this.$route.query.message) || 0;
         if (wanted && groups.some((group) => group.id === wanted)) {
           setActiveGroupId(wanted);
           groupId = wanted;
         }
-        if (wanted) this.$router.replace({ path: '/chat' });
+        if (wanted || wantedMessage) this.$router.replace({ path: '/chat' });
         if (!groupId) {
           this.$router.replace('/');
           return;
@@ -247,10 +349,11 @@ export default {
         this.groupId = groupId;
         const group = groups.find((item) => item.id === groupId);
         this.groupName = group ? group.name : '';
+        this.isAdmin = Boolean(group && group.role === 'admin');
         const seasons = await getSeasons(groupId).catch(() => []);
         const seasonList = Array.isArray(seasons) ? seasons : [];
-        const pinned = sessionStorage.getItem('calciotto-v2-season');
-        const season = pinned && seasonList.includes(pinned) ? pinned : (seasonList[seasonList.length - 1] || '');
+        const pinnedSeason = sessionStorage.getItem('calciotto-v2-season');
+        const season = pinnedSeason && seasonList.includes(pinnedSeason) ? pinnedSeason : (seasonList[seasonList.length - 1] || '');
         if (this.v2Context) {
           this.v2Context.groups = groups;
           this.v2Context.seasons = seasonList;
@@ -268,19 +371,24 @@ export default {
             this.v2Context.season = next;
           };
         }
-        // History first, then the stream resuming after its newest id: the
-        // server subscribes before reading what was missed, so a message
-        // posted in between arrives through the catch-up. Starting both at
+        // History first, then the stream resuming after its highest
+        // revision: the server subscribes before reading what changed, so a
+        // write in between arrives through the catch-up. Starting both at
         // once would race (the history could be read before the stream is
         // subscribed, losing a message for good).
         const page = await getChatMessages(groupId);
         this.messages = mergeMessages(this.messages, page.messages);
         this.hasMore = page.hasMore;
         this.startStream();
+        this.loadExtras();
         this.firstUnreadId = firstUnreadAfter(this.messages, readMarker(groupId), this.myId);
         this.loading = false;
         await nextTick();
-        this.scrollToStart();
+        if (wantedMessage) {
+          await this.jumpTo(wantedMessage);
+        } else {
+          this.scrollToStart();
+        }
         this.ready = true;
         this.scheduleMarkRead();
         this.checkSentinel();
@@ -294,12 +402,25 @@ export default {
         this.loading = false;
       }
     },
+    // Members (mentions, names), my mute and the pinned messages: none of
+    // them blocks the thread.
+    loadExtras() {
+      const groupId = this.groupId;
+      getGroupMembers(groupId).then((members) => {
+        if (groupId !== this.groupId || !Array.isArray(members)) return;
+        this.members = members.map((member) => ({ id: member.id, name: member.name })).filter((member) => member.id && member.name);
+      }).catch(() => {});
+      getChatMute(groupId).then((muted) => { if (groupId === this.groupId) this.muted = muted; }).catch(() => {});
+      getPinnedChatMessages(groupId).then((pinned) => { if (groupId === this.groupId) this.pinned = pinned; }).catch(() => {});
+    },
     startStream() {
       if (this.stream) this.stream.stop();
       this.limitedText = '';
       this.stream = createChatStream(this.groupId, {
         lastRevision: () => latestRevision(this.messages),
         onMessage: this.onStreamMessage,
+        onTyping: this.onTyping,
+        onPresence: this.onPresence,
         onReset: this.reloadLatest,
         onState: this.onStreamState,
       });
@@ -326,13 +447,20 @@ export default {
       if (state === 'limited') this.limitedText = this.$t('apiError.chat_too_many_streams');
     },
     async onStreamMessage(entry) {
+      this.trackPin(entry);
       const wasAtBottom = this.isNearBottom();
-      const { messages, outcome } = applyStreamMessage(this.messages, entry);
-      if (outcome === 'ignored') return;
+      const newest = this.lastId;
+      const { messages, outcome } = applyStreamMessage(this.messages, entry, { hasNewer: this.hasNewer });
+      if (outcome === 'ignored') {
+        // A new message below a window opened by a jump: counted on "Latest".
+        if (this.hasNewer && entry.id > newest && !isDeleted(entry) && entry.author_id !== this.myId) this.latestCount += 1;
+        return;
+      }
       if (outcome === 'changed') {
         this.messages = messages;
         return;
       }
+      this.stopTyping(entry.author_id);
       if (entry.author_id === this.myId) {
         // My own message, delivered before its POST answered: it confirms
         // the oldest pending one with the same text.
@@ -348,19 +476,71 @@ export default {
         this.latestCount += 1;
       }
     },
+    onTyping(playerId) {
+      if (!playerId || playerId === this.myId) return;
+      clearTimeout(this.typingTimers[playerId]);
+      this.typing = { ...this.typing, [playerId]: true };
+      this.typingTimers[playerId] = setTimeout(() => this.stopTyping(playerId), CHAT_TYPING_SHOWN_MS);
+    },
+    stopTyping(playerId) {
+      clearTimeout(this.typingTimers[playerId]);
+      delete this.typingTimers[playerId];
+      if (!this.typing[playerId]) return;
+      const next = { ...this.typing };
+      delete next[playerId];
+      this.typing = next;
+    },
+    onPresence(ids) {
+      this.online = Array.isArray(ids) ? ids : [];
+    },
+    // While I type, the others are told at most every few seconds.
+    onDraftTyping() {
+      if (this.composerContext && this.composerContext.type === 'edit') return;
+      const now = Date.now();
+      if (now - this.lastTypingSent < CHAT_TYPING_SEND_EVERY_MS) return;
+      this.lastTypingSent = now;
+      sendChatTyping(this.groupId).catch(() => {});
+    },
+    // The pinned list follows every version of a message the page sees.
+    trackPin(entry) {
+      if (!entry || !entry.id) return;
+      const others = this.pinned.filter((message) => message.id !== entry.id);
+      if (entry.pinned_at && !isDeleted(entry)) {
+        this.pinned = [entry, ...others].sort((a, b) => String(b.pinned_at).localeCompare(String(a.pinned_at)));
+      } else if (others.length !== this.pinned.length) {
+        this.pinned = others;
+      }
+    },
+    // A write's answer: the message in full, at its new revision.
+    applyEntry(entry) {
+      if (!entry || !entry.id) return;
+      this.trackPin(entry);
+      const { messages, outcome } = applyStreamMessage(this.messages, entry, { hasNewer: this.hasNewer });
+      if (outcome !== 'ignored') this.messages = messages;
+    },
     async reloadLatest() {
       try {
         const page = await getChatMessages(this.groupId);
         // Keep what the stream delivered while the page was loading: only
         // messages newer than the page (or all of them, for an empty page).
         const newest = page.messages.length ? page.messages[page.messages.length - 1].id : 0;
-        this.messages = mergeMessages(page.messages, this.messages.filter((message) => message.id > newest));
+        const kept = this.hasNewer ? [] : this.messages.filter((message) => message.id > newest);
+        this.messages = mergeMessages(page.messages, kept);
         this.hasMore = page.hasMore;
+        this.hasNewer = false;
+        this.latestCount = 0;
         await nextTick();
         this.scrollToBottom(false);
       } catch {
-        // The next reconnection resumes from the last id held.
+        // The next reconnection resumes from the last revision held.
       }
+    },
+    goToLatest() {
+      if (this.hasNewer) {
+        this.reloadLatest();
+        return;
+      }
+      this.scrollToBottom(true);
     },
     async loadEarlier() {
       if (!this.ready || !this.hasMore || this.loadingEarlier || !this.messages.length) return;
@@ -382,6 +562,143 @@ export default {
       window.scrollBy(0, document.documentElement.scrollHeight - before);
       if (loaded) this.checkSentinel();
     },
+    // Scrolling down a window opened by a jump.
+    async loadNewer() {
+      if (!this.ready || !this.hasNewer || this.loadingNewer || !this.messages.length) return;
+      this.loadingNewer = true;
+      try {
+        const page = await getChatMessages(this.groupId, { after: this.lastId });
+        this.messages = mergeMessages(this.messages, page.messages);
+        this.hasNewer = page.hasNewer;
+        if (!this.hasNewer) this.latestCount = 0;
+      } catch {
+        // Scrolling down again tries again.
+      } finally {
+        this.loadingNewer = false;
+      }
+    },
+    messageElement(id) {
+      return this.$el && this.$el.querySelector ? this.$el.querySelector(`[data-message-id="${id}"]`) : null;
+    },
+    highlight(id) {
+      clearTimeout(this.highlightTimer);
+      this.highlightId = id;
+      this.highlightTimer = setTimeout(() => { this.highlightId = 0; }, HIGHLIGHT_MS);
+    },
+    // Shows a message: scrolls to it when loaded, else opens a window
+    // centred on it (search result, quoted original, pinned message, a
+    // notification).
+    async jumpTo(id) {
+      if (!id) return;
+      if (!this.messages.some((message) => message.id === id)) {
+        try {
+          const page = await getChatMessages(this.groupId, { around: id });
+          this.messages = page.messages;
+          this.hasMore = page.hasMore;
+          this.hasNewer = page.hasNewer;
+          this.firstUnreadId = 0;
+          this.latestCount = 0;
+        } catch {
+          this.showNotice(this.$t('chat.jumpError'), true);
+          return;
+        }
+      }
+      await nextTick();
+      const element = this.messageElement(id);
+      if (element && element.scrollIntoView) element.scrollIntoView({ block: 'center' });
+      this.atBottom = this.isNearBottom();
+      this.highlight(id);
+    },
+    jumpFromSearch(id) {
+      this.searchOpen = false;
+      this.jumpTo(id);
+    },
+    openPin() {
+      const pin = this.currentPin;
+      if (!pin) return;
+      this.jumpTo(pin.id);
+      if (this.pinned.length > 1) this.pinIndex = (this.pinIndex + 1) % this.pinned.length;
+    },
+    openMenu(message) {
+      if (!message || !message.id || isDeleted(message)) return;
+      this.menuId = message.id;
+    },
+    openReactors(message) {
+      if (message && message.id) this.reactorsId = message.id;
+    },
+    async toggleReaction(message, reaction) {
+      this.menuId = 0;
+      if (!message || !message.id) return;
+      try {
+        const entry = myReaction(message, this.myId) === reaction
+          ? await removeChatReaction(this.groupId, message.id)
+          : await reactToChatMessage(this.groupId, message.id, reaction);
+        this.applyEntry(entry);
+      } catch (error) {
+        this.actionFailed(error);
+      }
+    },
+    focusComposer() {
+      nextTick(() => {
+        if (this.$refs.composer) this.$refs.composer.focus();
+      });
+    },
+    startReply(message) {
+      this.menuId = 0;
+      if (!message || !message.id || isDeleted(message)) return;
+      if (this.composerContext && this.composerContext.type === 'edit') this.draft = this.savedDraft || '';
+      this.composerContext = { type: 'reply', message };
+      this.focusComposer();
+    },
+    startEdit(message) {
+      this.menuId = 0;
+      if (!this.composerContext || this.composerContext.type !== 'edit') this.savedDraft = this.draft;
+      this.composerContext = { type: 'edit', message };
+      this.draft = message.text;
+      this.focusComposer();
+    },
+    cancelContext() {
+      if (this.composerContext && this.composerContext.type === 'edit') this.draft = this.savedDraft || '';
+      this.savedDraft = '';
+      this.composerContext = null;
+    },
+    async copyText(message) {
+      this.menuId = 0;
+      try {
+        await navigator.clipboard.writeText(message.text);
+        this.showNotice(this.$t('chat.copied'));
+      } catch {
+        this.showNotice(this.$t('chat.copyError'), true);
+      }
+    },
+    async setPinned(message, on) {
+      this.menuId = 0;
+      try {
+        this.applyEntry(on ? await pinChatMessage(this.groupId, message.id) : await unpinChatMessage(this.groupId, message.id));
+      } catch (error) {
+        this.actionFailed(error);
+      }
+    },
+    async removeMessage(message) {
+      this.menuId = 0;
+      try {
+        this.applyEntry(await deleteChatMessage(this.groupId, message.id));
+        if (this.composerContext && this.composerContext.message.id === message.id) this.cancelContext();
+      } catch (error) {
+        this.actionFailed(error);
+      }
+    },
+    async toggleMute() {
+      const next = !this.muted;
+      this.muted = next;
+      try {
+        this.muted = await setChatMute(this.groupId, next);
+        this.showNotice(this.muted ? this.$t('chat.mutedNote') : this.$t('chat.unmutedNote'));
+      } catch (error) {
+        this.muted = !next;
+        this.actionFailed(error);
+      }
+    },
     // The observer only reports changes: a thread shorter than the screen
     // keeps the sentinel visible, so look again once the page is ready.
     checkSentinel() {
@@ -397,7 +714,8 @@ export default {
     onScroll() {
       this.atBottom = this.isNearBottom();
       if (window.scrollY < 200) this.loadEarlier();
-      if (this.atBottom) {
+      if (this.atBottom && this.hasNewer) this.loadNewer();
+      if (this.atBottom && !this.hasNewer) {
         this.latestCount = 0;
         this.scheduleMarkRead();
       }
@@ -417,12 +735,12 @@ export default {
       this.atBottom = true;
       this.latestCount = 0;
     },
-    // The read marker moves when the bottom of the thread is on screen and
-    // the page is in the foreground.
+    // The read marker moves when the bottom of the latest messages is on
+    // screen and the page is in the foreground.
     scheduleMarkRead() {
       clearTimeout(this.readTimer);
       this.readTimer = setTimeout(() => {
-        if (document.visibilityState === 'hidden' || !this.isNearBottom()) return;
+        if (document.visibilityState === 'hidden' || this.hasNewer || !this.isNearBottom()) return;
         if (this.lastId) markChatRead(this.groupId, this.lastId);
       }, MARK_READ_DELAY_MS);
     },
@@ -439,36 +757,44 @@ export default {
       this.keyboardInset = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
       if (stick) nextTick(() => this.scrollToBottom(false));
     },
-    autosize() {
-      const input = this.$refs.input;
-      if (!input) return;
-      input.style.height = 'auto';
-      input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
-    },
-    onEnter(event) {
-      // A computer: Enter sends, Shift+Enter is a new line. A phone: Enter
-      // is a new line, only the button sends.
-      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      if (coarse || event.shiftKey || event.isComposing) return;
-      event.preventDefault();
-      this.submit();
-    },
     submit() {
       if (!this.sendable) return;
+      if (this.composerContext && this.composerContext.type === 'edit') {
+        this.saveEdit();
+        return;
+      }
+      // Writing from a window opened by a jump brings the latest back first.
+      if (this.hasNewer) this.reloadLatest();
+      const text = this.draft.trim();
+      const reply = this.composerContext && this.composerContext.type === 'reply' ? this.composerContext.message : null;
       const item = {
         localId: `local-${nextLocalId++}`,
-        text: this.draft.trim(),
+        text,
         created_at: new Date().toISOString(),
         status: 'sending',
         error: '',
+        replyToId: reply ? reply.id : 0,
+        reply_to: reply ? { id: reply.id, author_id: reply.author_id, author_name: reply.author_name, text: reply.text, deleted: false } : null,
+        mentions: mentionsInText(text, this.members),
       };
       this.pending.push(item);
       this.draft = '';
-      nextTick(() => {
-        this.autosize();
-        this.scrollToBottom(false);
-      });
+      this.composerContext = null;
+      nextTick(() => this.scrollToBottom(false));
       this.enqueue(item);
+    },
+    async saveEdit() {
+      const message = this.composerContext.message;
+      const text = this.draft.trim();
+      try {
+        const entry = await editChatMessage(this.groupId, message.id, text, mentionsInText(text, this.members));
+        this.applyEntry(entry);
+        this.draft = this.savedDraft || '';
+        this.savedDraft = '';
+        this.composerContext = null;
+      } catch (error) {
+        this.actionFailed(error);
+      }
     },
     // One player's messages go out one after the other, in order.
     enqueue(item) {
@@ -477,17 +803,17 @@ export default {
     async send(item) {
       if (!this.pending.includes(item)) return;
       try {
-        const entry = await postChatMessage(this.groupId, item.text);
+        const entry = await postChatMessage(this.groupId, item.text, { replyToId: item.replyToId, mentions: item.mentions });
         const index = this.pending.indexOf(item);
         if (index >= 0) this.pending.splice(index, 1);
-        if (entry && entry.id) this.messages = mergeMessages(this.messages, [entry]);
+        if (entry && entry.id && !this.hasNewer) this.messages = mergeMessages(this.messages, [entry]);
         await nextTick();
         this.scheduleMarkRead();
       } catch (error) {
         const current = this.pending.find((pending) => pending.localId === item.localId);
         if (current) {
           current.status = 'failed';
-          current.error = knownErrorText(error);
+          current.error = apiErrorText(error);
         }
       }
     },
@@ -523,7 +849,29 @@ export default {
 .design-v2 .chat-group.is-mine .chat-line{justify-content:flex-end;}
 .design-v2 .chat-avatar{flex:none;width:32px;height:32px;border-radius:50%;background:var(--v2-surface-2);color:var(--v2-text);font:700 11px/32px var(--v2-font-label);text-align:center;}
 .design-v2 .chat-avatar.is-blank{background:none;}
-.design-v2 .chat-bubble{max-width:78%;min-height:44px;padding:11px 14px;margin:0;font:400 15px/1.4 var(--v2-font-body);border-radius:16px;background:var(--v2-surface);border:1px solid var(--v2-rule);color:var(--v2-text);overflow-wrap:anywhere;white-space:pre-wrap;}
+.design-v2 .chat-avatar{position:relative;}
+.design-v2 .chat-avatar.is-online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--v2-success, #1f9d55);border:2px solid var(--v2-bg);}
+.design-v2 .chat-tools{position:sticky;top:var(--v2-topbar-h);z-index:14;display:flex;align-items:center;gap:4px;min-height:48px;padding:2px var(--chat-pad);background:var(--v2-bg);border-bottom:1px solid var(--v2-rule);}
+.design-v2 .chat-presence{flex:1;min-width:0;margin:0;display:flex;align-items:center;gap:8px;font:400 12px/1.3 var(--v2-font-label);letter-spacing:0.04em;color:var(--v2-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.design-v2 .chat-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--v2-success, #1f9d55);}
+.design-v2 .chat-tool{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--v2-text);}
+.design-v2 .chat-tool svg{width:21px;height:21px;}
+.design-v2 .chat-tool.is-on{color:var(--chat-accent-text);}
+.design-v2 .chat-tool:disabled{opacity:0.5;}
+.design-v2 .chat-tool:focus-visible,.design-v2 .chat-pin:focus-visible{outline:2px solid var(--chat-accent-text);outline-offset:-2px;}
+@media (hover:hover){.design-v2 .chat-tool:hover{background:var(--v2-surface-2);}}
+.design-v2 .chat-pin{position:sticky;top:calc(var(--v2-topbar-h) + 49px);z-index:13;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px var(--chat-pad);background:var(--v2-surface);border-bottom:1px solid var(--v2-rule);text-align:left;color:var(--v2-text);}
+.design-v2 .chat-pin svg{flex:none;width:18px;height:18px;color:var(--chat-accent-text);}
+.design-v2 .chat-pin-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.design-v2 .chat-pin-body b{font:700 11px/1.2 var(--v2-font-label);letter-spacing:0.08em;text-transform:uppercase;color:var(--chat-accent-text);}
+.design-v2 .chat-pin-body span{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.design-v2 .chat-typing{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:400 12px/1.3 var(--v2-font-label);color:var(--v2-text-muted);}
+.design-v2 .chat-typing-dots{display:inline-flex;gap:3px;}
+.design-v2 .chat-typing-dots i{width:5px;height:5px;border-radius:50%;background:currentColor;animation:chat-typing 1.2s ease-in-out infinite;}
+.design-v2 .chat-typing-dots i:nth-child(2){animation-delay:.15s;}
+.design-v2 .chat-typing-dots i:nth-child(3){animation-delay:.3s;}
+@keyframes chat-typing{0%,60%,100%{opacity:.3;transform:translateY(0);}30%{opacity:1;transform:translateY(-2px);}}
+.design-v2 .chat-bubble{min-height:44px;padding:11px 14px;margin:0;font:400 15px/1.4 var(--v2-font-body);border-radius:16px;background:var(--v2-surface);border:1px solid var(--v2-rule);color:var(--v2-text);overflow-wrap:anywhere;}
 .design-v2 .chat-group.is-mine .chat-bubble{background:var(--v2-accent);color:var(--v2-on-accent);border-color:var(--v2-accent);}
 .design-v2 .chat-group.is-other .chat-bubble:not(.is-first){border-top-left-radius:4px;}
 .design-v2 .chat-group.is-other .chat-bubble:not(.is-last){border-bottom-left-radius:4px;}
@@ -562,7 +910,7 @@ export default {
 .design-v2 .chat-banner i{width:8px;height:8px;border-radius:50%;background:var(--v2-accent);flex:none;}
 .design-v2 .chat-banner.is-error{justify-content:space-between;color:var(--v2-danger);}
 .design-v2 .chat-state{padding:48px 20px;}
-@media (prefers-reduced-motion: reduce){.design-v2 .chat-skel{animation:none;}}
+@media (prefers-reduced-motion: reduce){.design-v2 .chat-skel,.design-v2 .chat-typing-dots i{animation:none;}}
 @media(min-width:900px){
   .design-v2 .chat-page{--chat-pad:24px;padding:32px 16px 56px;min-height:0;}
   .design-v2 .chat-head{display:block;padding:0 4px 20px;}
@@ -571,7 +919,9 @@ export default {
   .design-v2 .chat-card{border:1px solid var(--v2-rule);border-radius:8px;background:var(--v2-bg);flex:none;}
   .design-v2 .chat-thread{padding:8px 24px;}
   .design-v2 .chat-composer{border-radius:0 0 8px 8px;padding:12px 16px;}
-  .design-v2 .chat-bubble{max-width:68%;}
+  .design-v2 .chat-msg{max-width:68%;}
+  .design-v2 .chat-tools,.design-v2 .chat-pin{position:static;}
+  .design-v2 .chat-tools{border-radius:8px 8px 0 0;}
   .design-v2 .chat-latest{position:absolute;right:16px;bottom:calc(100% + 12px);}
   .design-v2 .chat-banner{margin:0 0 12px;}
   .design-v2 .chat-state{padding:24px 4px;}
