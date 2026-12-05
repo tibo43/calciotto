@@ -267,12 +267,15 @@ export default {
             this.v2Context.season = next;
           };
         }
-        // Subscribe first, then load the history: nothing posted in between
-        // is lost, and the overlap is merged by id.
-        this.startStream();
+        // History first, then the stream resuming after its newest id: the
+        // server subscribes before reading what was missed, so a message
+        // posted in between arrives through the catch-up. Starting both at
+        // once would race (the history could be read before the stream is
+        // subscribed, losing a message for good).
         const page = await getChatMessages(groupId);
         this.messages = mergeMessages(this.messages, page.messages);
         this.hasMore = page.hasMore;
+        this.startStream();
         this.firstUnreadId = firstUnreadAfter(this.messages, readMarker(groupId), this.myId);
         this.loading = false;
         await nextTick();
@@ -342,7 +345,10 @@ export default {
     async reloadLatest() {
       try {
         const page = await getChatMessages(this.groupId);
-        this.messages = page.messages;
+        // Keep what the stream delivered while the page was loading: only
+        // messages newer than the page (or all of them, for an empty page).
+        const newest = page.messages.length ? page.messages[page.messages.length - 1].id : 0;
+        this.messages = mergeMessages(page.messages, this.messages.filter((message) => message.id > newest));
         this.hasMore = page.hasMore;
         await nextTick();
         this.scrollToBottom(false);

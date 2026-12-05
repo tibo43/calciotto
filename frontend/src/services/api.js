@@ -967,7 +967,7 @@ export const updateTeam = async (groupId, teamId, name) => {
 
 // Group chat (hidden `chat` feature). History and posting go through the
 // shared axios instance (token refresh included); the live stream cannot,
-// see services/chatLive.js.
+// see services/chatStream.js.
 export const getChatMessages = async (groupId, before) => {
   const params = before ? { before } : undefined;
   const response = await api.get(`/groups/${groupId}/chat/messages`, { params });

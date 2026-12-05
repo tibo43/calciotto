@@ -58,10 +58,24 @@ describe('ChatV2', () => {
     expect(wrapper.get('.chat-send').attributes('aria-disabled')).toBe('true');
   });
 
-  it('subscribes before loading the history', async () => {
-    mountChat([]);
+  it('loads the history, then opens the stream resuming after its newest id', async () => {
+    mountChat([entry(1, 'marco', 'Hello'), entry(4, 'marco', 'Anyone?')]);
     await flushPromises();
-    expect(createChatStream.mock.invocationCallOrder[0]).toBeLessThan(getChatMessages.mock.invocationCallOrder[0]);
+    expect(getChatMessages.mock.invocationCallOrder[0]).toBeLessThan(createChatStream.mock.invocationCallOrder[0]);
+    expect(streamOptions.lastId()).toBe(4);
+  });
+
+  it('keeps messages the stream delivered while a reset reloads the history', async () => {
+    const { wrapper } = mountChat([entry(1, 'marco', 'Old')]);
+    await flushPromises();
+    let resolve;
+    getChatMessages.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
+    const reload = streamOptions.onReset();
+    await streamOptions.onMessage(entry(9, 'marco', 'Live'));
+    resolve({ messages: [entry(7, 'marco', 'Page')], hasMore: true });
+    await reload;
+    await flushPromises();
+    expect(wrapper.findAll('.chat-bubble').map((b) => b.text())).toEqual(['Marco: Page', 'Marco: Live']);
   });
 
   it('sends optimistically, then shows the server message', async () => {
