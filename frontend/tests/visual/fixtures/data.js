@@ -362,7 +362,51 @@ const notificationPreferences = {
   kickoff_reminder: true,
 };
 
+
+// GET /groups/:id/chat/messages — the active group's thread, oldest first, on
+// the three days before FIXED_NOW (Friday 4 Sep 2026, 10:00 in Paris). Ids
+// are the server's bigserial; the current player is `CURRENT_PLAYER_ID`.
+const CHAT_AUTHORS = {
+  me: [CURRENT_PLAYER_ID, 'Thibaut Fabre'],
+  marco: ['c1', 'Marco Pellegrini'],
+  damien: ['c2', 'Damien'],
+  jacopo: ['c3', 'Jacopo Mascagna'],
+  lorenzo: ['c4', 'Lorenzo'],
+  pierre: ['c5', 'Pierre Laurent'],
+  hassam: ['c6', 'Hassam'],
+  mathias: ['c7', 'Mathias'],
+};
+const chatAt = (day, time) => `2026-09-0${day}T${time}:00+02:00`;
+const chatMessage = (id, who, day, time, text) => ({
+  id, author_id: CHAT_AUTHORS[who][0], author_name: CHAT_AUTHORS[who][1], text, created_at: chatAt(day, time),
+});
+const chatMessages = [
+  chatMessage(101, 'me', 2, '19:05', 'Teams for Thursday are up.'),
+  chatMessage(102, 'marco', 2, '19:12', 'Looks balanced, nice.'),
+  chatMessage(103, 'damien', 2, '19:20', 'I will bring the ball.'),
+  chatMessage(104, 'jacopo', 3, '22:38', 'Good game tonight, thanks all.'),
+  chatMessage(105, 'jacopo', 3, '22:41', 'Who has my blue bib?'),
+  chatMessage(106, 'damien', 3, '22:44', 'I think Lorenzo took it by mistake.'),
+  chatMessage(107, 'lorenzo', 3, '22:47', 'Got it, bringing it next Thursday.'),
+  chatMessage(108, 'me', 3, '22:50', 'Thanks Lorenzo! Teams for next week go up on Monday.'),
+  chatMessage(109, 'pierre', 4, '08:12', 'Anyone free for a kick-about on Sunday morning?'),
+  chatMessage(110, 'marco', 4, '08:19', 'I am in.'),
+  chatMessage(111, 'marco', 4, '08:20', 'River park?'),
+  chatMessage(112, 'hassam', 4, '08:31', 'Count me in. 10:30?'),
+  chatMessage(113, 'mathias', 4, '09:02', 'Cannot make Sunday, sorry. Next Thursday for sure.'),
+  chatMessage(114, 'jacopo', 4, '09:10', 'Sunday, 10:30, river park. Bring water.'),
+  chatMessage(115, 'me', 4, '09:12', 'See you there.'),
+];
+// The read marker that leaves three messages unread (112, 113, 114: 115 is
+// mine and never counts).
+const chatReadMarker = 111;
+// 50 unread messages from others, for the « 50+ » badge.
+const chatMessagesFull = Array.from({ length: 50 }, (_, index) => chatMessage(200 + index, index % 2 ? 'marco' : 'pierre', 4, `09:${String(10 + Math.floor(index / 5)).padStart(2, '0')}`, `Message ${index + 1}`));
+
 module.exports = {
+  chatMessages,
+  chatReadMarker,
+  chatMessagesFull,
   features,
   notificationPreferences,
   FIXED_NOW,

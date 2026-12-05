@@ -964,3 +964,52 @@ export const updateTeam = async (groupId, teamId, name) => {
     throw error;
   }
 };
+
+// Group chat (hidden `chat` feature). History and posting go through the
+// shared axios instance (token refresh included); the live stream cannot,
+// see services/chatStream.js.
+export const getChatMessages = async (groupId, before) => {
+  const params = before ? { before } : undefined;
+  const response = await api.get(`/groups/${groupId}/chat/messages`, { params });
+  return {
+    messages: Array.isArray(response.data?.messages) ? response.data.messages : [],
+    hasMore: Boolean(response.data?.has_more),
+  };
+};
+
+export const postChatMessage = async (groupId, text) => {
+  const response = await api.post(`/groups/${groupId}/chat/messages`, { text });
+  return response.data;
+};
+
+// The chat stream is read with fetch (EventSource cannot send
+// Authorization), on the API's own origin: never through a Vercel rewrite,
+// which would buffer it.
+export const apiBaseUrl = API_BASE_URL;
+
+// fetch with the access token, renewed once on a 401 the way the axios
+// interceptor above does (fetch does not go through it). A session that
+// cannot be renewed is discarded like everywhere else (back to /login).
+export async function authorizedFetch(url, init = {}) {
+  const send = (token) => fetch(url, {
+    ...init,
+    headers: { ...(init.headers || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  const token = getToken();
+  const generation = sessionGeneration;
+  const response = await send(token);
+  if (response.status !== 401 || !token) return response;
+  if (!sessionID(token)) {
+    await discardExpiredSession(token, generation);
+    return response;
+  }
+  let renewed;
+  try {
+    renewed = await renewAccessToken(token, generation);
+  } catch (error) {
+    if (error.response?.status === 401) await discardExpiredSession(token, generation);
+    return response;
+  }
+  if (!renewed || generation !== sessionGeneration) return response;
+  return send(renewed);
+}

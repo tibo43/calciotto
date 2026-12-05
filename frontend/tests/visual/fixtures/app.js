@@ -66,6 +66,42 @@ async function stubApi(page, overrides = {}) {
   });
 
   await page.route(`${API}/groups/me`, (route) => json(route, overrides.groups ?? data.groups));
+  // The group chat (hidden `chat` feature). History: `chatMessages` (latest
+  // page), `chatHasMore`, `chatEarlier` (a `before` page, or 'pending' to
+  // leave it loading), `chatHistoryStatus` (an error status). Posting:
+  // `chatPost` = 'pending' (never answers), 'fail' (500) or the stored echo.
+  // The stream is left pending (connected, no event) unless `chatStream` is
+  // 'fail' (the connection drops).
+  await page.route(`${API}/groups/*/chat/messages*`, async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      if (overrides.chatPost === 'pending') return;
+      if (overrides.chatPost === 'fail') {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"could not send the message"}' });
+        return;
+      }
+      const { text } = JSON.parse(request.postData() || '{}');
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 900, author_id: data.CURRENT_PLAYER_ID, author_name: 'Thibaut Fabre', text, created_at: data.FIXED_NOW.toISOString() }),
+      });
+      return;
+    }
+    if (overrides.chatHistoryStatus) {
+      await route.fulfill({ status: overrides.chatHistoryStatus, contentType: 'application/json', body: '{"error":"could not load the chat"}' });
+      return;
+    }
+    if (new URL(request.url()).searchParams.get('before')) {
+      if (overrides.chatEarlier === 'pending') return;
+      await json(route, { messages: overrides.chatEarlier ?? [], has_more: false });
+      return;
+    }
+    await json(route, { messages: overrides.chatMessages ?? data.chatMessages, has_more: Boolean(overrides.chatHasMore) });
+  });
+  await page.route(`${API}/groups/*/chat/stream*`, async (route) => {
+    if (overrides.chatStream === 'fail') await route.abort('connectionreset');
+  });
   // Profile.vue's own cross-group stats call. Deliberately carries no
   // group_id — GET /players/me/stats is cross-group by design.
   await page.route(`${API}/players/me/stats*`, (route) => json(route, overrides.playerStats ?? data.playerStats));
@@ -251,6 +287,9 @@ async function gotoApp(page, path, options = {}) {
     theme = 'light',
     playerID = data.CURRENT_PLAYER_ID,
     activeGroupID = data.GROUP_ID,
+    // The chat's local read marker (services/chatUnread.js), set before the
+    // app loads; null leaves none (first run).
+    chatReadMarker = null,
     ...overrides
   } = options;
 
@@ -287,6 +326,13 @@ async function gotoApp(page, path, options = {}) {
     themeKey: THEME_KEY,
     themeValue: theme,
   });
+
+  if (chatReadMarker !== null) {
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, String(value)), {
+      key: `calciotto-chat-read:${playerID}:${activeGroupID}`,
+      value: chatReadMarker,
+    });
+  }
 
   await page.goto(path);
 

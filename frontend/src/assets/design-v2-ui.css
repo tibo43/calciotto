@@ -432,3 +432,36 @@ html:not([lang|="en"]) .design-v2 :is(h1, h2, h3, .h2){overflow-wrap:anywhere;-w
 html:not([lang|="en"]) .design-v2 .btn{text-align:center;padding-top:6px;padding-bottom:6px;}
 html:not([lang|="en"]) .design-v2 :is(.hero-status-btn, .signup-controls > .actions .btn){white-space:normal;}
 html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
+
+/* ---- Chat: header bubble (ChatLink.vue), chat page header ----
+   Only rendered for a player with the hidden `chat` feature: without it the
+   header is exactly as before (no .has-chat, no bubble). */
+.design-v2{--chat-accent-text:#a3461a;}
+.design-v2.dark-mode{--chat-accent-text:var(--v2-accent);}
+.design-v2 .chat-link{position:relative;width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--v2-text);border-radius:8px;}
+.design-v2 .chat-link svg{width:24px;height:24px;}
+.design-v2 .chat-link.is-on{color:var(--chat-accent-text);background:var(--v2-surface);}
+.design-v2 .chat-link:focus-visible{outline:2px solid var(--chat-accent-text);outline-offset:2px;}
+.design-v2 .chat-badge{position:absolute;top:-8px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--v2-accent);color:var(--v2-on-accent);font:700 11px/18px var(--v2-font-label);text-align:center;border:2px solid var(--v2-bg);box-sizing:content-box;white-space:nowrap;}
+.design-v2 .chat-badge.is-capped{right:-8px;}
+.design-v2 .chat-sep{display:none;width:1px;height:24px;background:var(--v2-rule);flex:none;}
+.design-v2 .ctx-name .season-short{display:none;}
+.design-v2 .topbar-chat-mobile{display:none;}
+.design-v2 .chat-page-title{min-width:0;flex:1;}
+.design-v2 .chat-page-title h1{font:800 26px/1 var(--v2-font-display);text-transform:uppercase;letter-spacing:0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;}
+.design-v2 .chat-page-title p{font:400 11px/1.2 var(--v2-font-label);letter-spacing:0.1em;text-transform:uppercase;color:var(--v2-text-muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+@media(min-width:900px){
+  .design-v2 .topbar.has-chat .chat-sep{display:block;margin:0 -4px 0 -2px;}
+}
+@media(max-width:899px){
+  .design-v2 .topbar.has-chat{gap:8px;}
+  .design-v2 .topbar.has-chat .topbar-left{gap:8px;}
+  .design-v2 .topbar.has-chat .ctx-pair{gap:6px;}
+  .design-v2 .topbar.has-chat .ctx{padding:0 10px;}
+  .design-v2 .chat-web-only{display:none !important;}
+  .design-v2 .topbar-chat-mobile{display:flex;align-items:center;gap:4px;min-width:0;flex:1;margin-left:-8px;}
+}
+@media(max-width:399px){
+  .design-v2 .topbar.has-chat .ctx-name .season-full{display:none;}
+  .design-v2 .topbar.has-chat .ctx-name .season-short{display:inline;}
+}

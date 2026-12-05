@@ -78,6 +78,9 @@ var sentinelCodes = []errorCode{
 	{services.ErrPasskeyProof, "passkey_not_verified"},
 	{services.ErrInvalidPushSubscription, "invalid_push_subscription"},
 	{services.ErrUnsupportedLocale, "unsupported_language"},
+	{services.ErrChatMessageRequired, "chat_message_required"},
+	{services.ErrChatMessageTooLong, "chat_message_too_long"},
+	{services.ErrChatTooManyStreams, "chat_too_many_streams"},
 }
 
 // messageCodes are the handler's own English messages that a person can see
@@ -94,6 +97,7 @@ var messageCodes = map[string]string{
 	"incorrect password":                                  "incorrect_password",
 	"request body is too large":                           "body_too_large",
 	"the Agoranking is not enabled for this account":      "agoranking_not_enabled",
+	"the chat is not enabled for this account":            "chat_not_enabled",
 	"joining a group is not available yet":                "joining_not_available",
 	"group creation is not available yet":                 "group_creation_not_available",
 	"passkeys are temporarily unavailable":                "passkeys_temporarily_unavailable",
@@ -123,6 +127,9 @@ func errorBody(err error) gin.H {
 			body["code"] = entry.code
 			if entry.err == services.ErrPasswordTooShort {
 				body["params"] = gin.H{"min": services.MinPasswordLength}
+			}
+			if entry.err == services.ErrChatMessageTooLong {
+				body["params"] = gin.H{"max": services.ChatMaxMessageLength}
 			}
 			break
 		}
@@ -156,6 +163,9 @@ func errorCatalogue() map[string]string {
 		message := entry.err.Error()
 		if entry.err == services.ErrPasswordTooShort {
 			message = strings.Replace(message, strconv.Itoa(services.MinPasswordLength), "{min}", 1)
+		}
+		if entry.err == services.ErrChatMessageTooLong {
+			message = strings.Replace(message, strconv.Itoa(services.ChatMaxMessageLength), "{max}", 1)
 		}
 		catalogue[entry.code] = message
 	}
