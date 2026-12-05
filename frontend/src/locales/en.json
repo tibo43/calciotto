@@ -137,6 +137,7 @@
   },
   "match": {
     "manage": "Manage match",
+    "signupOpens": "Sign-ups open",
     "vote": {
       "open": "@:glossary.mvp vote open",
       "openHome": "@:glossary.mvp vote open · Vote in match details",

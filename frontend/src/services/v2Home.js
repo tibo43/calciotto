@@ -120,6 +120,36 @@ export function kickoffLabel(scheduledAt) {
   return `${hour.value}:${minute.value}`;
 }
 
+// When sign-ups open, as the « not open yet » block reads it: the day
+// (« Sat 6 Sep ») and the clock (« 12:00 ») apart, so the clock can take the
+// accent. Both are in the viewer's own zone, 24-hour. null when the opening
+// has no usable time — a bare day, or nothing parseable — and the block then
+// says only that sign-ups are not open yet.
+export function signupOpensLabel(opensAt) {
+  if (!hasKickoff(opensAt)) return null;
+  const at = new Date(opensAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const day = dateLabel(at, { weekday: 'short', day: 'numeric', month: 'short' },
+    () => t('date.hero', { weekday: weekdayName(at), day: at.getDate(), month: monthName(at) }));
+  const time = kickoffLabel(opensAt);
+  return day && time ? { day, time } : null;
+}
+
+// setTimeout's ceiling (a signed 32-bit count of ms, about 24.8 days): a
+// longer delay fires at once. A page left open that long just re-arms.
+export const MAX_TIMER_MS = 2 ** 31 - 1;
+
+// How long until a match that is not open yet opens, so the page can reload
+// right then and show the sign-up button; null when there is nothing to wait
+// for. Capped at MAX_TIMER_MS, plus a second so the reload lands after the
+// server's own clock has passed the opening.
+export function signupOpensInMs(match, nowMs) {
+  if (deriveRegistrationState(match, nowMs) !== REGISTRATION_NOT_OPEN_YET) return null;
+  const opensAt = Date.parse(match.RegistrationOpensAt);
+  if (Number.isNaN(opensAt)) return null;
+  return Math.min(MAX_TIMER_MS, Math.max(0, opensAt - nowMs) + 1000);
+}
+
 export function weekdayTimeLabel(scheduledAt) {
   const time = kickoffLabel(scheduledAt);
   if (!time) return '';

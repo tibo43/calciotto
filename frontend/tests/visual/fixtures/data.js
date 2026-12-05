@@ -122,6 +122,18 @@ const scheduledClosedMatch = {
   RegistrationsClosedAt: '2026-09-04T09:00:00+02:00',
 };
 
+// A scheduled match whose sign-ups open on Sunday 6 Sep at 12:00, two days
+// after FIXED_NOW: its creator signed up when creating it, so one sign-up
+// already, which the page must not show yet.
+const scheduledNotOpenMatch = {
+  ...scheduledOpenMatch,
+  ID: 'cccccccc-0000-4000-8000-000000000005',
+  Date: '2026-09-10',
+  ScheduledAt: '2026-09-10T19:45:00+02:00',
+  RegistrationOpensAt: '2026-09-06T12:00:00+02:00',
+  RegistrationCount: 1,
+};
+
 // Newest last, as GetMatchesDetails returns them (ordered by date).
 const matches = [olderPlayedMatch, playedMatch, scheduledOpenMatch];
 
@@ -447,6 +459,7 @@ module.exports = {
   playedMatch,
   scheduledOpenMatch,
   scheduledClosedMatch,
+  scheduledNotOpenMatch,
   registrations,
   pointsStandings,
   topScorers,

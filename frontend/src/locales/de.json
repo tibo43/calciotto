@@ -91,7 +91,7 @@
     "nextMatch": "Nächstes Spiel",
     "signups": {
       "open": "Anmeldung offen",
-      "notOpenYet": "Anmeldung noch nicht offen",
+      "notOpenYet": "Anmeldung noch nicht geöffnet",
       "closed": "Anmeldung geschlossen"
     },
     "loadError": "Spiele konnten nicht geladen werden",
@@ -137,6 +137,7 @@
   },
   "match": {
     "manage": "Spiel verwalten",
+    "signupOpens": "Anmeldung ab",
     "vote": {
       "open": "@:{'glossary.mvp'}-Wahl offen",
       "openHome": "@:{'glossary.mvp'}-Wahl offen · In den Spieldetails abstimmen",

@@ -1,5 +1,6 @@
 import { i18n } from '@/i18n';
-import { splitHomeMatches, heroDateLabel, placesLeft, registrationMeta, kickoffLabel, homeVoteLine, rowSubLine, weekdayTimeLabel, dayMonthLabel, matchVoteCopy, goalLine, myTeam, nextWaitingPosition, voteErrorMessage } from '@/services/v2Home';
+import { setLocale } from '@/services/locale';
+import { splitHomeMatches, heroDateLabel, placesLeft, registrationMeta, kickoffLabel, homeVoteLine, rowSubLine, weekdayTimeLabel, dayMonthLabel, matchVoteCopy, goalLine, myTeam, nextWaitingPosition, voteErrorMessage, signupOpensLabel, signupOpensInMs, MAX_TIMER_MS } from '@/services/v2Home';
 
 const NOW = new Date('2026-09-04T10:00:00+02:00').getTime();
 
@@ -189,5 +190,45 @@ describe('voteErrorMessage in the active language', () => {
 
   it('keeps the English sentence in English', () => {
     expect(voteErrorMessage(refused('voting_closed'))).toBe('Voting for MVP is closed for this match.');
+  });
+});
+
+describe('sign-ups not open yet', () => {
+  // Opens on Saturday 5 Sep at 12:00 in Rome: 10:00 UTC (the tests run in UTC).
+  const notOpen = { ...next, RegistrationOpensAt: '2026-09-05T12:00:00+02:00' };
+  afterEach(() => { setLocale('en'); });
+
+  it('gives the opening day and its time apart, in the viewer local zone, 24-hour', () => {
+    const at = new Date(notOpen.RegistrationOpensAt);
+    const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    expect(signupOpensLabel(notOpen.RegistrationOpensAt)).toEqual({ day: 'Sat 5 Sep', time });
+    expect(signupOpensLabel('2026-09-05T21:30:00Z')).toEqual({ day: 'Sat 5 Sep', time: '21:30' });
+  });
+
+  it('writes the opening day in the active language', () => {
+    setLocale('it');
+    const opens = signupOpensLabel('2026-09-05T21:30:00Z');
+    expect(opens.time).toBe('21:30');
+    expect(opens.day.replace(/\u00a0/g, ' ')).toMatch(/^sab 5 set/);
+  });
+
+  it('has no opening time to give for a bare day or nothing usable', () => {
+    expect(signupOpensLabel('2026-09-05')).toBeNull();
+    expect(signupOpensLabel('')).toBeNull();
+    expect(signupOpensLabel(undefined)).toBeNull();
+    expect(signupOpensLabel('not a date')).toBeNull();
+  });
+
+  it('waits until the opening, plus a second, and only while the list is not open yet', () => {
+    const opensAt = Date.parse(notOpen.RegistrationOpensAt);
+    expect(signupOpensInMs(notOpen, NOW)).toBe(opensAt - NOW + 1000);
+    expect(signupOpensInMs(next, NOW)).toBeNull();
+    expect(signupOpensInMs({ ...notOpen, RegistrationsClosedAt: '2026-09-04T09:00:00+02:00' }, NOW)).toBeNull();
+    expect(signupOpensInMs(played, NOW)).toBeNull();
+  });
+
+  it("caps the wait at setTimeout's ceiling", () => {
+    const far = { ...notOpen, ScheduledAt: '2027-06-01T20:30:00+02:00', RegistrationOpensAt: '2027-05-01T12:00:00+02:00' };
+    expect(signupOpensInMs(far, NOW)).toBe(MAX_TIMER_MS);
   });
 });
