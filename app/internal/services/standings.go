@@ -717,20 +717,17 @@ func ComputePredictionStandings(allMatches, countedMatches []models.MatchWithDet
 	stats := make(map[uuid.UUID]*acc)
 
 	for _, match := range countedMatches {
+		// Mirrors ComputePointsStandings' own "both sides have a full
+		// roster" check — a scheduled match with an empty or partial roster
+		// has no derivable result and must not settle anyone's prediction.
+		if !hasSettledResult(match) {
+			continue
+		}
 		entries := predictionsByMatch[match.ID]
 		if len(entries) == 0 {
 			continue
 		}
-		// Mirrors ComputePointsStandings' own "both sides have a full
-		// roster" check — a scheduled match with an empty or partial roster
-		// has no derivable result and must not settle anyone's prediction.
-		if len(match.Teams) != 2 {
-			continue
-		}
 		teamA, teamB := match.Teams[0], match.Teams[1]
-		if len(teamA.Players) == 0 || len(teamB.Players) == 0 {
-			continue
-		}
 
 		var actualWinner *uuid.UUID
 		switch {
@@ -776,6 +773,8 @@ func ComputePredictionStandings(allMatches, countedMatches []models.MatchWithDet
 		}
 	}
 
+	recent := lastFiveSettledMatchIDs(countedMatches)
+
 	rows := make([]models.PredictionStandingRow, 0, len(stats))
 	for id, row := range stats {
 		rows = append(rows, models.PredictionStandingRow{
@@ -785,6 +784,7 @@ func ComputePredictionStandings(allMatches, countedMatches []models.MatchWithDet
 			Correct:     row.correct,
 			Points:      row.points,
 			History:     chronologicalHistory(row.history),
+			Last5:       predictionForm(recent, row.history),
 		})
 	}
 
@@ -795,6 +795,64 @@ func ComputePredictionStandings(allMatches, countedMatches []models.MatchWithDet
 		return rows[i].Name < rows[j].Name
 	})
 	return rows
+}
+
+// hasSettledResult reports whether a counted match has a derivable result:
+// exactly two teams, both with players. The rule that decides which
+// predictions settle also decides which matches the form column counts.
+func hasSettledResult(match models.MatchWithDetails) bool {
+	return len(match.Teams) == 2 && len(match.Teams[0].Players) > 0 && len(match.Teams[1].Players) > 0
+}
+
+// lastFiveSettledMatchIDs returns the ids of the group's last five settled
+// matches among countedMatches (already season-filtered and result-recorded
+// by the caller), oldest first, whether or not anyone predicted them. Order
+// is chronologicalHistory's: date, then id.
+func lastFiveSettledMatchIDs(countedMatches []models.MatchWithDetails) []uuid.UUID {
+	settled := make([]models.MatchWithDetails, 0, len(countedMatches))
+	for _, match := range countedMatches {
+		if hasSettledResult(match) {
+			settled = append(settled, match)
+		}
+	}
+	sort.SliceStable(settled, func(i, j int) bool {
+		di, dj := time.Time(settled[i].Date), time.Time(settled[j].Date)
+		if !di.Equal(dj) {
+			return di.Before(dj)
+		}
+		return settled[i].ID.String() < settled[j].ID.String()
+	})
+	if len(settled) > 5 {
+		settled = settled[len(settled)-5:]
+	}
+	ids := make([]uuid.UUID, len(settled))
+	for i, match := range settled {
+		ids[i] = match.ID
+	}
+	return ids
+}
+
+// predictionForm maps the group's recent matches (oldest first) onto one
+// player's settled predictions: won, lost, or none for a match they skipped.
+func predictionForm(recent []uuid.UUID, history []models.PredictionHistoryEntry) []models.PredictionFormSlot {
+	byMatch := make(map[uuid.UUID]models.PredictionHistoryEntry, len(history))
+	for _, entry := range history {
+		byMatch[entry.MatchID] = entry
+	}
+	form := make([]models.PredictionFormSlot, len(recent))
+	for i, id := range recent {
+		entry, bet := byMatch[id]
+		slot := models.PredictionFormSlot{MatchID: id, Result: models.PredictionFormNone}
+		switch {
+		case !bet:
+		case entry.Correct:
+			slot.Result, slot.Points = models.PredictionFormWon, entry.Points
+		default:
+			slot.Result, slot.Points = models.PredictionFormLost, entry.Points
+		}
+		form[i] = slot
+	}
+	return form
 }
 
 // chronologicalHistory orders a player's settled predictions oldest first;

@@ -339,8 +339,12 @@
     "cols": {
       "last5": "5 derniers"
     },
-    "formWin": "G",
-    "formLoss": "P",
+    "formLabel": "5 derniers matchs : {results}",
+    "form": {
+      "won": "gagné",
+      "lost": "perdu",
+      "none": "pas de prono"
+    },
     "team": "Équipe",
     "whenTime": "{date} · {time}",
     "whenAwaiting": "{date} · résultat en attente",

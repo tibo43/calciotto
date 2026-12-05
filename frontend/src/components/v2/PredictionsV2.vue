@@ -89,7 +89,7 @@
               <tr v-for="(row, index) in standings" :key="row.PlayerID" :class="{ 'is-me': isMe(row), 'is-left': left(row) }">
                 <td class="rk">{{ index + 1 }}</td>
                 <td>{{ displayName(row) }}<span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></td>
-                <td><span class="form"><span class="form-k">{{ $t('predictions.cols.last5') }}</span><span v-for="(slot, i) in lastFive(row)" :key="i" class="form-cell" :class="{ 'is-pad': !slot }">{{ slot || '\u2013' }}</span></span></td>
+                <td><Last5Form :results="row.Last5" /></td>
                 <td class="pts">{{ pointsLabel(row.Points) }}</td>
               </tr>
             </tbody>
@@ -100,7 +100,7 @@
             <div class="rk">{{ index + 1 }}</div>
             <div>
               <div class="nm">{{ displayName(row) }}<span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></div>
-              <div class="st"><span class="form"><span class="form-k">{{ $t('predictions.cols.last5') }}</span><span v-for="(slot, i) in lastFive(row)" :key="i" class="form-cell" :class="{ 'is-pad': !slot }">{{ slot || '\u2013' }}</span></span></div>
+              <div class="st"><Last5Form :results="row.Last5" /></div>
             </div>
             <div class="pts">{{ pointsLabel(row.Points) }}</div>
           </article>
@@ -114,6 +114,7 @@
 
 <script>
 import AppToast from '@/components/AppToast.vue';
+import Last5Form from '@/components/v2/Last5Form.vue';
 import { actionErrorMessage } from '@/services/v2Match';
 import { formatDecimal } from '@/services/intl';
 import {
@@ -141,7 +142,7 @@ function currentPlayerId() {
 
 export default {
   name: 'PredictionsV2',
-  components: { AppToast },
+  components: { AppToast, Last5Form },
   inject: {
     v2Context: { default: () => ({}) },
   },
@@ -276,10 +277,6 @@ export default {
     },
     scoreText(match) {
       return ` ${match.Teams[0].Score}\u2013${match.Teams[1].Score} `;
-    },
-    lastFive(row) {
-      const recent = (row.History || []).slice(-5).map((entry) => (entry.Correct ? this.$t('predictions.formWin') : this.$t('predictions.formLoss')));
-      return [...Array(5 - recent.length).fill(null), ...recent];
     },
     pointsLabel(points) {
       const rounded = Math.round(Number(points) * 10) / 10;

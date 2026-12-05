@@ -345,8 +345,12 @@
     "cols": {
       "last5": "Last 5"
     },
-    "formWin": "W",
-    "formLoss": "L",
+    "formLabel": "Last 5 matches: {results}",
+    "form": {
+      "won": "won",
+      "lost": "lost",
+      "none": "no bet"
+    },
     "team": "Team",
     "whenTime": "{date} · {time}",
     "whenAwaiting": "{date} · awaiting result",

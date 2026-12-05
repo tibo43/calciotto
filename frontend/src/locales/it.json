@@ -339,8 +339,12 @@
     "cols": {
       "last5": "Ultime 5"
     },
-    "formWin": "V",
-    "formLoss": "P",
+    "formLabel": "Ultime 5 partite: {results}",
+    "form": {
+      "won": "vinto",
+      "lost": "perso",
+      "none": "nessun pronostico"
+    },
     "team": "Squadra",
     "whenTime": "{date} · {time}",
     "whenAwaiting": "{date} · risultato in attesa",
