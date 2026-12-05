@@ -384,23 +384,36 @@ describe('ChatV2', () => {
       await target.trigger('pointerdown', touch);
       await target.trigger('pointerup', touch);
     };
+    // Only the timers are faked: Vue ignores an event older than its handler,
+    // so a faked clock left 450 ms ahead would swallow the next real click.
+    const longPress = async (target) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        await target.trigger('pointerdown', touch);
+        vi.advanceTimersByTime(450);
+        await target.trigger('pointerup', touch);
+      } finally {
+        vi.useRealTimers();
+      }
+    };
     const reacted = (id, text, reaction, who) => ({ ...entry(id, 'marco', text), revision: id + 10, reactions: [{ reaction, player_ids: who }] });
 
-    it('opens on a tap with a darkened page, and a second tap closes it', async () => {
+    it('opens on a long press with a darkened page, not on a tap, and the backdrop closes it', async () => {
       ({ wrapper } = mountChat([entry(1, 'marco', 'Hello'), entry(2, 'marco', 'Anyone?')]));
       await flushPromises();
-      expect(wrapper.find('.chat-quick').exists()).toBe(false);
       const messages = wrapper.findAll('.chat-msg');
       await tap(messages[0]);
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      await longPress(messages[0]);
       expect(wrapper.findAll('.chat-quick')).toHaveLength(1);
       expect(wrapper.find('.chat-quick-backdrop').exists()).toBe(true);
       expect(messages[0].classes()).toContain('is-quick');
       expect(wrapper.find('.chat-sheet').exists()).toBe(false);
       // Another message takes the bar over.
-      await tap(messages[1]);
+      await longPress(messages[1]);
       expect(wrapper.findAll('.chat-quick')).toHaveLength(1);
       expect(messages[1].find('.chat-quick').exists()).toBe(true);
-      await tap(messages[1]);
+      await wrapper.get('.chat-quick-backdrop').trigger('pointerdown');
       expect(wrapper.find('.chat-quick').exists()).toBe(false);
       expect(wrapper.find('.chat-quick-backdrop').exists()).toBe(false);
     });
@@ -408,14 +421,14 @@ describe('ChatV2', () => {
     it('reacts from the bar and closes it, or removes the reaction already chosen', async () => {
       ({ wrapper } = mountChat([entry(1, 'marco', 'Goal of the season')]));
       await flushPromises();
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       reactToChatMessage.mockResolvedValue(reacted(1, 'Goal of the season', 'great', ['me']));
       await wrapper.get('.chat-quick .chat-reaction-pick[aria-label="Goal!"]').trigger('click');
       await flushPromises();
       expect(reactToChatMessage).toHaveBeenCalledWith('g1', 1, 'great');
       expect(wrapper.find('.chat-quick').exists()).toBe(false);
 
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       expect(wrapper.get('.chat-quick .chat-reaction-pick.is-mine').attributes('aria-label')).toBe('Goal!');
       removeChatReaction.mockResolvedValue({ ...entry(1, 'marco', 'Goal of the season'), revision: 30 });
       await wrapper.get('.chat-quick .chat-reaction-pick.is-mine').trigger('click');
@@ -427,12 +440,12 @@ describe('ChatV2', () => {
     it('replies from the bar, and opens the sheet from ⋯', async () => {
       ({ wrapper } = mountChat([entry(1, 'marco', 'Who brings the ball?')]));
       await flushPromises();
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       await wrapper.get('.chat-quick .is-reply').trigger('click');
       expect(wrapper.find('.chat-quick').exists()).toBe(false);
       expect(wrapper.get('.chat-context').text()).toContain('Replying to Marco');
 
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       await wrapper.get('.chat-quick button[aria-label="More"]').trigger('click');
       expect(wrapper.find('.chat-quick').exists()).toBe(false);
       expect(wrapper.find('.chat-sheet').exists()).toBe(true);
@@ -454,18 +467,18 @@ describe('ChatV2', () => {
       await flushPromises();
       const isOpen = () => wrapper.find('.chat-quick').exists();
 
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       expect(isOpen()).toBe(true);
       await wrapper.get('.chat-quick-backdrop').trigger('pointerdown');
       expect(isOpen()).toBe(false);
 
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       expect(isOpen()).toBe(true);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await wrapper.vm.$nextTick();
       expect(isOpen()).toBe(false);
 
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       expect(isOpen()).toBe(true);
       window.dispatchEvent(new Event('resize'));
       await wrapper.vm.$nextTick();
@@ -473,7 +486,7 @@ describe('ChatV2', () => {
 
       // A scroll right after opening only places the bar again (a focus that
       // scrolled its message into view); a later one closes it.
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       expect(isOpen()).toBe(true);
       window.dispatchEvent(new Event('scroll'));
       await wrapper.vm.$nextTick();
@@ -487,7 +500,7 @@ describe('ChatV2', () => {
     it('closes when its message is deleted', async () => {
       ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
       await flushPromises();
-      await tap(wrapper.get('.chat-msg'));
+      await longPress(wrapper.get('.chat-msg'));
       await streamOptions.onMessage({ ...entry(1, 'marco', ''), revision: 20, deleted_at: iso(30), deleted_by: 'marco' });
       await flushPromises();
       expect(wrapper.find('.chat-quick').exists()).toBe(false);
@@ -501,7 +514,7 @@ describe('ChatV2', () => {
       await type(wrapper, 'On my way');
       await flushPromises();
       const sending = wrapper.get('.chat-line.is-sending .chat-msg');
-      await tap(sending);
+      await longPress(sending);
       expect(wrapper.find('.chat-quick').exists()).toBe(false);
       expect(sending.attributes('tabindex')).toBeUndefined();
     });

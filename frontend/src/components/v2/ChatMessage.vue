@@ -49,7 +49,8 @@ import { formatNumber } from '@/services/intl';
 import { isDeleted, isEdited, mentionsMe, messageParts, reactionSummary, isDeletedAccount } from '@/services/chatThread';
 import { reactionLabelKey } from '@/services/chatReactions';
 
-// A tap or a long press (450 ms) opens the quick bar on a phone; dragging
+// A long press (450 ms) opens the quick bar on a phone (a plain tap does
+// nothing, so scrolling the thread never opens it by accident); dragging
 // the bubble right by SWIPE_REPLY_PX replies to it, the bubble resisting
 // from there up to SWIPE_MAX_PX. With a mouse nothing is pressed: the page
 // opens the bar after a short hover (see ChatV2.vue).
@@ -216,9 +217,7 @@ export default {
       this.lastPointerType = event.pointerType;
       if (!this.actionable || event.pointerType === 'mouse') return;
       if (event.target.closest && event.target.closest('.chat-quick')) return;
-      // A tap opens the bar, unless it lands on something with its own action.
-      const own = event.target.closest ? event.target.closest('a, button, .chat-reactions') : null;
-      this.press = { x: event.clientX, y: event.clientY, swiping: false, fired: false, moved: false, tap: !own };
+      this.press = { x: event.clientX, y: event.clientY, swiping: false, fired: false };
       clearTimeout(this.pressTimer);
       this.pressTimer = setTimeout(() => {
         if (!this.press || this.press.swiping) return;
@@ -231,10 +230,7 @@ export default {
       if (!this.press) return;
       const dx = event.clientX - this.press.x;
       const dy = event.clientY - this.press.y;
-      if (Math.abs(dx) > MOVE_TOLERANCE_PX || Math.abs(dy) > MOVE_TOLERANCE_PX) {
-        clearTimeout(this.pressTimer);
-        this.press.moved = true;
-      }
+      if (Math.abs(dx) > MOVE_TOLERANCE_PX || Math.abs(dy) > MOVE_TOLERANCE_PX) clearTimeout(this.pressTimer);
       if (!this.press.swiping && dx > MOVE_TOLERANCE_PX && Math.abs(dy) < MOVE_TOLERANCE_PX * 2) {
         this.press.swiping = true;
         // No transform while the bar is open: it closes before the bubble moves.
@@ -249,12 +245,7 @@ export default {
       this.armed = armed;
     },
     onPointerUp() {
-      const press = this.press;
-      if (press && press.swiping && this.swipeX >= SWIPE_REPLY_PX) {
-        this.$emit('reply', this.message);
-      } else if (press && press.tap && !press.swiping && !press.fired && !press.moved) {
-        this.$emit('quick', this.message, { variant: 'touch', focus: false, toggle: true });
-      }
+      if (this.press && this.press.swiping && this.swipeX >= SWIPE_REPLY_PX) this.$emit('reply', this.message);
       this.cancelPress();
     },
     // Back to rest (with a little overshoot, see the CSS), then the icon goes.

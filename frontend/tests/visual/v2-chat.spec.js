@@ -169,9 +169,11 @@ test.describe('design v2 chat', () => {
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
   }
 
-  async function tap(message) {
+  // A long press (the quick bar opens after 450 ms; a plain tap does nothing).
+  async function longPress(message) {
     const { x, y } = await bubbleCentre(message);
     await message.locator('.chat-bubble').dispatchEvent('pointerdown', touchEvent(x, y));
+    await message.page().waitForTimeout(500);
     await message.locator('.chat-bubble').dispatchEvent('pointerup', touchEvent(x, y));
   }
 
@@ -256,13 +258,13 @@ test.describe('design v2 chat', () => {
       expectEverythingStubbed(unstubbed);
     });
 
-    test(`the quick bar after a tap${theme === 'dark' ? ', dark' : ''} @mobile`, async ({ page }) => {
+    test(`the quick bar after a long press${theme === 'dark' ? ', dark' : ''} @mobile`, async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 740 });
       const { unstubbed } = await openChat(page, { ...RICH, theme });
       await fitViewportToPage(page);
       // The page at rest, then the bar (the backdrop covers the page once it is open).
       expect(await smallTargets(page)).toEqual([]);
-      await tap(messageAt(page, 302));
+      await longPress(messageAt(page, 302));
       await expect(page.locator('.chat-quick-reacts')).toBeVisible();
       await expect(page.locator('.chat-quick-reacts .chat-reaction-pick')).toHaveCount(6);
       await expect(page.locator('.chat-quick-actions button')).toHaveText(['Reply', '']);
@@ -345,7 +347,7 @@ test.describe('design v2 chat', () => {
   test('⋯ in the bar opens the full sheet, and a right click still does @mobile', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     const { unstubbed } = await openChat(page, RICH);
-    await tap(messageAt(page, 306));
+    await longPress(messageAt(page, 306));
     await page.locator('.chat-quick button[aria-label="More"]').click();
     await expect(page.locator('.chat-sheet')).toBeVisible();
     await expect(page.locator('.chat-quick')).toHaveCount(0);
@@ -367,7 +369,7 @@ test.describe('design v2 chat', () => {
       window.scrollBy(0, top - pin - 6);
     });
     await page.waitForTimeout(200);
-    await tap(message);
+    await longPress(message);
     await expect(page.locator('.chat-quick-reacts')).toBeVisible();
     const [reacts, actions, box] = await Promise.all([
       page.locator('.chat-quick-reacts').boundingBox(),
@@ -388,7 +390,7 @@ test.describe('design v2 chat', () => {
         const { unstubbed } = await openChat(page, { ...RICH, theme: 'dark' });
         const id = own ? 306 : 305;
         await expectNoHorizontalOverflow(page);
-        await tap(messageAt(page, id));
+        await longPress(messageAt(page, id));
         await expect(page.locator('.chat-quick-reacts')).toBeVisible();
         await expectBarInsideScreen(page);
         await expectNoHorizontalOverflow(page);
@@ -408,7 +410,7 @@ test.describe('design v2 chat', () => {
     const { unstubbed } = await openChat(page, { ...RICH, theme: 'dark' });
     await fitViewportToPage(page);
     expect(await smallTargets(page)).toEqual([]);
-    await tap(messageAt(page, 305));
+    await longPress(messageAt(page, 305));
     await expect(page.locator('.chat-quick-reacts')).toBeVisible();
     await expectBarInsideScreen(page);
     expect(await smallTargets(page, '.chat-quick button')).toEqual([]);
@@ -422,7 +424,7 @@ test.describe('design v2 chat', () => {
     const deleted = messageAt(page, 304);
     await expect(deleted).toHaveClass(/is-deleted/);
     await expect(deleted).not.toHaveAttribute('tabindex', /.*/);
-    await tap(deleted);
+    await longPress(deleted);
     const { x, y } = await dragRight(deleted, 70);
     await expect(page.locator('.chat-swipe-icon')).toHaveCount(0);
     await releaseAt(deleted, x + 70, y);

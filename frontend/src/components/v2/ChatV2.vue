@@ -661,16 +661,11 @@ export default {
       this.quickId = 0;
       this.menuId = message.id;
     },
-    // The quick bar of a message (see ChatQuickBar.vue). `toggle`: a second
-    // tap on the same bubble closes the touch bar.
-    openQuick(message, { variant = 'touch', focus = false, toggle = false } = {}) {
+    // The quick bar of a message (see ChatQuickBar.vue).
+    openQuick(message, { variant = 'touch', focus = false } = {}) {
       if (!message || !message.id || isDeleted(message)) return;
       clearTimeout(this.peekTimer);
       clearTimeout(this.unpeekTimer);
-      if (toggle && this.quickId === message.id && this.quickVariant === variant) {
-        this.closeQuick();
-        return;
-      }
       this.menuId = 0;
       this.quickVariant = variant;
       this.quickFocus = focus;

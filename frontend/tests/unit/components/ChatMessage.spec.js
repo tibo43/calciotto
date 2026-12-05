@@ -129,26 +129,28 @@ describe('ChatMessage quick actions', () => {
     });
   });
 
-  describe('tap and long press', () => {
-    it('opens the touch bar on a tap, and asks to toggle it', async () => {
+  describe('long press', () => {
+    it('does nothing on a plain tap', async () => {
       wrapper = mountMessage();
       const root = wrapper.get('.chat-msg');
       await down(root);
       await root.trigger('pointerup', touch());
-      expect(lastEmit(wrapper, 'quick')[0].id).toBe(7);
-      expect(lastEmit(wrapper, 'quick')[1]).toEqual({ variant: 'touch', focus: false, toggle: true });
+      expect(wrapper.emitted('quick')).toBeUndefined();
+      expect(wrapper.emitted('menu')).toBeUndefined();
     });
 
-    it('is not a tap when the finger moved more than 10 px', async () => {
+    it('is not a long press when the finger moved more than 10 px', async () => {
+      vi.useFakeTimers();
       wrapper = mountMessage();
       const root = wrapper.get('.chat-msg');
       await down(root);
       await moveTo(root, 4, 14);
+      vi.advanceTimersByTime(500);
       await root.trigger('pointerup', touch({ clientY: 214 }));
       expect(wrapper.emitted('quick')).toBeUndefined();
     });
 
-    it('opens the same bar after 450 ms, not the sheet, and the release is not a second tap', async () => {
+    it('opens the bar after 450 ms, not the sheet, and the release does nothing more', async () => {
       vi.useFakeTimers();
       navigator.vibrate = vi.fn();
       wrapper = mountMessage();
