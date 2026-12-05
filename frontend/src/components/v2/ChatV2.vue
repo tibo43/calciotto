@@ -66,7 +66,9 @@
                 aria-hidden="true">{{ index === row.items.length - 1 ? row.initials : '' }}</span>
               <ChatMessage :message="item" :my-id="myId" :author-name="authorLabel(row.authorName)" :members="members"
                 :first="index === 0" :last="index === row.items.length - 1" :highlighted="item.id === highlightId"
-                @menu="openMenu" @react="toggleReaction" @reactors="openReactors" @jump="jumpTo" @reply="startReply" />
+                :quick-open="Boolean(item.id) && item.id === quickId" :quick-variant="quickVariant" :quick-focus="quickFocus" :quick-nonce="quickNonce"
+                @menu="openMenu" @react="toggleReaction" @reactors="openReactors" @jump="jumpTo" @reply="startReply"
+                @quick="openQuick" @quick-close="closeQuick" @peek="peek" @unpeek="unpeek" />
             </li>
             <li v-if="lastItem(row).status === 'failed'" class="chat-failed">
               <span class="chat-failed-note">{{ $t('chat.notSent') }}</span>
@@ -97,6 +99,9 @@
       </ChatComposer>
     </div>
 
+    <!-- Under the touch bar: it darkens the page, the message and the bar stay above (z-index 41, 42). -->
+    <div v-if="quickMessage && quickVariant === 'touch'" class="chat-quick-backdrop" @pointerdown.prevent="closeQuick"
+      @touchmove.prevent @wheel.prevent @contextmenu.prevent></div>
     <ChatMessageMenu v-if="menuMessage" :message="menuMessage" :my-id="myId" :is-admin="isAdmin" @close="menuId = 0"
       @react="(reaction) => toggleReaction(menuMessage, reaction)" @reply="startReply(menuMessage)" @copy="copyText(menuMessage)"
       @edit="startEdit(menuMessage)" @pin="(on) => setPinned(menuMessage, on)" @delete="removeMessage(menuMessage)" />
@@ -134,6 +139,9 @@ const BANNER_DELAY_MS = 3000;
 const MARK_READ_DELAY_MS = 500;
 const NOTICE_MS = 4000;
 const HIGHLIGHT_MS = 2200;
+const PEEK_OPEN_MS = 300;
+const PEEK_CLOSE_MS = 200;
+const QUICK_SETTLE_MS = 300;
 
 let nextLocalId = 1;
 
@@ -179,6 +187,10 @@ export default {
       pinIndex: 0,
       muted: false,
       menuId: 0,
+      quickId: 0,
+      quickVariant: 'touch',
+      quickFocus: false,
+      quickNonce: 0,
       reactorsId: 0,
       searchOpen: false,
       highlightId: 0,
@@ -202,6 +214,9 @@ export default {
     },
     menuMessage() {
       return this.menuId ? this.messages.find((message) => message.id === this.menuId) || null : null;
+    },
+    quickMessage() {
+      return this.quickId ? this.messages.find((message) => message.id === this.quickId && !isDeleted(message)) || null : null;
     },
     reactorsMessage() {
       return this.reactorsId ? this.messages.find((message) => message.id === this.reactorsId) || null : null;
@@ -235,6 +250,19 @@ export default {
     },
   },
   watch: {
+    // Its message is gone (deleted, or out of the window): so is the bar.
+    quickMessage(message) {
+      if (!message && this.quickId) this.closeQuick();
+    },
+    quickId(id) {
+      if (id) {
+        document.addEventListener('keydown', this.onQuickKey);
+        window.addEventListener('resize', this.closeQuick);
+      } else {
+        document.removeEventListener('keydown', this.onQuickKey);
+        window.removeEventListener('resize', this.closeQuick);
+      }
+    },
     presenceLabel(label) {
       if (this.v2Context && this.groupId) this.v2Context.chatSub = label || this.$t('chat.label');
     },
@@ -274,6 +302,10 @@ export default {
       window.visualViewport.removeEventListener('resize', this.onViewport);
       window.visualViewport.removeEventListener('scroll', this.onViewport);
     }
+    document.removeEventListener('keydown', this.onQuickKey);
+    window.removeEventListener('resize', this.closeQuick);
+    clearTimeout(this.peekTimer);
+    clearTimeout(this.unpeekTimer);
     if (this.observer) this.observer.disconnect();
     if (this.stream) this.stream.stop();
     clearTimeout(this.bannerTimer);
@@ -626,13 +658,58 @@ export default {
     },
     openMenu(message) {
       if (!message || !message.id || isDeleted(message)) return;
+      this.quickId = 0;
       this.menuId = message.id;
+    },
+    // The quick bar of a message (see ChatQuickBar.vue).
+    openQuick(message, { variant = 'touch', focus = false } = {}) {
+      if (!message || !message.id || isDeleted(message)) return;
+      clearTimeout(this.peekTimer);
+      clearTimeout(this.unpeekTimer);
+      this.menuId = 0;
+      this.quickVariant = variant;
+      this.quickFocus = focus;
+      this.quickId = message.id;
+      this.quickOpenedAt = Date.now();
+    },
+    closeQuick() {
+      clearTimeout(this.peekTimer);
+      clearTimeout(this.unpeekTimer);
+      this.quickId = 0;
+      this.quickFocus = false;
+    },
+    onQuickKey(event) {
+      if (event.key === 'Escape' && this.quickId) this.closeQuick();
+    },
+    // A mouse over a message opens its bar after PEEK_OPEN_MS, one timer for
+    // the page; leaving the message and the bar closes it after
+    // PEEK_CLOSE_MS (coming back in time cancels that).
+    peek(message) {
+      clearTimeout(this.unpeekTimer);
+      if (this.quickId === message.id && this.quickVariant === 'pointer') {
+        clearTimeout(this.peekTimer);
+        return;
+      }
+      clearTimeout(this.peekTimer);
+      this.peekTimer = setTimeout(() => this.openQuick(message, { variant: 'pointer' }), PEEK_OPEN_MS);
+    },
+    unpeek(message) {
+      clearTimeout(this.peekTimer);
+      if (this.quickVariant !== 'pointer' || this.quickId !== message.id) return;
+      clearTimeout(this.unpeekTimer);
+      this.unpeekTimer = setTimeout(() => {
+        // A bar opened from the keyboard stays while the focus is in it.
+        const root = document.querySelector(`.chat-msg[data-message-id="${message.id}"]`);
+        if (root && root.contains(document.activeElement) && this.quickFocus) return;
+        if (this.quickId === message.id) this.closeQuick();
+      }, PEEK_CLOSE_MS);
     },
     openReactors(message) {
       if (message && message.id) this.reactorsId = message.id;
     },
     async toggleReaction(message, reaction) {
       this.menuId = 0;
+      this.quickId = 0;
       if (!message || !message.id) return;
       try {
         const entry = myReaction(message, this.myId) === reaction
@@ -650,6 +727,7 @@ export default {
     },
     startReply(message) {
       this.menuId = 0;
+      this.quickId = 0;
       if (!message || !message.id || isDeleted(message)) return;
       if (this.composerContext && this.composerContext.type === 'edit') this.draft = this.savedDraft || '';
       this.composerContext = { type: 'reply', message };
@@ -717,6 +795,12 @@ export default {
       return window.innerHeight + window.scrollY >= doc.scrollHeight - NEAR_BOTTOM_PX;
     },
     onScroll() {
+      // A bar just opened by a focus that scrolled its message into view is
+      // placed again; any later scroll closes it.
+      if (this.quickId) {
+        if (Date.now() - this.quickOpenedAt < QUICK_SETTLE_MS) this.quickNonce += 1;
+        else this.closeQuick();
+      }
       this.atBottom = this.isNearBottom();
       if (window.scrollY < 200) this.loadEarlier();
       if (this.atBottom && this.hasNewer) this.loadNewer();
@@ -840,7 +924,7 @@ export default {
 .design-v2 .chat-page{--chat-pad:12px;display:flex;flex-direction:column;width:100%;max-width:752px;margin:0 auto;padding:0;min-height:calc(100dvh - var(--v2-topbar-h) - 1px);}
 .design-v2 .chat-head{display:none;}
 .design-v2 .chat-card{position:relative;display:flex;flex-direction:column;flex:1;}
-.design-v2 .chat-thread{flex:1;padding:12px var(--chat-pad) 8px;}
+.design-v2 .chat-thread{flex:1;padding:12px var(--chat-pad) 8px;overflow-x:clip;}
 .design-v2 .chat-sentinel{height:1px;}
 .design-v2 .chat-day{display:flex;align-items:center;gap:12px;margin:20px 0 12px;font:400 11px/1.2 var(--v2-font-label);letter-spacing:0.12em;text-transform:uppercase;color:var(--v2-text-muted);}
 .design-v2 .chat-day::before,.design-v2 .chat-day::after{content:"";flex:1;height:1px;background:var(--v2-rule);}
@@ -909,6 +993,8 @@ export default {
 .design-v2 .chat-banner i{width:8px;height:8px;border-radius:50%;background:var(--v2-accent);flex:none;}
 .design-v2 .chat-banner.is-error{justify-content:space-between;color:var(--v2-danger);}
 .design-v2 .chat-state{padding:48px 20px;}
+/* Behind the touch quick bar: the sheet's own darkness (ChatMessageMenu). */
+.design-v2 .chat-quick-backdrop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,0.45);}
 @media (prefers-reduced-motion: reduce){.design-v2 .chat-skel,.design-v2 .chat-typing-dots i{animation:none;}}
 @media(min-width:900px){
   .design-v2 .chat-page{--chat-pad:24px;padding:32px 16px 56px;min-height:0;}

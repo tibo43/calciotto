@@ -675,6 +675,8 @@
     "reactionCount": "{reaction}: {n}",
     "whoReacted": "Wer reagiert hat",
     "reply": "Antworten",
+    "addReaction": "Reaktion hinzufügen",
+    "more": "Mehr",
     "copy": "Text kopieren",
     "copied": "Kopiert",
     "copyError": "Der Text konnte nicht kopiert werden.",

@@ -378,4 +378,220 @@ describe('ChatV2', () => {
     expect(bell.attributes('aria-pressed')).toBe('true');
     expect(wrapper.get('.chat-banner').text()).toContain('Mentions and replies');
   });
+  describe('quick bar', () => {
+    const touch = { pointerType: 'touch', clientX: 100, clientY: 200 };
+    const tap = async (target) => {
+      await target.trigger('pointerdown', touch);
+      await target.trigger('pointerup', touch);
+    };
+    // Only the timers are faked: Vue ignores an event older than its handler,
+    // so a faked clock left 450 ms ahead would swallow the next real click.
+    const longPress = async (target) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        await target.trigger('pointerdown', touch);
+        vi.advanceTimersByTime(450);
+        await target.trigger('pointerup', touch);
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    const reacted = (id, text, reaction, who) => ({ ...entry(id, 'marco', text), revision: id + 10, reactions: [{ reaction, player_ids: who }] });
+
+    it('opens on a long press with a darkened page, not on a tap, and the backdrop closes it', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Hello'), entry(2, 'marco', 'Anyone?')]));
+      await flushPromises();
+      const messages = wrapper.findAll('.chat-msg');
+      await tap(messages[0]);
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      await longPress(messages[0]);
+      expect(wrapper.findAll('.chat-quick')).toHaveLength(1);
+      expect(wrapper.find('.chat-quick-backdrop').exists()).toBe(true);
+      expect(messages[0].classes()).toContain('is-quick');
+      expect(wrapper.find('.chat-sheet').exists()).toBe(false);
+      // Another message takes the bar over.
+      await longPress(messages[1]);
+      expect(wrapper.findAll('.chat-quick')).toHaveLength(1);
+      expect(messages[1].find('.chat-quick').exists()).toBe(true);
+      await wrapper.get('.chat-quick-backdrop').trigger('pointerdown');
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      expect(wrapper.find('.chat-quick-backdrop').exists()).toBe(false);
+    });
+
+    it('reacts from the bar and closes it, or removes the reaction already chosen', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Goal of the season')]));
+      await flushPromises();
+      await longPress(wrapper.get('.chat-msg'));
+      reactToChatMessage.mockResolvedValue(reacted(1, 'Goal of the season', 'great', ['me']));
+      await wrapper.get('.chat-quick .chat-reaction-pick[aria-label="Goal!"]').trigger('click');
+      await flushPromises();
+      expect(reactToChatMessage).toHaveBeenCalledWith('g1', 1, 'great');
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+
+      await longPress(wrapper.get('.chat-msg'));
+      expect(wrapper.get('.chat-quick .chat-reaction-pick.is-mine').attributes('aria-label')).toBe('Goal!');
+      removeChatReaction.mockResolvedValue({ ...entry(1, 'marco', 'Goal of the season'), revision: 30 });
+      await wrapper.get('.chat-quick .chat-reaction-pick.is-mine').trigger('click');
+      await flushPromises();
+      expect(removeChatReaction).toHaveBeenCalledWith('g1', 1);
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+    });
+
+    it('replies from the bar, and opens the sheet from ⋯', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Who brings the ball?')]));
+      await flushPromises();
+      await longPress(wrapper.get('.chat-msg'));
+      await wrapper.get('.chat-quick .is-reply').trigger('click');
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      expect(wrapper.get('.chat-context').text()).toContain('Replying to Marco');
+
+      await longPress(wrapper.get('.chat-msg'));
+      await wrapper.get('.chat-quick button[aria-label="More"]').trigger('click');
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      expect(wrapper.find('.chat-sheet').exists()).toBe(true);
+    });
+
+    it('replies when the bubble is swiped, without any bar', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Who brings the ball?')]));
+      await flushPromises();
+      const root = wrapper.get('.chat-msg');
+      await root.trigger('pointerdown', touch);
+      await root.trigger('pointermove', { ...touch, clientX: 170 });
+      await root.trigger('pointerup', { ...touch, clientX: 170 });
+      expect(wrapper.get('.chat-context').text()).toContain('Replying to Marco');
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+    });
+
+    it('closes on the backdrop, on Escape, on a resize and on a scroll', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
+      await flushPromises();
+      const isOpen = () => wrapper.find('.chat-quick').exists();
+
+      await longPress(wrapper.get('.chat-msg'));
+      expect(isOpen()).toBe(true);
+      await wrapper.get('.chat-quick-backdrop').trigger('pointerdown');
+      expect(isOpen()).toBe(false);
+
+      await longPress(wrapper.get('.chat-msg'));
+      expect(isOpen()).toBe(true);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await wrapper.vm.$nextTick();
+      expect(isOpen()).toBe(false);
+
+      await longPress(wrapper.get('.chat-msg'));
+      expect(isOpen()).toBe(true);
+      window.dispatchEvent(new Event('resize'));
+      await wrapper.vm.$nextTick();
+      expect(isOpen()).toBe(false);
+
+      // A scroll right after opening only places the bar again (a focus that
+      // scrolled its message into view); a later one closes it.
+      await longPress(wrapper.get('.chat-msg'));
+      expect(isOpen()).toBe(true);
+      window.dispatchEvent(new Event('scroll'));
+      await wrapper.vm.$nextTick();
+      expect(isOpen()).toBe(true);
+      wrapper.vm.quickOpenedAt -= 1000;
+      window.dispatchEvent(new Event('scroll'));
+      await wrapper.vm.$nextTick();
+      expect(isOpen()).toBe(false);
+    });
+
+    it('closes when its message is deleted', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
+      await flushPromises();
+      await longPress(wrapper.get('.chat-msg'));
+      await streamOptions.onMessage({ ...entry(1, 'marco', ''), revision: 20, deleted_at: iso(30), deleted_by: 'marco' });
+      await flushPromises();
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      expect(wrapper.find('.chat-quick-backdrop').exists()).toBe(false);
+    });
+
+    it('gives an unsent message no bar and no tab stop', async () => {
+      postChatMessage.mockReturnValue(new Promise(() => {}));
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
+      await flushPromises();
+      await type(wrapper, 'On my way');
+      await flushPromises();
+      const sending = wrapper.get('.chat-line.is-sending .chat-msg');
+      await longPress(sending);
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      expect(sending.attributes('tabindex')).toBeUndefined();
+    });
+
+    it('keeps the right-click sheet for a mouse', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
+      await flushPromises();
+      await wrapper.get('.chat-msg').trigger('contextmenu');
+      expect(wrapper.find('.chat-sheet').exists()).toBe(true);
+      expect(wrapper.find('.chat-quick').exists()).toBe(false);
+    });
+
+    it('opens it from the « + » of a message that has reactions, with the focus on the first reaction', async () => {
+      ({ wrapper } = mountChat([reacted(1, 'Hello', 'like', ['luca'])]));
+      await flushPromises();
+      await wrapper.get('.chat-chip.is-add').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('.chat-quick.is-pointer').exists()).toBe(true);
+      expect(wrapper.find('.chat-quick-backdrop').exists()).toBe(false);
+      expect(document.activeElement.getAttribute('aria-label')).toBe('Like');
+    });
+
+    describe('with a mouse', () => {
+      const mouse = { pointerType: 'mouse' };
+      beforeEach(() => vi.useFakeTimers());
+
+      it('opens after 300 ms of hover and closes 200 ms after the pointer left', async () => {
+        ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
+        await flushPromises();
+        const root = wrapper.get('.chat-msg');
+        await root.trigger('pointerenter', mouse);
+        vi.advanceTimersByTime(299);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.chat-quick').exists()).toBe(false);
+        vi.advanceTimersByTime(2);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.chat-quick.is-pointer').exists()).toBe(true);
+        expect(wrapper.find('.chat-quick-backdrop').exists()).toBe(false);
+        expect(root.classes()).toContain('is-peek');
+
+        await root.trigger('pointerleave', mouse);
+        vi.advanceTimersByTime(199);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.chat-quick').exists()).toBe(true);
+        // Coming back in time keeps it.
+        await root.trigger('pointerenter', mouse);
+        vi.advanceTimersByTime(500);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.chat-quick').exists()).toBe(true);
+        await root.trigger('pointerleave', mouse);
+        vi.advanceTimersByTime(201);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.chat-quick').exists()).toBe(false);
+      });
+
+      it('never opens when the pointer only passes by, and moves to the next message', async () => {
+        ({ wrapper } = mountChat([entry(1, 'marco', 'Hello'), entry(2, 'marco', 'Anyone?')]));
+        await flushPromises();
+        const [first, second] = wrapper.findAll('.chat-msg');
+        await first.trigger('pointerenter', mouse);
+        vi.advanceTimersByTime(150);
+        await first.trigger('pointerleave', mouse);
+        vi.advanceTimersByTime(1000);
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('.chat-quick').exists()).toBe(false);
+
+        await first.trigger('pointerenter', mouse);
+        vi.advanceTimersByTime(300);
+        await wrapper.vm.$nextTick();
+        expect(first.find('.chat-quick').exists()).toBe(true);
+        await first.trigger('pointerleave', mouse);
+        await second.trigger('pointerenter', mouse);
+        vi.advanceTimersByTime(300);
+        await wrapper.vm.$nextTick();
+        expect(first.find('.chat-quick').exists()).toBe(false);
+        expect(second.find('.chat-quick').exists()).toBe(true);
+      });
+    });
+  });
 });
