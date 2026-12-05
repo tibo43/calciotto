@@ -55,6 +55,16 @@ function sessionID(token) {
   }
 }
 
+// The player a token belongs to ('' when there is none or it can't be read).
+export function playerIdOfToken(token) {
+  try {
+    const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return claims.player_id || '';
+  } catch {
+    return '';
+  }
+}
+
 // The session id stays the same when a short-lived access token is renewed.
 export function getSessionKey() {
   const token = getToken();
@@ -113,7 +123,9 @@ async function discardExpiredSession(token, generation) {
   const clearedGeneration = sessionGeneration;
   const { forgetPushOnThisBrowser } = await import('@/services/pushNotifications');
   if (clearedGeneration !== sessionGeneration || getToken()) return;
-  await forgetPushOnThisBrowser();
+  // The device stops receiving, but remembers whose notifications they were:
+  // the same player signing in again gets them back without a click.
+  await forgetPushOnThisBrowser(window, { keepFor: playerIdOfToken(token) });
   if (clearedGeneration === sessionGeneration && !getToken() && window.location.pathname !== '/login') {
     window.location.href = '/login';
   }

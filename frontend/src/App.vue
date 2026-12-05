@@ -189,6 +189,9 @@ export default {
     '$route.name'() {
       this.syncGuide();
       this.syncLocale();
+      // Signed in without a reload (from the login page): put back the
+      // notifications a session that expired had to drop (once per player).
+      if (this.isAuthenticatedRoute && getToken()) checkPushOnLoad(true);
     },
     'v2Context.groupId'() {
       this.refreshChatUnread();

@@ -5,7 +5,7 @@
 // Every function takes the window so the tests can hand in a fake one.
 
 import { t } from '@/i18n';
-import { getPushPublicKey, savePushSubscription, deletePushSubscription } from '@/services/api';
+import { getPushPublicKey, savePushSubscription, deletePushSubscription, getToken, playerIdOfToken } from '@/services/api';
 import { isIos, isStandalone } from '@/services/pwaInstall';
 
 // The hidden-feature key (GET /players/me/features) that shows the card.
@@ -76,10 +76,16 @@ export async function getPushState(win = window) {
 // permission Chrome took back can't be restored without the player: the
 // switch shows "off" and turning it on asks again.
 //
-// The flag only goes away when the app itself turns notifications off (the
-// switch, logout, a lost session, the uninstalled-app check), so a player who
-// turned them off is never subscribed again behind their back.
+// The flag holds the id of the player who turned them on ('on' when written
+// before that, or with no readable token): only that player gets them put
+// back, so another account signing in on the device never receives them. It
+// only goes away when the app itself turns notifications off (the switch,
+// logout, the uninstalled-app check), so a player who turned them off is
+// never subscribed again behind their back. A session that ends on its own
+// (expired) drops the subscription but keeps the flag, so the same player
+// signing in again gets them back without a click.
 const WANTED_KEY = 'calciotto-push-wanted';
+const LEGACY_WANTED = 'on';
 // Re-sending a subscription that is still there is a write per page load;
 // once a day is enough to repair a backend row lost some other way.
 const SYNCED_KEY = 'calciotto-push-synced-at';
@@ -102,9 +108,17 @@ function writeStorage(win, key, value) {
   }
 }
 
-function rememberWanted(win, wanted) {
-  writeStorage(win, WANTED_KEY, wanted ? 'on' : null);
-  if (!wanted) writeStorage(win, SYNCED_KEY, null);
+const currentPlayer = () => playerIdOfToken(getToken());
+
+// `owner`: the player id to remember, or null to forget.
+function rememberWanted(win, owner) {
+  writeStorage(win, WANTED_KEY, owner || null);
+  if (!owner) writeStorage(win, SYNCED_KEY, null);
+}
+
+function wantedBy(win, player) {
+  const owner = readStorage(win, WANTED_KEY);
+  return owner === LEGACY_WANTED || (Boolean(player) && owner === player);
 }
 
 async function save(win, subscription, reason) {
@@ -124,13 +138,13 @@ export async function restorePushSubscription(win = window) {
     const subscription = await registration.pushManager.getSubscription();
     if (subscription) {
       // Subscribed before this flag existed: it was turned on, so remember it.
-      rememberWanted(win, true);
+      rememberWanted(win, currentPlayer() || LEGACY_WANTED);
       const syncedAt = Number(readStorage(win, SYNCED_KEY));
       if (syncedAt && Date.now() - syncedAt < RESYNC_INTERVAL_MS) return null;
       await save(win, subscription, 'resync');
       return 'resynced';
     }
-    if (readStorage(win, WANTED_KEY) !== 'on' || win.Notification.permission !== 'granted') {
+    if (!wantedBy(win, currentPlayer()) || win.Notification.permission !== 'granted') {
       return null;
     }
     const publicKey = await getPushPublicKey();
@@ -152,15 +166,31 @@ export async function restorePushSubscription(win = window) {
 // subscribed again; then, signed in, a lost subscription is put back. Shared
 // by App.vue and the profile, so the switch waits for a restore in progress
 // instead of reading "off" meanwhile. Never throws.
-let loadCheck;
+//
+// The restore runs once per player and page load: signing in without a
+// reload (the login page, then the app) calls this again, so a player whose
+// session had expired gets their notifications back right after signing in.
+let uninstallCheck;
+let restoreCheck;
+let restoreFor;
 export function checkPushOnLoad(signedIn, win = window) {
-  if (!loadCheck) {
-    loadCheck = (async () => {
-      const stopped = await stopPushIfAppUninstalled(win).catch(() => false);
-      if (!stopped && signedIn) await restorePushSubscription(win);
-    })();
+  if (!uninstallCheck) uninstallCheck = stopPushIfAppUninstalled(win).catch(() => false);
+  if (!signedIn) return uninstallCheck.then(() => undefined);
+  const player = currentPlayer();
+  if (!restoreCheck || restoreFor !== player) {
+    restoreFor = player;
+    restoreCheck = uninstallCheck.then(async (stopped) => {
+      if (!stopped) await restorePushSubscription(win);
+    });
   }
-  return loadCheck;
+  return restoreCheck;
+}
+
+// Tests only: forget the checks already run on this "page load".
+export function resetPushLoadCheck() {
+  uninstallCheck = undefined;
+  restoreCheck = undefined;
+  restoreFor = undefined;
 }
 
 // Must run from a click: browsers only show the permission prompt for a user
@@ -180,7 +210,7 @@ export async function enablePush(win = window) {
     applicationServerKey: urlBase64ToUint8Array(publicKey)
   });
   await save(win, subscription, 'enable');
-  rememberWanted(win, true);
+  rememberWanted(win, currentPlayer() || LEGACY_WANTED);
   return PUSH_STATE.ON;
 }
 
@@ -188,7 +218,7 @@ export async function enablePush(win = window) {
 // still subscribed and the card still says so, rather than the backend
 // keeping a subscription the device has thrown away.
 export async function disablePush(win = window) {
-  rememberWanted(win, false);
+  rememberWanted(win, null);
   const registration = await registrationOf(win);
   const subscription = registration && await registration.pushManager.getSubscription();
   if (subscription) {
@@ -202,8 +232,16 @@ export async function disablePush(win = window) {
 // that isn't possible (no session any more, no network). The push service
 // then answers the backend's next send with "gone", and the backend deletes
 // its row on its own (NotificationService.send). Never throws.
-export async function forgetPushOnThisBrowser(win = window) {
-  rememberWanted(win, false);
+// `keepFor`: an expired session's player. If notifications were on, the flag
+// is kept for that player only, so they come back when that player signs in
+// again (restorePushSubscription) and never for another account.
+export async function forgetPushOnThisBrowser(win = window, { keepFor = '' } = {}) {
+  if (keepFor && readStorage(win, WANTED_KEY)) {
+    writeStorage(win, WANTED_KEY, keepFor);
+    writeStorage(win, SYNCED_KEY, null);
+  } else {
+    rememberWanted(win, null);
+  }
   try {
     const registration = await registrationOf(win);
     const subscription = registration && await registration.pushManager.getSubscription();

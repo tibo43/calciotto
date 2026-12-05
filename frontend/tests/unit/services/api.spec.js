@@ -425,6 +425,12 @@ describe('a session that ends with a 401', () => {
     expect(api.getToken()).toBeFalsy();
   });
 
+  it('keeps the push flag for the player whose session ended', async () => {
+    api.setToken(`header.${btoa(JSON.stringify({ player_id: 'player-1' }))}.signature`);
+    await expect(handleResponseError(failedRequest())).rejects.toBeTruthy();
+    expect(forgetPush).toHaveBeenCalledWith(window, { keepFor: 'player-1' });
+  });
+
   it('leaves it alone on a 401 with no session (a wrong password at login)', async () => {
     await expect(handleResponseError({ response: { status: 401 } })).rejects.toBeTruthy();
     expect(forgetPush).not.toHaveBeenCalled();
