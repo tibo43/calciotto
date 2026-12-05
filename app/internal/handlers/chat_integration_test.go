@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,7 +33,9 @@ type chatFixture struct {
 	membership *services.GroupMembershipService
 	group      uuid.UUID
 	otherGroup uuid.UUID
-	aliceID    uuid.UUID
+	aliceID    uuid.UUID // admin of the group
+	bobID      uuid.UUID
+	outsiderID uuid.UUID
 	alice      string
 	bob        string
 	carol      string // member of the group, without the chat feature
@@ -57,8 +60,20 @@ func newChatFixture(t *testing.T) *chatFixture {
 	auth := handlers.AuthMiddleware(authService)
 	member := handlers.RequireGroupMembershipByPathParam(membership, "id")
 	chat := handlers.RequireChatFeature(playerService)
+	admin := handlers.RequireGroupAdminByPathParam(membership, "id")
 	router.GET("/groups/:id/chat/messages", auth, member, chat, handler.History)
 	router.POST("/groups/:id/chat/messages", auth, handlers.PlayerRateLimit(rate.Inf, 1), member, chat, handler.Post)
+	router.PATCH("/groups/:id/chat/messages/:messageId", auth, member, chat, handler.Edit)
+	router.DELETE("/groups/:id/chat/messages/:messageId", auth, member, chat, handler.Delete)
+	router.PUT("/groups/:id/chat/messages/:messageId/reaction", auth, member, chat, handler.React)
+	router.DELETE("/groups/:id/chat/messages/:messageId/reaction", auth, member, chat, handler.Unreact)
+	router.POST("/groups/:id/chat/messages/:messageId/pin", auth, admin, chat, handler.Pin)
+	router.DELETE("/groups/:id/chat/messages/:messageId/pin", auth, admin, chat, handler.Unpin)
+	router.GET("/groups/:id/chat/pinned", auth, member, chat, handler.Pinned)
+	router.GET("/groups/:id/chat/search", auth, member, chat, handler.Search)
+	router.POST("/groups/:id/chat/typing", auth, member, chat, handler.Typing)
+	router.GET("/groups/:id/chat/mute", auth, member, chat, handler.Mute)
+	router.PUT("/groups/:id/chat/mute", auth, member, chat, handler.SetMute)
 	router.GET("/groups/:id/chat/stream", auth, member, chat, handler.Stream)
 
 	group, err := groupService.CreateGroup("Zzz Integration Chat Group", services.DefaultTeamSpecs)
@@ -74,7 +89,11 @@ func newChatFixture(t *testing.T) *chatFixture {
 	player := func(name string, groupID uuid.UUID, withChat bool) (uuid.UUID, string) {
 		idStr, token := authenticatedRenamePlayer(t, playerService, authService, "Zzz Integration Chat "+name, "chat-"+strings.ToLower(name)+"@example.com")
 		id := uuid.MustParse(idStr)
-		if err := membership.AddPlayerToGroup(groupID, id); err != nil {
+		role := models.RoleMember
+		if name == "Alice" {
+			role = models.RoleAdmin
+		}
+		if err := membership.AddPlayerToGroupWithRole(groupID, id, role); err != nil {
 			t.Fatalf("failed to add %s to the group: %v", name, err)
 		}
 		if withChat {
@@ -85,9 +104,9 @@ func newChatFixture(t *testing.T) *chatFixture {
 		return id, token
 	}
 	f.aliceID, f.alice = player("Alice", group.ID, true)
-	_, f.bob = player("Bob", group.ID, true)
+	f.bobID, f.bob = player("Bob", group.ID, true)
 	_, f.carol = player("Carol", group.ID, false)
-	_, f.outsider = player("Outsider", other.ID, true)
+	f.outsiderID, f.outsider = player("Outsider", other.ID, true)
 	return f
 }
 
@@ -124,6 +143,7 @@ func (f *chatFixture) post(t *testing.T, token, text string) models.ChatMessageE
 type chatHistory struct {
 	Messages []models.ChatMessageEntry `json:"messages"`
 	HasMore  bool                      `json:"has_more"`
+	HasNewer bool                      `json:"has_newer"`
 }
 
 func (f *chatFixture) history(t *testing.T, query string) chatHistory {
@@ -262,10 +282,20 @@ func openChatStream(t *testing.T, server *httptest.Server, groupID uuid.UUID, to
 	if first := nextEvent(t, events); first.event != "retry" {
 		t.Fatalf("first event = %+v, want the retry hint", first)
 	}
+	if second := nextEventSkipping(t, events, "ping"); second.event != "presence" {
+		t.Fatalf("second event = %+v, want the presence list", second)
+	}
 	return resp, events
 }
 
+// nextEvent returns the next event other than a ping or a presence update
+// (presence changes whenever a test opens or closes another stream).
 func nextEvent(t *testing.T, events <-chan sseEvent) sseEvent {
+	t.Helper()
+	return nextEventSkipping(t, events, "ping", "presence")
+}
+
+func nextEventSkipping(t *testing.T, events <-chan sseEvent, skip ...string) sseEvent {
 	t.Helper()
 	for {
 		select {
@@ -273,7 +303,7 @@ func nextEvent(t *testing.T, events <-chan sseEvent) sseEvent {
 			if !ok {
 				return sseEvent{event: "closed"}
 			}
-			if event.event != "ping" {
+			if !slices.Contains(skip, event.event) {
 				return event
 			}
 		case <-time.After(5 * time.Second):
@@ -291,15 +321,15 @@ func messageEvent(t *testing.T, event sseEvent) models.ChatMessageEntry {
 	if err := json.Unmarshal([]byte(event.data), &entry); err != nil {
 		t.Fatalf("decoding %q: %v", event.data, err)
 	}
-	if event.id != fmt.Sprint(entry.ID) {
-		t.Errorf("event id %q does not match message id %d", event.id, entry.ID)
+	if event.id != fmt.Sprint(entry.Revision) {
+		t.Errorf("event id %q does not match message revision %d", event.id, entry.Revision)
 	}
 	return entry
 }
 
 // A posted message reaches every stream open on the group, the poster's
 // own included, and none open on another group; a stream resuming with
-// ?after first gets what it missed.
+// ?since first gets what it missed.
 func TestChat_Integration_StreamDeliversAndResumes(t *testing.T) {
 	f := newChatFixture(t)
 	server := httptest.NewServer(f.router)
@@ -320,7 +350,7 @@ func TestChat_Integration_StreamDeliversAndResumes(t *testing.T) {
 	}
 	select {
 	case event := <-outsiderEvents:
-		if event.event != "ping" {
+		if event.event != "ping" && event.event != "presence" {
 			t.Errorf("a stream on another group received %+v", event)
 		}
 	case <-time.After(200 * time.Millisecond):
@@ -328,7 +358,7 @@ func TestChat_Integration_StreamDeliversAndResumes(t *testing.T) {
 
 	second := f.post(t, f.bob, "second")
 	third := f.post(t, f.bob, "third")
-	_, resumed := openChatStream(t, server, f.group, f.bob, fmt.Sprintf("?after=%d", first.ID))
+	_, resumed := openChatStream(t, server, f.group, f.bob, fmt.Sprintf("?since=%d", first.Revision))
 	for _, want := range []models.ChatMessageEntry{second, third} {
 		if got := messageEvent(t, nextEvent(t, resumed)); got.ID != want.ID {
 			t.Errorf("resumed stream replayed %d, want %d", got.ID, want.ID)
@@ -355,7 +385,7 @@ func TestChat_Integration_StreamResetReconnectAndLeave(t *testing.T) {
 	for i := 0; i < services.ChatPageSize+1; i++ {
 		f.post(t, f.alice, fmt.Sprintf("flood %d", i))
 	}
-	_, reset := openChatStream(t, server, f.group, f.bob, fmt.Sprintf("?after=%d", first.ID))
+	_, reset := openChatStream(t, server, f.group, f.bob, fmt.Sprintf("?since=%d", first.Revision))
 	if event := nextEvent(t, reset); event.event != "reset" {
 		t.Fatalf("after missing %d messages: event %+v, want reset", services.ChatPageSize+1, event)
 	}

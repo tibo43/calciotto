@@ -137,23 +137,78 @@ type PushSubscription struct {
 	Player    Player    `gorm:"foreignKey:PlayerID" json:"-"`
 }
 
-// ChatMessage is one text message posted in a group's chat. Text only: no
-// attachment, no edit, no reaction. ID is a bigserial rather than
-// BaseModel's UUID because it doubles as the chat's cursor: history pages
-// with ?before=<id>, and a reconnecting stream resumes with ?after=<id> (or
-// Last-Event-ID), which needs an order the database hands out.
+// ChatMessage is one message posted in a group's chat: text, optionally a
+// reply to an earlier message and mentions of other members. No attachment
+// yet. ID is a bigserial rather than BaseModel's UUID because it orders the
+// thread: history pages with ?before=<id> / ?after=<id> / ?around=<id>.
+//
+// Revision is what a stream resumes from instead (see
+// ChatMessageRevisionSequence). Every write to a message (posting it,
+// editing, deleting, pinning, a reaction added or removed) gives it the next
+// value of one sequence shared by every group, so "everything that changed
+// since revision N" is one indexed range, new messages and changed old ones
+// alike.
+//
+// A deleted message is kept, as a placeholder in the thread: DeletedAt is
+// set, its text, mentions and reactions are cleared and it is unpinned. This
+// is not GORM's soft delete (which needs gorm.DeletedAt and would hide the
+// row from every query): the row stays readable on purpose.
 //
 // The author's name is not stored: it is joined from players at read time,
 // so a deleted account (anonymized, never removed) shows as "Deleted
 // account" on every message it ever posted, the same as in match history.
 type ChatMessage struct {
-	ID        int64     `gorm:"primaryKey;autoIncrement;index:idx_chat_messages_group_id,priority:2" json:"id"`
-	GroupID   uuid.UUID `gorm:"type:uuid;not null;index:idx_chat_messages_group_id,priority:1" json:"group_id"`
-	AuthorID  uuid.UUID `gorm:"type:uuid;not null" json:"author_id"`
-	Text      string    `gorm:"type:text;not null" json:"text"`
+	ID        int64        `gorm:"primaryKey;autoIncrement;index:idx_chat_messages_group_id,priority:2" json:"id"`
+	GroupID   uuid.UUID    `gorm:"type:uuid;not null;index:idx_chat_messages_group_id,priority:1;index:idx_chat_messages_group_revision,priority:1" json:"group_id"`
+	AuthorID  uuid.UUID    `gorm:"type:uuid;not null" json:"author_id"`
+	Text      string       `gorm:"type:text;not null" json:"text"`
+	ReplyToID *int64       `json:"reply_to_id,omitempty"`
+	Mentions  UUIDList     `gorm:"type:jsonb;not null;default:'[]'" json:"mentions"`
+	Revision  int64        `gorm:"not null;default:0;index:idx_chat_messages_group_revision,priority:2" json:"revision"`
+	EditedAt  *time.Time   `json:"edited_at,omitempty"`
+	DeletedAt *time.Time   `json:"deleted_at,omitempty"`
+	DeletedBy *uuid.UUID   `gorm:"type:uuid" json:"deleted_by,omitempty"`
+	PinnedAt  *time.Time   `json:"pinned_at,omitempty"`
+	PinnedBy  *uuid.UUID   `gorm:"type:uuid" json:"pinned_by,omitempty"`
+	CreatedAt time.Time    `gorm:"not null" json:"created_at"`
+	Group     Group        `gorm:"foreignKey:GroupID" json:"-"`
+	Author    Player       `gorm:"foreignKey:AuthorID" json:"-"`
+	ReplyTo   *ChatMessage `gorm:"foreignKey:ReplyToID" json:"-"`
+}
+
+// ChatMessageRevisionSequence hands out ChatMessage.Revision. Created (and,
+// on a database that had messages before revisions existed, backfilled) by
+// database.SetupChatRevisions.
+const ChatMessageRevisionSequence = "chat_message_revision_seq"
+
+// ChatReaction is one player's reaction to one message: at most one per
+// player and message, so reacting again with another key replaces it.
+// Reaction is one of ChatReactionKeys. The key says what the reaction means,
+// never how it is drawn: the frontend picks the icon and the label (and may
+// one day draw "great" differently per sport), so a drawing can change
+// without touching a stored row. A key, once shipped, is never renamed.
+type ChatReaction struct {
+	MessageID int64       `gorm:"primaryKey" json:"message_id"`
+	PlayerID  uuid.UUID   `gorm:"type:uuid;primaryKey" json:"player_id"`
+	Reaction  string      `gorm:"type:text;not null" json:"reaction"`
+	CreatedAt time.Time   `gorm:"not null" json:"created_at"`
+	Message   ChatMessage `gorm:"foreignKey:MessageID" json:"-"`
+	Player    Player      `gorm:"foreignKey:PlayerID" json:"-"`
+}
+
+// ChatReactionKeys is the closed list of reactions, in the order the
+// reaction bar shows them.
+var ChatReactionKeys = []string{"like", "great", "clap", "funny", "fire", "beer"}
+
+// ChatMute silences one group's chat for one player: no chat_message push
+// for that group while the row exists. Mentions and replies to their own
+// messages still notify (chat_mention), like a muted group on WhatsApp.
+type ChatMute struct {
+	PlayerID  uuid.UUID `gorm:"type:uuid;primaryKey" json:"player_id"`
+	GroupID   uuid.UUID `gorm:"type:uuid;primaryKey" json:"group_id"`
 	CreatedAt time.Time `gorm:"not null" json:"created_at"`
+	Player    Player    `gorm:"foreignKey:PlayerID" json:"-"`
 	Group     Group     `gorm:"foreignKey:GroupID" json:"-"`
-	Author    Player    `gorm:"foreignKey:AuthorID" json:"-"`
 }
 
 // NotificationPreference is one player's choice for one push type

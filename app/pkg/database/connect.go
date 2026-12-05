@@ -166,7 +166,7 @@ func applySchema(db *gorm.DB) error {
 	if err := ReplaceTeamColourWithPosition(db); err != nil {
 		return err
 	}
-	if err := db.AutoMigrate(&models.Group{}, &models.Player{}, &models.Team{}, &models.Match{}, &models.MatchPlayer{}, &models.MatchRegistration{}, &models.MatchVote{}, &models.MatchPrediction{}, &models.GroupMembership{}, &models.PasswordResetToken{}, &models.AuthSession{}, &models.Passkey{}, &models.PasskeyChallenge{}, &models.PlayerFeature{}, &models.PushSubscription{}, &models.NotificationPreference{}, &models.ChatMessage{}); err != nil {
+	if err := db.AutoMigrate(&models.Group{}, &models.Player{}, &models.Team{}, &models.Match{}, &models.MatchPlayer{}, &models.MatchRegistration{}, &models.MatchVote{}, &models.MatchPrediction{}, &models.GroupMembership{}, &models.PasswordResetToken{}, &models.AuthSession{}, &models.Passkey{}, &models.PasskeyChallenge{}, &models.PlayerFeature{}, &models.PushSubscription{}, &models.NotificationPreference{}, &models.ChatMessage{}, &models.ChatReaction{}, &models.ChatMute{}); err != nil {
 		return err
 	}
 	if err := db.Exec("CREATE INDEX IF NOT EXISTS idx_matches_group_date_id ON matches (group_id, date DESC, id DESC)").Error; err != nil {
@@ -249,6 +249,10 @@ func applySchema(db *gorm.DB) error {
 	// stays revoked. Idempotent: after the first run nothing matches.
 	if err := db.Exec(`UPDATE groups SET invite_expires_at = ? WHERE invite_expires_at > now() AND invite_expires_at < ?`,
 		models.InviteNeverExpires, models.InviteNeverExpires).Error; err != nil {
+		return err
+	}
+
+	if err := SetupChatRevisions(db); err != nil {
 		return err
 	}
 

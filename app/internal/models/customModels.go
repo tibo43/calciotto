@@ -423,14 +423,53 @@ type EloStandingRow struct {
 	IsMember    bool      `json:"IsMember"`
 }
 
-// ChatMessageEntry is one message as the chat routes return it, both in a
-// history page and in the stream. Lowercase JSON, like the other
-// group-scoped DTOs (PlayerWithRole). AuthorName is joined from players at
-// read time (see ChatMessage).
+// ChatMessageEntry is one message as the chat routes return it: in a
+// history page, in search results and in the stream, always in full, so a
+// client replaces what it holds by id whenever a higher Revision arrives.
+// Lowercase JSON, like the other group-scoped DTOs (PlayerWithRole).
+// AuthorName is joined from players at read time (see ChatMessage).
+//
+// A deleted message keeps its place: DeletedAt and DeletedBy are set (the
+// author, or an admin who removed it), Text is empty, Mentions and
+// Reactions are empty and it is no longer pinned.
 type ChatMessageEntry struct {
+	ID         int64               `json:"id"`
+	Revision   int64               `json:"revision"`
+	AuthorID   uuid.UUID           `json:"author_id"`
+	AuthorName string              `json:"author_name"`
+	Text       string              `json:"text"`
+	CreatedAt  time.Time           `json:"created_at"`
+	EditedAt   *time.Time          `json:"edited_at,omitempty"`
+	DeletedAt  *time.Time          `json:"deleted_at,omitempty"`
+	DeletedBy  *uuid.UUID          `json:"deleted_by,omitempty"`
+	PinnedAt   *time.Time          `json:"pinned_at,omitempty"`
+	PinnedBy   *uuid.UUID          `json:"pinned_by,omitempty"`
+	Mentions   UUIDList            `json:"mentions"`
+	ReplyTo    *ChatReplyPreview   `json:"reply_to,omitempty"`
+	Reactions  []ChatReactionGroup `json:"reactions"`
+}
+
+// ChatReplyPreview is the quoted message a reply shows above its text: the
+// original as it reads when the reply is loaded, its text cut to
+// ChatReplyPreviewLength runes. Deleted: the original has since been deleted
+// (Text is then empty). An edit to the original reaches a reply already on
+// screen only when it is loaded again: the reply's own revision does not move.
+type ChatReplyPreview struct {
 	ID         int64     `json:"id"`
 	AuthorID   uuid.UUID `json:"author_id"`
 	AuthorName string    `json:"author_name"`
 	Text       string    `json:"text"`
-	CreatedAt  time.Time `json:"created_at"`
+	Deleted    bool      `json:"deleted"`
+}
+
+// ChatReplyPreviewLength is how much of the original a reply quotes, in runes.
+const ChatReplyPreviewLength = 200
+
+// ChatReactionGroup is everyone who reacted to a message with one key, in
+// the order they reacted. The groups come in the order of each key's first
+// reaction. Who reacted is sent rather than a count so a client can tell its
+// own reaction and list the names without asking.
+type ChatReactionGroup struct {
+	Reaction  string      `json:"reaction"`
+	PlayerIDs []uuid.UUID `json:"player_ids"`
 }

@@ -644,6 +644,17 @@ func (s *AuthService) DeleteAccount(playerID uuid.UUID, password string) error {
 		if err := tx.Where("player_id = ?", playerID).Delete(&models.NotificationPreference{}).Error; err != nil {
 			return err
 		}
+		// Chat: their reactions go, like a vote cast, and so do their mutes.
+		// Their messages stay, shown as "Deleted account" (see
+		// models.ChatMessage). The messages they reacted to keep their
+		// revision: a client holding one drops the reaction on its next
+		// reload.
+		if err := tx.Where("player_id = ?", playerID).Delete(&models.ChatReaction{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("player_id = ?", playerID).Delete(&models.ChatMute{}).Error; err != nil {
+			return err
+		}
 
 		return tx.Model(&models.Player{}).
 			Where("id = ?", playerID).
