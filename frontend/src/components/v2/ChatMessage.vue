@@ -174,8 +174,11 @@ export default {
     },
     // A mouse or the keyboard asks for the bar of this message (the « + »):
     // the focus goes to its first reaction. A finger gets the touch bar.
+    // Not every browser says on the click which pointer made it (a click may be
+    // a plain MouseEvent): the pointerdown that came just before does.
     onAdd(event) {
-      const touch = event && (event.pointerType === 'touch' || event.pointerType === 'pen');
+      const type = (event && event.pointerType) || this.lastPointerType;
+      const touch = type === 'touch' || type === 'pen';
       this.$emit('quick', this.message, touch ? { variant: 'touch', focus: false } : { variant: 'pointer', focus: true });
     },
     onContextMenu(event) {

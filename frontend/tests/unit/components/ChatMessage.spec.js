@@ -263,6 +263,15 @@ describe('ChatMessage quick actions', () => {
       expect(lastEmit(wrapper, 'quick')[1]).toEqual({ variant: 'touch', focus: false });
       expect(wrapper.emitted('react')).toBeUndefined();
     });
+
+    it('takes a finger from the pointerdown when the click does not say', async () => {
+      wrapper = mountMessage({ message: message({ reactions: [{ reaction: 'like', player_ids: ['luca'] }] }) });
+      const add = wrapper.get('.chat-chip.is-add');
+      await add.trigger('pointerdown', touch());
+      await add.trigger('pointerup', touch());
+      await add.trigger('click');
+      expect(lastEmit(wrapper, 'quick')[1]).toEqual({ variant: 'touch', focus: false });
+    });
   });
 
   describe('mouse', () => {
