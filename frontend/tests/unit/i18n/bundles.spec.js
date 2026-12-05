@@ -44,9 +44,9 @@ describe.each(LANGUAGES)('the %s bundle', (code) => {
     expect(mismatches).toEqual([]);
   });
 
-  it('keeps MVP and Agoranking untranslated, wherever English names them', () => {
-    expect(messages[code].glossary).toEqual({ mvp: 'MVP', agoranking: 'Agoranking' });
-    const lost = Object.keys(en).flatMap((key) => ['MVP', 'Agoranking'].filter((term) => (
+  it('keeps MVP, Agoranking and Agora untranslated, wherever English names them', () => {
+    expect(messages[code].glossary).toEqual({ mvp: 'MVP', agoranking: 'Agoranking', agora: 'Agora' });
+    const lost = Object.keys(en).flatMap((key) => ['MVP', 'Agoranking', 'Agora'].filter((term) => (
       [1, 2].some((n) => render(key, 'en', n).includes(term) && !render(key, code, n).includes(term))
     )).map((term) => `${key}: ${term}`));
     expect(lost).toEqual([]);

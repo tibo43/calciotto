@@ -30,7 +30,7 @@ test.describe('design v2 chat', () => {
     test(`home with the bubble${theme === 'dark' ? ', dark' : ''}`, async ({ page }) => {
       const { unstubbed } = await gotoApp(page, '/', { ...CHAT, theme, chatReadMarker: data.chatReadMarker });
       await expect(page.locator('.chat-link .chat-badge')).toHaveText('3');
-      await expect(page.locator('.chat-link')).toHaveAttribute('aria-label', 'Chat, 3 unread messages');
+      await expect(page.locator('.chat-link')).toHaveAttribute('aria-label', 'Agora, 3 unread messages');
       await expect(page).toHaveScreenshot(`v2-chat-home${suffix}.png`, { fullPage: true });
       expectEverythingStubbed(unstubbed);
     });
@@ -90,6 +90,70 @@ test.describe('design v2 chat', () => {
     await fitViewportToPage(page);
     await expect(page).toHaveScreenshot('v2-chat-failed-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);
+    expectEverythingStubbed(unstubbed);
+  });
+
+  const RICH = { chatMessages: data.chatMessagesRich, chatPinned: [data.chatPinnedMessage], groupMembers: data.chatMembers };
+
+  for (const theme of ['light', 'dark']) {
+    const suffix = theme === 'dark' ? '-dark' : '';
+
+    test(`replies, reactions, edits, deletions and a pin${theme === 'dark' ? ', dark' : ''}`, async ({ page }) => {
+      const { unstubbed } = await openChat(page, { ...RICH, theme });
+      await expect(page.locator('.chat-pin')).toContainText('river park');
+      await expect(page.locator('.chat-quote')).toContainText('Who brings the ball');
+      await expect(page.locator('.chat-chip.is-mine')).toHaveCount(1);
+      await fitViewportToPage(page);
+      await expect(page).toHaveScreenshot(`v2-chat-rich${suffix}.png`, { fullPage: true });
+      expectEverythingStubbed(unstubbed);
+    });
+
+    test(`replies, reactions, edits, deletions and a pin${theme === 'dark' ? ', dark' : ''} @mobile`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 740 });
+      const { unstubbed } = await openChat(page, { ...RICH, theme });
+      await expect(page.locator('.chat-msg.is-deleted')).toHaveCount(2);
+      await expect(page.locator('.chat-msg.is-for-me .chat-mention.is-me')).toHaveText('@Thibaut Fabre');
+      await fitViewportToPage(page);
+      await expect(page).toHaveScreenshot(`v2-chat-rich-mobile${suffix}.png`, { fullPage: true });
+      await expectNoHorizontalOverflow(page);
+      expectEverythingStubbed(unstubbed);
+    });
+  }
+
+  test('the actions menu @mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { unstubbed } = await openChat(page, RICH);
+    await page.locator('.chat-msg[data-message-id="306"]').click({ button: 'right' });
+    await expect(page.locator('.chat-sheet')).toBeVisible();
+    await expect(page.locator('.chat-reaction-pick')).toHaveCount(6);
+    await expect(page.locator('.chat-sheet-actions button')).toHaveText(['Reply', 'Copy text', 'Edit', 'Pin', 'Delete']);
+    for (const button of await page.locator('.chat-reaction-pick, .chat-sheet-actions button').all()) {
+      const box = await button.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page).toHaveScreenshot('v2-chat-menu-mobile.png');
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test('replying with a mention @mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { unstubbed } = await openChat(page, RICH);
+    await page.locator('.chat-msg[data-message-id="302"]').click({ button: 'right' });
+    await page.locator('.chat-sheet-actions button', { hasText: 'Reply' }).click();
+    await page.locator('textarea').pressSequentially('Thanks @ma');
+    await expect(page.locator('.chat-context')).toContainText('Replying to Pierre Laurent');
+    await expect(page.locator('.chat-mentions li')).toHaveText(['Marco Pellegrini', 'Jacopo Mascagna', 'Mathias']);
+    await expect(page).toHaveScreenshot('v2-chat-reply-mention-mobile.png');
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test('search @mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const { unstubbed } = await openChat(page, { ...RICH, chatSearch: [data.chatPinnedMessage] });
+    await page.locator('.topbar .chat-tool[aria-label="Search"]').click();
+    await page.locator('#chat-search-input').fill('river');
+    await expect(page.locator('.chat-search-results mark')).toHaveText('river');
+    await expect(page).toHaveScreenshot('v2-chat-search-mobile.png');
     expectEverythingStubbed(unstubbed);
   });
 });

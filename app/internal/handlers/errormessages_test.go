@@ -30,6 +30,9 @@ var uncodedMessages = map[string]bool{
 	"invalid passkey request":                        true,
 	"invalid request body":                           true,
 	"invalid message cursor":                         true,
+	"invalid message id":                             true,
+	"use at most one of before, after and around":    true,
+	"muted (true or false) is required":              true,
 	"group_id does not match the authorized group":   true,
 	"PreferredPositions is required":                 true,
 	"PreferredPositions must be a list of positions": true,
@@ -59,7 +62,7 @@ var uncodedMessages = map[string]bool{
 	"unable to load matches":                              true,
 	"unable to end the session":                           true,
 	"could not load the chat":                             true,
-	"could not send the message":                          true,
+	"the chat request failed":                             true,
 }
 
 // handlerMessages lists every string literal the package's handler files pass

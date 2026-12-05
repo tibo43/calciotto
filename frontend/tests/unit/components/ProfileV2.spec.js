@@ -178,6 +178,16 @@ describe('ProfileV2.vue notifications switch', () => {
     expect(text.indexOf('Final score')).toBeLessThan(text.indexOf('MVP announced'));
     expect(text.indexOf('MVP announced')).toBeLessThan(text.indexOf('Predictions open'));
   });
+
+  it('lists the chat notifications only with the chat feature', async () => {
+    const without = await mountProfile({ routeName: 'ProfileNotifications', features: ['push-notifications'] });
+    expect(without.wrapper.text()).not.toContain('Mentions and replies');
+    const { wrapper } = await mountProfile({ routeName: 'ProfileNotifications', features: ['push-notifications', 'chat'] });
+    const text = wrapper.text();
+    expect(text).toContain('New messages');
+    expect(text).toContain('Mentions and replies');
+    expect(text).toContain('Reactions to your messages');
+  });
 });
 
 describe('ProfileV2.vue invitation and passkeys', () => {

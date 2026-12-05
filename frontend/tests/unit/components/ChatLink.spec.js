@@ -8,7 +8,7 @@ describe('ChatLink', () => {
   it('opens /chat, with no badge at 0', () => {
     const a = link({ count: 0 });
     expect(a.attributes('data-to')).toBe('/chat');
-    expect(a.attributes('aria-label')).toBe('Chat');
+    expect(a.attributes('aria-label')).toBe('Agora');
     expect(a.find('.chat-badge').exists()).toBe(false);
   });
 
@@ -16,14 +16,14 @@ describe('ChatLink', () => {
     const a = link({ count: 3 });
     expect(a.get('.chat-badge').text()).toBe('3');
     expect(a.get('.chat-badge').attributes('aria-hidden')).toBe('true');
-    expect(a.attributes('aria-label')).toBe('Chat, 3 unread messages');
-    expect(link({ count: 1 }).attributes('aria-label')).toBe('Chat, 1 unread message');
+    expect(a.attributes('aria-label')).toBe('Agora, 3 unread messages');
+    expect(link({ count: 1 }).attributes('aria-label')).toBe('Agora, 1 unread message');
   });
 
   it('caps at 50+', () => {
     const a = link({ count: 50, capped: true });
     expect(a.get('.chat-badge').text()).toBe('50+');
-    expect(a.attributes('aria-label')).toBe('Chat, 50+ unread messages');
+    expect(a.attributes('aria-label')).toBe('Agora, 50+ unread messages');
     // The wider 50+ badge sits a little further out (design-v2-ui.css).
     expect(a.get('.chat-badge').classes()).toContain('is-capped');
     expect(link({ count: 3 }).get('.chat-badge').classes()).not.toContain('is-capped');

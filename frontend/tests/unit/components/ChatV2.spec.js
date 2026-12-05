@@ -1,6 +1,9 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import ChatV2 from '@/components/v2/ChatV2.vue';
-import { getChatMessages, getSeasons, postChatMessage } from '@/services/api';
+import {
+  deleteChatMessage, editChatMessage, getChatMessages, getChatMute, getGroupMembers, getPinnedChatMessages, getSeasons,
+  pinChatMessage, postChatMessage, reactToChatMessage, removeChatReaction, sendChatTyping, setChatMute,
+} from '@/services/api';
 import { resolveActiveGroup } from '@/services/activeGroup';
 import { createChatStream } from '@/services/chatStream';
 
@@ -8,6 +11,18 @@ vi.mock('@/services/api', () => ({
   getChatMessages: vi.fn(),
   getSeasons: vi.fn(),
   postChatMessage: vi.fn(),
+  editChatMessage: vi.fn(),
+  deleteChatMessage: vi.fn(),
+  reactToChatMessage: vi.fn(),
+  removeChatReaction: vi.fn(),
+  pinChatMessage: vi.fn(),
+  unpinChatMessage: vi.fn(),
+  getPinnedChatMessages: vi.fn(),
+  searchChatMessages: vi.fn(),
+  sendChatTyping: vi.fn(),
+  getChatMute: vi.fn(),
+  setChatMute: vi.fn(),
+  getGroupMembers: vi.fn(),
   getToken: vi.fn(() => ''),
 }));
 vi.mock('@/services/activeGroup', () => ({ resolveActiveGroup: vi.fn(), setActiveGroupId: vi.fn() }));
@@ -16,22 +31,31 @@ vi.mock('@/services/chatUnread', () => ({ markChatRead: vi.fn(), readMarker: vi.
 vi.mock('@/services/chatThread', async (original) => ({ ...(await original()), currentPlayerId: () => 'me' }));
 
 const iso = (min) => new Date(2026, 11, 4, 10, min).toISOString();
-const entry = (id, author, text, min = id) => ({ id, author_id: author, author_name: author === 'me' ? 'Me' : 'Marco', text, created_at: iso(min) });
+const entry = (id, author, text, min = id) => ({
+  id, revision: id, author_id: author, author_name: author === 'me' ? 'Me' : 'Marco', text, created_at: iso(min), mentions: [], reactions: [],
+});
 
 let streamOptions;
-function mountChat(messages = []) {
-  resolveActiveGroup.mockResolvedValue({ groups: [{ id: 'g1', name: 'Giovedì Calciotto' }], activeGroupId: 'g1' });
+let replace;
+function mountChat(messages = [], { role = 'member', query = {}, pinned = [] } = {}) {
+  resolveActiveGroup.mockResolvedValue({ groups: [{ id: 'g1', name: 'Giovedì Calciotto', role }], activeGroupId: 'g1' });
   getSeasons.mockResolvedValue(['2026-2027']);
-  getChatMessages.mockResolvedValue({ messages, hasMore: false });
+  getChatMessages.mockResolvedValue({ messages, hasMore: false, hasNewer: false });
+  getGroupMembers.mockResolvedValue([{ id: 'me', name: 'Me' }, { id: 'marco', name: 'Marco' }, { id: 'luca', name: 'Luca Rossi' }]);
+  getChatMute.mockResolvedValue(false);
+  getPinnedChatMessages.mockResolvedValue(pinned);
+  sendChatTyping.mockResolvedValue();
   createChatStream.mockImplementation((groupId, options) => {
     streamOptions = options;
     return { start: vi.fn(), stop: vi.fn() };
   });
+  replace = vi.fn();
   const v2Context = { groups: [], seasons: [], groupId: '', season: '', hide: false, chatTitle: '', chatSub: '' };
   const wrapper = mount(ChatV2, {
+    attachTo: document.body,
     global: {
       provide: { v2Context },
-      mocks: { $route: { query: {} }, $router: { replace: vi.fn() } },
+      mocks: { $route: { query }, $router: { replace } },
     },
   });
   return { wrapper, v2Context };
@@ -42,50 +66,68 @@ async function type(wrapper, text) {
   await wrapper.get('form').trigger('submit');
 }
 
+const bubbles = (wrapper) => wrapper.findAll('.chat-bubble').map((b) => b.text());
+
+async function openMenu(wrapper, index = 0) {
+  await wrapper.findAll('.chat-msg')[index].trigger('contextmenu');
+  return wrapper.get('.chat-sheet');
+}
+
+const menuButton = (wrapper, label) => wrapper.findAll('.chat-sheet-actions button').find((b) => b.text() === label);
+
 describe('ChatV2', () => {
+  let wrapper;
   beforeEach(() => {
     vi.clearAllMocks();
     window.scrollTo = vi.fn();
+    window.scrollBy = vi.fn();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => {
+    if (wrapper) wrapper.unmount();
+    wrapper = null;
+    vi.useRealTimers();
   });
 
   it('fills the header context and shows the empty state', async () => {
-    const { wrapper, v2Context } = mountChat([]);
+    let v2Context;
+    ({ wrapper, v2Context } = mountChat([]));
     await flushPromises();
     expect(v2Context.chatTitle).toBe('Giovedì Calciotto');
-    expect(v2Context.chatSub).toBe('Group chat');
+    expect(v2Context.chatSub).toBe('Agora');
     expect(v2Context.groupId).toBe('g1');
     expect(wrapper.get('.chat-empty h2').text()).toBe('Say hi to the group');
     expect(wrapper.get('.chat-send').attributes('aria-disabled')).toBe('true');
   });
 
-  it('loads the history, then opens the stream resuming after its newest id', async () => {
-    mountChat([entry(1, 'marco', 'Hello'), entry(4, 'marco', 'Anyone?')]);
+  it('loads the history, then opens the stream resuming after its highest revision', async () => {
+    ({ wrapper } = mountChat([entry(1, 'marco', 'Hello'), entry(4, 'marco', 'Anyone?')]));
     await flushPromises();
     expect(getChatMessages.mock.invocationCallOrder[0]).toBeLessThan(createChatStream.mock.invocationCallOrder[0]);
-    expect(streamOptions.lastId()).toBe(4);
+    expect(streamOptions.lastRevision()).toBe(4);
   });
 
   it('keeps messages the stream delivered while a reset reloads the history', async () => {
-    const { wrapper } = mountChat([entry(1, 'marco', 'Old')]);
+    ({ wrapper } = mountChat([entry(1, 'marco', 'Old')]));
     await flushPromises();
     let resolve;
     getChatMessages.mockReturnValueOnce(new Promise((r) => { resolve = r; }));
     const reload = streamOptions.onReset();
     await streamOptions.onMessage(entry(9, 'marco', 'Live'));
-    resolve({ messages: [entry(7, 'marco', 'Page')], hasMore: true });
+    resolve({ messages: [entry(7, 'marco', 'Page')], hasMore: true, hasNewer: false });
     await reload;
     await flushPromises();
-    expect(wrapper.findAll('.chat-bubble').map((b) => b.text())).toEqual(['Marco: Page', 'Marco: Live']);
+    expect(bubbles(wrapper)).toEqual(['Marco: Page', 'Marco: Live']);
   });
 
   it('sends optimistically, then shows the server message', async () => {
     let resolve;
     postChatMessage.mockReturnValue(new Promise((r) => { resolve = r; }));
-    const { wrapper } = mountChat([entry(1, 'marco', 'Hello')]);
+    ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
     await flushPromises();
     await type(wrapper, '  See you there.  ');
     await flushPromises();
-    expect(postChatMessage).toHaveBeenCalledWith('g1', 'See you there.');
+    expect(postChatMessage).toHaveBeenCalledWith('g1', 'See you there.', { replyToId: 0, mentions: [] });
     expect(wrapper.get('.chat-line.is-sending').text()).toContain('See you there.');
     expect(wrapper.text()).toContain('Sending…');
     resolve(entry(2, 'me', 'See you there.'));
@@ -97,7 +139,7 @@ describe('ChatV2', () => {
   it('merges the stream copy of my message with its POST answer', async () => {
     let resolve;
     postChatMessage.mockReturnValue(new Promise((r) => { resolve = r; }));
-    const { wrapper } = mountChat([]);
+    ({ wrapper } = mountChat([]));
     await flushPromises();
     await type(wrapper, 'Hi');
     await streamOptions.onMessage(entry(5, 'me', 'Hi'));
@@ -111,7 +153,7 @@ describe('ChatV2', () => {
 
   it('marks a failed send, retries it, or discards it', async () => {
     postChatMessage.mockRejectedValueOnce({ response: { status: 429, data: { code: 'rate_limited' } } });
-    const { wrapper } = mountChat([]);
+    ({ wrapper } = mountChat([]));
     await flushPromises();
     await type(wrapper, 'Hi');
     await flushPromises();
@@ -132,18 +174,208 @@ describe('ChatV2', () => {
     expect(wrapper.text()).not.toContain('Again');
   });
 
+  it('replaces a message the stream sends again at a higher revision', async () => {
+    ({ wrapper } = mountChat([entry(1, 'marco', 'Hello'), entry(2, 'marco', 'Anyone?')]));
+    await flushPromises();
+    await streamOptions.onMessage({ ...entry(1, 'marco', 'Hello, edited'), revision: 5, edited_at: iso(30) });
+    await streamOptions.onMessage({ ...entry(2, 'marco', 'stale copy'), revision: 1 });
+    await flushPromises();
+    expect(bubbles(wrapper)).toEqual(['Marco: Hello, editededited', 'Marco: Anyone?']);
+  });
+
   it('adds messages from the stream', async () => {
-    const { wrapper } = mountChat([entry(1, 'marco', 'Hello')]);
+    ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
     await flushPromises();
     await streamOptions.onMessage(entry(2, 'marco', 'Anyone?'));
-    expect(wrapper.findAll('.chat-bubble').map((b) => b.text())).toEqual(['Marco: Hello', 'Marco: Anyone?']);
+    expect(bubbles(wrapper)).toEqual(['Marco: Hello', 'Marco: Anyone?']);
   });
 
   it('shows the counter from 900 runes and blocks past 1000', async () => {
-    const { wrapper } = mountChat([]);
+    ({ wrapper } = mountChat([]));
     await flushPromises();
     await wrapper.get('textarea').setValue('a'.repeat(1001));
     expect(wrapper.get('.chat-counter').classes()).toContain('is-over');
     expect(wrapper.get('.chat-send').attributes('aria-disabled')).toBe('true');
+  });
+
+  describe('message actions', () => {
+    it('offers edit on my own messages only, and asks before deleting', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Theirs'), entry(2, 'me', 'Mine')]));
+      await flushPromises();
+      await openMenu(wrapper, 0);
+      const labels = () => wrapper.findAll('.chat-sheet-actions button').map((b) => b.text());
+      expect(labels()).toEqual(['Reply', 'Copy text']);
+      await wrapper.get('.chat-sheet-backdrop').trigger('click');
+      expect(wrapper.find('.chat-sheet').exists()).toBe(false);
+
+      await openMenu(wrapper, 1);
+      expect(labels()).toEqual(['Reply', 'Copy text', 'Edit', 'Delete']);
+      deleteChatMessage.mockResolvedValue({ ...entry(2, 'me', ''), revision: 9, deleted_at: iso(40), deleted_by: 'me' });
+      await menuButton(wrapper, 'Delete').trigger('click');
+      expect(deleteChatMessage).not.toHaveBeenCalled();
+      expect(wrapper.get('.chat-sheet-confirm').text()).toContain('Delete this message for everyone?');
+      await wrapper.get('.chat-sheet-confirm .is-danger').trigger('click');
+      await flushPromises();
+      expect(deleteChatMessage).toHaveBeenCalledWith('g1', 2);
+      expect(wrapper.findAll('.chat-msg')[1].classes()).toContain('is-deleted');
+      expect(wrapper.findAll('.chat-msg')[1].text()).toContain('Message deleted');
+    });
+
+    it('lets an admin delete and pin anyone\'s message', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Rules')], { role: 'admin' }));
+      await flushPromises();
+      await openMenu(wrapper, 0);
+      expect(wrapper.findAll('.chat-sheet-actions button').map((b) => b.text())).toEqual(['Reply', 'Copy text', 'Pin', 'Delete']);
+      pinChatMessage.mockResolvedValue({ ...entry(1, 'marco', 'Rules'), revision: 3, pinned_at: iso(50), pinned_by: 'me' });
+      await menuButton(wrapper, 'Pin').trigger('click');
+      await flushPromises();
+      expect(pinChatMessage).toHaveBeenCalledWith('g1', 1);
+      expect(wrapper.get('.chat-pin').text()).toContain('Rules');
+    });
+
+    it('replies with a quote and sends the reply id', async () => {
+      postChatMessage.mockReturnValue(new Promise(() => {}));
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Who brings the ball?')]));
+      await flushPromises();
+      await openMenu(wrapper, 0);
+      await menuButton(wrapper, 'Reply').trigger('click');
+      expect(wrapper.get('.chat-context').text()).toContain('Replying to Marco');
+      await type(wrapper, 'Me');
+      await flushPromises();
+      expect(postChatMessage).toHaveBeenCalledWith('g1', 'Me', { replyToId: 1, mentions: [] });
+      expect(wrapper.find('.chat-context').exists()).toBe(false);
+      expect(wrapper.get('.chat-line.is-sending .chat-quote').text()).toContain('Who brings the ball?');
+    });
+
+    it('edits my message in the composer and shows it as edited', async () => {
+      ({ wrapper } = mountChat([entry(1, 'me', 'See you at 8')]));
+      await flushPromises();
+      await wrapper.get('textarea').setValue('draft kept');
+      await openMenu(wrapper, 0);
+      await menuButton(wrapper, 'Edit').trigger('click');
+      expect(wrapper.get('textarea').element.value).toBe('See you at 8');
+      expect(wrapper.get('.chat-context').text()).toContain('Edit message');
+      editChatMessage.mockResolvedValue({ ...entry(1, 'me', 'See you at 9'), revision: 4, edited_at: iso(20) });
+      await type(wrapper, 'See you at 9');
+      await flushPromises();
+      expect(editChatMessage).toHaveBeenCalledWith('g1', 1, 'See you at 9', []);
+      expect(postChatMessage).not.toHaveBeenCalled();
+      expect(wrapper.get('.chat-edited').text()).toBe('edited');
+      expect(wrapper.get('textarea').element.value).toBe('draft kept');
+    });
+
+    it('toggles a reaction from the bar and from its chip', async () => {
+      ({ wrapper } = mountChat([entry(1, 'marco', 'Goal of the season')]));
+      await flushPromises();
+      await openMenu(wrapper, 0);
+      reactToChatMessage.mockResolvedValue({ ...entry(1, 'marco', 'Goal of the season'), revision: 2, reactions: [{ reaction: 'great', player_ids: ['me'] }] });
+      await wrapper.get('.chat-reaction-pick[aria-label="Goal!"]').trigger('click');
+      await flushPromises();
+      expect(reactToChatMessage).toHaveBeenCalledWith('g1', 1, 'great');
+      const chip = wrapper.get('.chat-chip.is-mine');
+      expect(chip.text()).toBe('1');
+      removeChatReaction.mockResolvedValue({ ...entry(1, 'marco', 'Goal of the season'), revision: 3 });
+      await chip.trigger('click');
+      await flushPromises();
+      expect(removeChatReaction).toHaveBeenCalledWith('g1', 1);
+      expect(wrapper.find('.chat-chip.is-mine').exists()).toBe(false);
+    });
+
+    it('lists who reacted', async () => {
+      ({ wrapper } = mountChat([{ ...entry(1, 'me', 'Pizza after?'), reactions: [{ reaction: 'beer', player_ids: ['marco', 'me'] }] }]));
+      await flushPromises();
+      await wrapper.get('.chat-chip.is-who').trigger('click');
+      const names = wrapper.findAll('.chat-reactors-name').map((n) => n.text());
+      expect(names).toEqual(['Marco', 'You']);
+      expect(wrapper.get('.chat-reactors').text()).toContain('Third half');
+    });
+  });
+
+  it('autocompletes a mention and sends its id', async () => {
+    postChatMessage.mockReturnValue(new Promise(() => {}));
+    ({ wrapper } = mountChat([]));
+    await flushPromises();
+    const input = wrapper.get('textarea');
+    input.element.value = 'Hi @ro';
+    input.element.setSelectionRange(6, 6);
+    await input.trigger('input');
+    const options = wrapper.findAll('.chat-mentions li');
+    expect(options.map((o) => o.text())).toEqual(['Luca Rossi']);
+    await input.trigger('keydown', { key: 'Enter' });
+    expect(input.element.value).toBe('Hi @Luca Rossi ');
+    await input.setValue('Hi @Luca Rossi you in?');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(postChatMessage).toHaveBeenCalledWith('g1', 'Hi @Luca Rossi you in?', { replyToId: 0, mentions: ['luca'] });
+  });
+
+  it('shows who is typing for a few seconds, and who is online', async () => {
+    ({ wrapper } = mountChat([entry(1, 'marco', 'Hello')]));
+    await flushPromises();
+    vi.useFakeTimers();
+    streamOptions.onTyping('marco');
+    streamOptions.onPresence(['me', 'marco']);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('.chat-typing').text()).toBe('Marco is typing…');
+    expect(wrapper.get('.chat-presence').text()).toBe('Marco online');
+    expect(wrapper.get('.chat-avatar').classes()).toContain('is-online');
+    vi.advanceTimersByTime(6100);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.chat-typing').exists()).toBe(false);
+  });
+
+  it('tells the others I am typing at most every few seconds', async () => {
+    ({ wrapper } = mountChat([]));
+    await flushPromises();
+    const input = wrapper.get('textarea');
+    await input.setValue('H');
+    await input.setValue('He');
+    expect(sendChatTyping).toHaveBeenCalledTimes(1);
+    expect(sendChatTyping).toHaveBeenCalledWith('g1');
+  });
+
+  it('jumps to the message of a notification link, then comes back to the latest', async () => {
+    ({ wrapper } = mountChat([entry(90, 'marco', 'Latest')], { query: { group: 'g1', message: '7' } }));
+    getChatMessages.mockResolvedValueOnce({ messages: [entry(90, 'marco', 'Latest')], hasMore: true, hasNewer: false })
+      .mockResolvedValueOnce({ messages: [entry(6, 'marco', 'Before'), entry(7, 'marco', 'Target'), entry(8, 'marco', 'After')], hasMore: true, hasNewer: true });
+    await flushPromises();
+    expect(getChatMessages).toHaveBeenCalledWith('g1', { around: 7 });
+    expect(replace).toHaveBeenCalledWith({ path: '/chat' });
+    expect(wrapper.get('.chat-msg.is-highlight').text()).toContain('Target');
+
+    await streamOptions.onMessage(entry(91, 'marco', 'Newer'));
+    expect(bubbles(wrapper)).not.toContain('Marco: Newer');
+    expect(wrapper.get('.chat-latest').text()).toContain('1');
+
+    getChatMessages.mockResolvedValueOnce({ messages: [entry(90, 'marco', 'Latest'), entry(91, 'marco', 'Newer')], hasMore: true, hasNewer: false });
+    await wrapper.get('.chat-latest').trigger('click');
+    await flushPromises();
+    expect(bubbles(wrapper)).toEqual(['Marco: Latest', 'Marco: Newer']);
+    expect(wrapper.find('.chat-latest').exists()).toBe(false);
+  });
+
+  it('shows the pinned message and drops it once unpinned', async () => {
+    const pinned = { ...entry(3, 'marco', 'Pitch address'), pinned_at: iso(10) };
+    ({ wrapper } = mountChat([pinned], { pinned: [pinned] }));
+    await flushPromises();
+    expect(wrapper.get('.chat-pin').text()).toContain('Pitch address');
+    await wrapper.get('.chat-pin').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.chat-msg.is-highlight').text()).toContain('Pitch address');
+    await streamOptions.onMessage({ ...entry(3, 'marco', 'Pitch address'), revision: 8 });
+    await flushPromises();
+    expect(wrapper.find('.chat-pin').exists()).toBe(false);
+  });
+
+  it('mutes the chat notifications', async () => {
+    setChatMute.mockResolvedValue(true);
+    ({ wrapper } = mountChat([]));
+    await flushPromises();
+    const bell = wrapper.findAll('.chat-tool')[1];
+    await bell.trigger('click');
+    await flushPromises();
+    expect(setChatMute).toHaveBeenCalledWith('g1', true);
+    expect(bell.attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('.chat-banner').text()).toContain('Mentions and replies');
   });
 });

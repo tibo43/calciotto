@@ -391,8 +391,9 @@ const CHAT_AUTHORS = {
   mathias: ['c7', 'Mathias'],
 };
 const chatAt = (day, time) => `2026-09-0${day}T${time}:00+02:00`;
-const chatMessage = (id, who, day, time, text) => ({
-  id, author_id: CHAT_AUTHORS[who][0], author_name: CHAT_AUTHORS[who][1], text, created_at: chatAt(day, time),
+const chatMessage = (id, who, day, time, text, extra = {}) => ({
+  id, revision: id, author_id: CHAT_AUTHORS[who][0], author_name: CHAT_AUTHORS[who][1], text, created_at: chatAt(day, time),
+  mentions: [], reactions: [], ...extra,
 });
 const chatMessages = [
   chatMessage(101, 'me', 2, '19:05', 'Teams for Thursday are up.'),
@@ -414,11 +415,37 @@ const chatMessages = [
 // The read marker that leaves three messages unread (112, 113, 114: 115 is
 // mine and never counts).
 const chatReadMarker = 111;
+// Chat v2 on one screen: a reply, reactions (mine included), an edited
+// message, one deleted by its author and one by an admin, a mention of me
+// with a link, and a pinned message.
+const quote = (message) => ({ id: message.id, author_id: message.author_id, author_name: message.author_name, text: message.text, deleted: false });
+const chatPinnedMessage = chatMessage(301, 'jacopo', 4, '08:40', 'Sunday, 10:30, river park. Bring water.', { pinned_at: chatAt(4, '08:45'), pinned_by: CURRENT_PLAYER_ID });
+const chatAsk = chatMessage(302, 'pierre', 4, '08:50', 'Who brings the ball on Sunday?');
+const chatMessagesRich = [
+  chatPinnedMessage,
+  chatAsk,
+  chatMessage(303, 'marco', 4, '08:52', 'I will.', {
+    reply_to: quote(chatAsk),
+    reactions: [{ reaction: 'like', player_ids: ['c5', CURRENT_PLAYER_ID] }, { reaction: 'great', player_ids: ['c3'] }],
+  }),
+  chatMessage(304, 'damien', 4, '08:55', '', { deleted_at: chatAt(4, '08:56'), deleted_by: 'c2' }),
+  chatMessage(305, 'hassam', 4, '09:01', '@Thibaut Fabre can you book the pitch? https://agoran.app/pitches', { mentions: [CURRENT_PLAYER_ID] }),
+  chatMessage(306, 'me', 4, '09:05', 'Booked for 10:30, see you there.', {
+    edited_at: chatAt(4, '09:06'),
+    reactions: [{ reaction: 'beer', player_ids: ['c1', 'c2', 'c6'] }, { reaction: 'fire', player_ids: ['c4'] }],
+  }),
+  chatMessage(307, 'lorenzo', 4, '09:08', '', { deleted_at: chatAt(4, '09:09'), deleted_by: CURRENT_PLAYER_ID }),
+];
+// The members the chat's mention autocomplete offers.
+const chatMembers = Object.values(CHAT_AUTHORS).map(([id, name]) => ({ id, name, has_account: true, role: id === CURRENT_PLAYER_ID ? 'admin' : 'member' }));
 // 50 unread messages from others, for the « 50+ » badge.
 const chatMessagesFull = Array.from({ length: 50 }, (_, index) => chatMessage(200 + index, index % 2 ? 'marco' : 'pierre', 4, `09:${String(10 + Math.floor(index / 5)).padStart(2, '0')}`, `Message ${index + 1}`));
 
 module.exports = {
   chatMessages,
+  chatMessagesRich,
+  chatPinnedMessage,
+  chatMembers,
   chatReadMarker,
   chatMessagesFull,
   features,
