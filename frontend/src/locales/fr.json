@@ -136,6 +136,7 @@
   },
   "match": {
     "manage": "Gérer le match",
+    "signupOpens": "Ouverture des inscriptions",
     "vote": {
       "open": "Vote @:glossary.mvp ouvert",
       "openHome": "Vote @:glossary.mvp ouvert · Vote dans le détail du match",

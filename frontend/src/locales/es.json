@@ -136,6 +136,7 @@
   },
   "match": {
     "manage": "Gestionar partido",
+    "signupOpens": "Inscripciones desde",
     "vote": {
       "open": "Votación @:glossary.mvp abierta",
       "openHome": "Votación @:glossary.mvp abierta · Vota en el detalle del partido",

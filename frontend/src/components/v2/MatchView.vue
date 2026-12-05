@@ -27,6 +27,9 @@
           </template>
           <p v-else class="label">{{ $t('home.teamsSet') }}</p>
         </div>
+        <!-- Sign-ups not open yet: only when they open, in place of the
+             places, the sign-up button and the list, as on the home page. -->
+        <SignupOpensBlock v-else-if="notOpenYet" :opens-at="match.RegistrationOpensAt" />
         <template v-else>
           <div class="hero-spots">
             <div class="num big">{{ places }}</div>
@@ -39,9 +42,9 @@
           </div>
           <div class="bar" aria-hidden="true"><i :style="{ '--pct': barPct }"></i></div>
         </template>
-        <p v-if="mine && !teamsSet" class="reg-you">{{ $t('home.youAreSignedUp', { status: mine.IsWaiting ? $t('home.statusWaiting') : $t('home.statusConfirmed') }) }}</p>
+        <p v-if="mine && !teamsSet && !notOpenYet" class="reg-you">{{ $t('home.youAreSignedUp', { status: mine.IsWaiting ? $t('home.statusWaiting') : $t('home.statusConfirmed') }) }}</p>
         <p v-else-if="full && open" class="reg-you"><i18n-t keypath="home.fullYoudBe" scope="global"><template #position><strong>{{ $t('home.position', { n: waitingPosition }) }}</strong></template></i18n-t></p>
-        <div class="actions">
+        <div v-if="!notOpenYet" class="actions">
           <button v-if="!mine && open" class="btn" type="button" :disabled="busy" @click="signUp">{{ full ? $t('home.joinWaitingList') : $t('home.signUp') }}</button>
           <span v-else-if="mine && open" class="withdraw-wrap withdraw-slot">
             <button class="btn btn-ghost" type="button" :disabled="busy" @click="confirming = true">{{ $t('home.withdraw') }}</button>
@@ -72,7 +75,7 @@
           </ul>
         </section>
       </div>
-      <section v-else class="sec">
+      <section v-else-if="!notOpenYet" class="sec">
         <div class="sec-head"><h2>{{ $t('match.confirmed') }}</h2><span class="label">{{ $t('match.confirmedCount', { confirmed: confirmed.length, cap }) }}</span></div>
         <ul class="signup-ro">
           <li v-for="entry in confirmed" :key="entry.PlayerID">
@@ -93,7 +96,7 @@
           </button>
         </div>
       </div>
-      <section v-if="waiting.length" class="sec">
+      <section v-if="waiting.length && !notOpenYet" class="sec">
         <div class="sec-head"><h2>{{ $t('match.waitingList') }}</h2><span class="label">{{ waiting.length }}</span></div>
         <ul class="signup-ro">
           <li v-for="entry in waiting" :key="entry.PlayerID">
@@ -166,8 +169,9 @@ import { setActiveGroupId } from '@/services/activeGroup';
 import { findMatchInMyGroups, actionErrorMessage } from '@/services/v2Match';
 import AppToast from '@/components/AppToast.vue';
 import ManageMatchLink from '@/components/v2/ManageMatchLink.vue';
-import { deriveRegistrationState, registrationsAreOpen, isPlayerOnRoster, teamsAreComposed } from '@/services/matchRegistration';
-import { heroDateLabel, kickoffLabel, placesLeft, isMatchOver, matchVoteCopy, motmWinners, goalLine, myTeam, nextWaitingPosition, voteErrorMessage } from '@/services/v2Home';
+import SignupOpensBlock from '@/components/v2/SignupOpensBlock.vue';
+import { deriveRegistrationState, registrationsAreOpen, isPlayerOnRoster, teamsAreComposed, REGISTRATION_NOT_OPEN_YET } from '@/services/matchRegistration';
+import { heroDateLabel, kickoffLabel, placesLeft, isMatchOver, matchVoteCopy, motmWinners, goalLine, myTeam, nextWaitingPosition, voteErrorMessage, signupOpensInMs } from '@/services/v2Home';
 import { formatDecimal } from '@/services/intl';
 import { isMotmVotingOpen } from '@/services/motmVoting';
 import fitTwoLines from '@/directives/fitTwoLines';
@@ -187,7 +191,7 @@ function currentPlayerIdFromToken() {
 export default {
   name: 'MatchView',
   directives: { fitTwoLines },
-  components: { AppToast, ManageMatchLink },
+  components: { AppToast, ManageMatchLink, SignupOpensBlock },
   inject: {
     v2Context: { default: () => ({ label: '' }) },
   },
@@ -209,6 +213,9 @@ export default {
       confirming: false,
       prediction: null,
       betBusy: false,
+      // Reloads the page when sign-ups open (see armOpensTimer); cleared on
+      // every load and on unmount.
+      opensTimer: null,
     };
   },
   computed: {
@@ -271,6 +278,10 @@ export default {
     open() {
       return registrationsAreOpen(deriveRegistrationState(this.match, this.nowMs));
     },
+    // Scheduled, ahead, and its sign-ups not open yet.
+    notOpenYet() {
+      return Boolean(this.match) && deriveRegistrationState(this.match, this.nowMs) === REGISTRATION_NOT_OPEN_YET;
+    },
     scoreText() {
       const a = this.teams[0] ? this.teams[0].Score : 0;
       const b = this.teams[1] ? this.teams[1].Score : 0;
@@ -296,6 +307,9 @@ export default {
   // page with it open must not leave the overlay on the next one.
   beforeUnmount() {
     this.v2Context.confirming = false;
+    this.unmountedPage = true;
+    clearTimeout(this.opensTimer);
+    this.opensTimer = null;
   },
   created() {
     this.playerId = currentPlayerIdFromToken();
@@ -409,7 +423,22 @@ export default {
         this.failed = true;
       } finally {
         this.loading = false;
+        this.armOpensTimer();
       }
+    },
+    // While sign-ups are not open yet, reload the page when they open, so
+    // the sign-up button shows up without a refresh. Never after unmount:
+    // a load that was still running then must not leave a timer behind.
+    armOpensTimer() {
+      clearTimeout(this.opensTimer);
+      this.opensTimer = null;
+      if (this.unmountedPage) return;
+      const delay = this.match ? signupOpensInMs(this.match, this.nowMs) : null;
+      if (delay === null) return;
+      this.opensTimer = setTimeout(() => {
+        this.opensTimer = null;
+        this.load();
+      }, delay);
     },
     async predict(teamId) {
       if (this.betBusy) return;

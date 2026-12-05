@@ -335,3 +335,56 @@ describe('MatchView.vue places left', () => {
     expect(wrapper.find('.hero-spots .cap-line').text()).toBe(label);
   });
 });
+
+describe('MatchView.vue while sign-ups are not open yet', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const notOpen = (opensAt = iso(2 * DAY)) => ({ ...upcomingMatch(), ScheduledAt: iso(5 * DAY), Date: day(5 * DAY), RegistrationOpensAt: opensAt, RegistrationCount: 1 });
+  // The creator, signed up at creation.
+  const creator = [{ PlayerID: 'me', Name: 'Me', Position: 1, IsWaiting: false }];
+
+  it('shows only when sign-ups open, in place of the button, the count and the list', async () => {
+    const opensAt = new Date(Date.now() + 2 * DAY);
+    opensAt.setHours(12, 0, 0, 0);
+    const { wrapper } = await mountView(notOpen(opensAt.toISOString()), { registrations: creator, role: 'admin' });
+    expect(wrapper.find('.hero .label').text()).toBe('Next match');
+    expect(wrapper.find('.hero-date-row .hero-manage').exists()).toBe(true);
+    expect(wrapper.find('.signup-opens-label').text()).toBe('Sign-ups open');
+    expect(wrapper.find('.signup-opens-time').text()).toBe('12:00');
+    expect(wrapper.find('.hero-spots').exists()).toBe(false);
+    expect(wrapper.find('.bar').exists()).toBe(false);
+    expect(wrapper.find('.actions').exists()).toBe(false);
+    expect(wrapper.find('.reg-you').exists()).toBe(false);
+    expect(wrapper.findAll('.sec')).toHaveLength(0);
+    expect(wrapper.find('button[disabled]').exists()).toBe(false);
+    // The page's own text; the withdraw sheet (hidden until asked for) aside.
+    expect(wrapper.find('main').text().replace(wrapper.find('.confirm-sheet').text(), '')).not.toMatch(/Confirmed|Waiting list|places|signed up|Sign up|Withdraw/i);
+  });
+
+  it('says only that sign-ups are not open yet when the opening has no time', async () => {
+    const { wrapper } = await mountView(notOpen(day(2 * DAY)), { registrations: creator });
+    expect(wrapper.find('.signup-opens-label').text()).toBe('Sign-ups not open yet');
+    expect(wrapper.find('.signup-opens-at').exists()).toBe(false);
+    expect(wrapper.find('.hero-spots').exists()).toBe(false);
+  });
+
+  it('reloads when sign-ups open, and stops waiting once unmounted', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { wrapper } = await mountView(notOpen(iso(60 * 1000)), { registrations: creator });
+    expect(findMatchInMyGroups).toHaveBeenCalledTimes(1);
+    const opened = notOpen(iso(-1000));
+    findMatchInMyGroups.mockResolvedValue({ group: GROUP, details: opened, groups: [GROUP] });
+    await vi.advanceTimersByTimeAsync(61 * 1000 + 100);
+    await flushPromises();
+    expect(findMatchInMyGroups).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.signup-opens').exists()).toBe(false);
+    expect(wrapper.find('.reg-you').exists()).toBe(true);
+
+    findMatchInMyGroups.mockResolvedValue({ group: GROUP, details: notOpen(iso(60 * 1000)), groups: [GROUP] });
+    await wrapper.vm.load();
+    await flushPromises();
+    expect(vi.getTimerCount()).toBe(1);
+    wrapper.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
