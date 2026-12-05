@@ -50,6 +50,14 @@ test.describe('design v2 predictions', () => {
     await expect(page.locator('table.stand')).toBeVisible();
     await expect(page.locator('table.stand .form-k:visible')).toHaveCount(0);
     await expect(page.locator('table.stand .form-cell.is-pad')).toHaveCount(2);
+    // Claudio bet once, on the oldest of the last five matches: "✓ – – – –".
+    const claudio = page.locator('table.stand tr', { hasText: 'Claudio Salinas' }).locator('.form');
+    await expect(claudio).toHaveAttribute('aria-label', 'Last 5 matches: won, no bet, no bet, no bet, no bet');
+    await expect(claudio.locator('.form-cell.is-won')).toHaveCount(1);
+    await expect(claudio.locator('.form-cell').first()).toHaveClass(/is-won/);
+    // Won dot: #a3461a in light (5.3:1 on the page), grey for a player who left.
+    await expect(claudio.locator('.form-cell.is-won')).toHaveCSS('fill', 'rgb(163, 70, 26)');
+    await expect(page.locator('table.stand tr.is-left .form-cell.is-won')).toHaveCSS('fill', 'rgb(92, 101, 120)');
     const pad = await page.locator('table.stand tr.is-me td.rk').evaluate((el) => getComputedStyle(el).paddingLeft);
     expect(pad).toBe('8px');
     await expect(page).toHaveScreenshot('v2-predictions-leaderboard.png', { fullPage: true });
@@ -68,6 +76,7 @@ test.describe('design v2 predictions', () => {
     await expect(page.locator('table.stand')).toBeHidden();
     await expect(page.locator('.pcard .form-k').first()).toBeVisible();
     await expect(page.locator('.pcard .form-cell.is-pad')).toHaveCount(2);
+    await expect(page.locator('.pcard', { hasText: 'Claudio Salinas' }).locator('.form-cell').first()).toHaveClass(/is-won/);
     await expect(page).toHaveScreenshot('v2-predictions-leaderboard-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);
     expectEverythingStubbed(unstubbed);
