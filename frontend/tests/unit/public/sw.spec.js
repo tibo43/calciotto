@@ -138,6 +138,18 @@ describe('buildNotification', () => {
     expect(buildNotification({ type: 'something_new' }).title).toBe('Agoran');
   });
 
+  it('words the three chat notifications', () => {
+    expect(buildNotification({ type: 'chat_message', groupName: 'Calciotto', playerName: 'Luca', text: 'Who brings the ball?' }))
+      .toEqual({ title: 'Calciotto', body: 'Luca: Who brings the ball?' });
+    expect(buildNotification({ type: 'chat_mention', groupName: 'Calciotto', playerName: 'Luca', text: '@Sam you in?' }))
+      .toEqual({ title: 'Luca mentioned you', body: 'Calciotto: @Sam you in?' });
+    expect(buildNotification({ type: 'chat_mention', reply: true, playerName: 'Luca', text: 'Me!' }))
+      .toEqual({ title: 'Luca replied to you', body: 'Me!' });
+    expect(buildNotification({ type: 'chat_reaction', groupName: 'Calciotto', playerName: 'Luca', text: 'Goal!' }).title)
+      .toBe('Luca reacted to your message');
+    expect(buildNotification({ type: 'chat_message', text: 'hi' }).title).toBe('Group chat');
+  });
+
   it('names who joined which group for an admin', () => {
     const notification = buildNotification({ type: 'member_joined', playerName: 'Sam', groupName: 'Thursday Football' });
     expect(notification.title).toBe('Sam joined Thursday Football');
@@ -218,14 +230,20 @@ describe('push wording in each language', () => {
     expect(buildNotification({ type: 'member_joined', playerName: 'Sam' }, 'es').title).toBe('Sam se ha unido a tu grupo');
   });
 
+  it('words the chat notifications in each language', () => {
+    expect(buildNotification({ type: 'chat_message', groupName: 'Calciotto', playerName: 'Luca', text: 'Salut' }, 'fr').body).toBe('Luca\u00a0: Salut');
+    expect(buildNotification({ type: 'chat_mention', playerName: 'Luca', text: 'x' }, 'fr').title).toBe("Luca t'a mentionné");
+    expect(buildNotification({ type: 'chat_reaction', playerName: 'Luca', text: 'x' }, 'de').title).toBe('Luca hat auf deine Nachricht reagiert');
+  });
+
   it('lists the MVP winners the same way in each language', () => {
     expect(buildNotification({ type: 'motm_announced', winners: ['Luca', 'Marco', 'Sara'] }, 'de').title).toBe('MVP: Luca, Marco & Sara');
   });
 
   it('gives every language a complete text for every type, even an unknown one', () => {
     for (const language of LANGUAGES) {
-      for (const type of ['registration_open', 'team_assigned', 'predictions_open', 'kickoff_reminder', 'result_recorded', 'predictions_settled', 'motm_announced', 'member_joined', 'other']) {
-        const { title, body } = buildNotification({ type, groupName: 'G', teamName: 'T', playerName: 'P', kickoffAt: KICK, score: SCORE, points: 1, winners: ['W'] }, language);
+      for (const type of ['registration_open', 'team_assigned', 'predictions_open', 'kickoff_reminder', 'result_recorded', 'predictions_settled', 'motm_announced', 'member_joined', 'chat_message', 'chat_mention', 'chat_reaction', 'other']) {
+        const { title, body } = buildNotification({ type, groupName: 'G', teamName: 'T', playerName: 'P', text: 'X', kickoffAt: KICK, score: SCORE, points: 1, winners: ['W'] }, language);
         expect(title, `${language} ${type}`).toBeTruthy();
         expect(body, `${language} ${type}`).toBeTruthy();
         expect(`${title} ${body}`, `${language} ${type}`).not.toMatch(/\{|undefined|NaN/);

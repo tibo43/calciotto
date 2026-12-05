@@ -102,6 +102,7 @@ import { formatNumber } from '@/services/intl';
 import {
   CHAT_COUNTER_FROM, CHAT_MAX_LENGTH, buildThread, canSend, currentPlayerId, firstUnreadAfter,
   formatDayLabel, formatMessageTime, isDeletedAccount, mergeMessages, trimmedRunes,
+  applyStreamMessage, latestRevision,
 } from '@/services/chatThread';
 import { createChatStream } from '@/services/chatStream';
 import { markChatRead, readMarker } from '@/services/chatUnread';
@@ -297,7 +298,7 @@ export default {
       if (this.stream) this.stream.stop();
       this.limitedText = '';
       this.stream = createChatStream(this.groupId, {
-        lastId: () => this.lastId,
+        lastRevision: () => latestRevision(this.messages),
         onMessage: this.onStreamMessage,
         onReset: this.reloadLatest,
         onState: this.onStreamState,
@@ -325,15 +326,20 @@ export default {
       if (state === 'limited') this.limitedText = this.$t('apiError.chat_too_many_streams');
     },
     async onStreamMessage(entry) {
-      if (this.messages.some((message) => message.id === entry.id)) return;
       const wasAtBottom = this.isNearBottom();
+      const { messages, outcome } = applyStreamMessage(this.messages, entry);
+      if (outcome === 'ignored') return;
+      if (outcome === 'changed') {
+        this.messages = messages;
+        return;
+      }
       if (entry.author_id === this.myId) {
         // My own message, delivered before its POST answered: it confirms
         // the oldest pending one with the same text.
         const index = this.pending.findIndex((item) => item.status === 'sending' && item.text.trim() === entry.text);
         if (index >= 0) this.pending.splice(index, 1);
       }
-      this.messages = mergeMessages(this.messages, [entry]);
+      this.messages = messages;
       await nextTick();
       if (wasAtBottom || entry.author_id === this.myId) {
         this.scrollToBottom(false);

@@ -16,7 +16,7 @@ vi.mock('@/services/chatUnread', () => ({ markChatRead: vi.fn(), readMarker: vi.
 vi.mock('@/services/chatThread', async (original) => ({ ...(await original()), currentPlayerId: () => 'me' }));
 
 const iso = (min) => new Date(2026, 11, 4, 10, min).toISOString();
-const entry = (id, author, text, min = id) => ({ id, author_id: author, author_name: author === 'me' ? 'Me' : 'Marco', text, created_at: iso(min) });
+const entry = (id, author, text, min = id) => ({ id, revision: id, author_id: author, author_name: author === 'me' ? 'Me' : 'Marco', text, created_at: iso(min) });
 
 let streamOptions;
 function mountChat(messages = []) {
@@ -58,11 +58,11 @@ describe('ChatV2', () => {
     expect(wrapper.get('.chat-send').attributes('aria-disabled')).toBe('true');
   });
 
-  it('loads the history, then opens the stream resuming after its newest id', async () => {
+  it('loads the history, then opens the stream resuming after its highest revision', async () => {
     mountChat([entry(1, 'marco', 'Hello'), entry(4, 'marco', 'Anyone?')]);
     await flushPromises();
     expect(getChatMessages.mock.invocationCallOrder[0]).toBeLessThan(createChatStream.mock.invocationCallOrder[0]);
-    expect(streamOptions.lastId()).toBe(4);
+    expect(streamOptions.lastRevision()).toBe(4);
   });
 
   it('keeps messages the stream delivered while a reset reloads the history', async () => {
@@ -130,6 +130,15 @@ describe('ChatV2', () => {
     await wrapper.findAll('.chat-failed-btn')[1].trigger('click');
     expect(wrapper.find('.chat-failed').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('Again');
+  });
+
+  it('replaces a message the stream sends again at a higher revision', async () => {
+    const { wrapper } = mountChat([entry(1, 'marco', 'Hello'), entry(2, 'marco', 'Anyone?')]);
+    await flushPromises();
+    await streamOptions.onMessage({ ...entry(1, 'marco', 'Hello, edited'), revision: 5 });
+    await streamOptions.onMessage({ ...entry(2, 'marco', 'stale copy'), revision: 1 });
+    await flushPromises();
+    expect(wrapper.findAll('.chat-bubble').map((b) => b.text())).toEqual(['Marco: Hello, edited', 'Marco: Anyone?']);
   });
 
   it('adds messages from the stream', async () => {
