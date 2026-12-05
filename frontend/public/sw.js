@@ -76,6 +76,8 @@ function resolveLanguage(chosen, phoneLanguages) {
 // tie still says "MVP: Luca & Marco".
 const MVP_NAME = 'MVP';
 const MOTM_TEXT = { name: MVP_NAME };
+// The chat's name, the same in every language (src/locales glossary.agora).
+const AGORA_NAME = 'Agora';
 
 // {name} placeholders; `\u00a0` keeps a French « ! » or « : » with its word.
 const TEXT = {
@@ -100,7 +102,7 @@ const TEXT = {
       body: 'Not someone you know? Remove them and generate a new invite code.',
     },
     chat: {
-      groupChat: 'Group chat',
+      groupChat: AGORA_NAME,
       message: '{player}: {text}',
       mention: '{player} mentioned you',
       reply: '{player} replied to you',
@@ -132,7 +134,7 @@ const TEXT = {
       body: 'Tu ne connais pas cette personne\u00a0? Retire-la et génère un nouveau code d’invitation.',
     },
     chat: {
-      groupChat: 'Chat du groupe',
+      groupChat: AGORA_NAME,
       message: '{player}\u00a0: {text}',
       mention: "{player} t'a mentionné",
       reply: "{player} t'a répondu",
@@ -164,7 +166,7 @@ const TEXT = {
       body: 'Non conosci questa persona? Rimuovila e genera un nuovo codice d’invito.',
     },
     chat: {
-      groupChat: 'Chat del gruppo',
+      groupChat: AGORA_NAME,
       message: '{player}: {text}',
       mention: '{player} ti ha menzionato',
       reply: '{player} ti ha risposto',
@@ -196,7 +198,7 @@ const TEXT = {
       body: 'Kennst du die Person nicht? Entferne sie und erzeuge einen neuen Einladungscode.',
     },
     chat: {
-      groupChat: 'Gruppenchat',
+      groupChat: AGORA_NAME,
       message: '{player}: {text}',
       mention: '{player} hat dich erwähnt',
       reply: '{player} hat dir geantwortet',
@@ -228,7 +230,7 @@ const TEXT = {
       body: '¿No conoces a esta persona? Quítala y genera un nuevo código de invitación.',
     },
     chat: {
-      groupChat: 'Chat del grupo',
+      groupChat: AGORA_NAME,
       message: '{player}: {text}',
       mention: '{player} te ha mencionado',
       reply: '{player} te ha respondido',

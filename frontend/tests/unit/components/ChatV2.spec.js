@@ -94,7 +94,7 @@ describe('ChatV2', () => {
     ({ wrapper, v2Context } = mountChat([]));
     await flushPromises();
     expect(v2Context.chatTitle).toBe('Giovedì Calciotto');
-    expect(v2Context.chatSub).toBe('Group chat');
+    expect(v2Context.chatSub).toBe('Agora');
     expect(v2Context.groupId).toBe('g1');
     expect(wrapper.get('.chat-empty h2').text()).toBe('Say hi to the group');
     expect(wrapper.get('.chat-send').attributes('aria-disabled')).toBe('true');

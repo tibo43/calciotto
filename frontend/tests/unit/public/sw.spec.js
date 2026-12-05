@@ -147,7 +147,7 @@ describe('buildNotification', () => {
       .toEqual({ title: 'Luca replied to you', body: 'Me!' });
     expect(buildNotification({ type: 'chat_reaction', groupName: 'Calciotto', playerName: 'Luca', text: 'Goal!' }).title)
       .toBe('Luca reacted to your message');
-    expect(buildNotification({ type: 'chat_message', text: 'hi' }).title).toBe('Group chat');
+    expect(buildNotification({ type: 'chat_message', text: 'hi' }).title).toBe('Agora');
   });
 
   it('names who joined which group for an admin', () => {

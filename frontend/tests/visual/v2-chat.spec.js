@@ -30,7 +30,7 @@ test.describe('design v2 chat', () => {
     test(`home with the bubble${theme === 'dark' ? ', dark' : ''}`, async ({ page }) => {
       const { unstubbed } = await gotoApp(page, '/', { ...CHAT, theme, chatReadMarker: data.chatReadMarker });
       await expect(page.locator('.chat-link .chat-badge')).toHaveText('3');
-      await expect(page.locator('.chat-link')).toHaveAttribute('aria-label', 'Chat, 3 unread messages');
+      await expect(page.locator('.chat-link')).toHaveAttribute('aria-label', 'Agora, 3 unread messages');
       await expect(page).toHaveScreenshot(`v2-chat-home${suffix}.png`, { fullPage: true });
       expectEverythingStubbed(unstubbed);
     });

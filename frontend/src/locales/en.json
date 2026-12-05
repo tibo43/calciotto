@@ -1,7 +1,8 @@
 {
   "glossary": {
     "mvp": "MVP",
-    "agoranking": "Agoranking"
+    "agoranking": "Agoranking",
+    "agora": "Agora"
   },
   "language": {
     "label": "Language",
@@ -568,7 +569,7 @@
         "predictions": "Predictions",
         "reminder": "Reminder",
         "admin": "Admin",
-        "chat": "Chat"
+        "chat": "@:glossary.agora"
       },
       "registrationOpen": "Sign-ups open",
       "teamAssigned": "Your team is set",
@@ -640,11 +641,11 @@
     }
   },
   "chat": {
-    "label": "Group chat",
+    "label": "@:glossary.agora",
     "webIntro": "Everyone in the group can read and write here.",
-    "open": "Chat",
-    "openUnread": "Chat, {n} unread message | Chat, {n} unread messages",
-    "openUnreadMore": "Chat, {n}+ unread messages",
+    "open": "@:glossary.agora",
+    "openUnread": "@:{'glossary.agora'}, {n} unread message | @:{'glossary.agora'}, {n} unread messages",
+    "openUnreadMore": "@:{'glossary.agora'}, {n}+ unread messages",
     "logLabel": "Messages",
     "placeholder": "Write a message…",
     "send": "Send",
