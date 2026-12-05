@@ -198,7 +198,7 @@ export default {
 .design-v2 .chat-context-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font:400 13px/1.3 var(--v2-font-body);}
 .design-v2 .chat-context-text b{font-weight:700;font-size:12px;color:var(--chat-accent-text);}
 .design-v2 .chat-context-text span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--v2-text-muted);}
-.design-v2 .chat-context-close{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--v2-text-muted);}
+.design-v2 .chat-context-close{flex:none;width:44px;height:44px;margin:-4px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--v2-text-muted);}
 .design-v2 .chat-context-close svg{width:18px;height:18px;}
 .design-v2 .chat-context-close:focus-visible{outline:2px solid var(--chat-accent-text);}
 .design-v2 .chat-mentions{list-style:none;margin:0 0 8px;padding:4px;border:1px solid var(--v2-outline);border-radius:8px;background:var(--v2-surface);max-height:240px;overflow-y:auto;}
