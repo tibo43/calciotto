@@ -12,9 +12,13 @@
     </div>
 
     <header class="chat-head">
-      <p class="label">{{ $t('chat.label') }}</p>
-      <h1>{{ groupName }}</h1>
-      <p class="chat-intro">{{ $t('chat.webIntro') }}</p>
+      <div class="chat-head-text">
+        <p class="label">{{ $t('chat.label') }}</p>
+        <h1>{{ groupName }}</h1>
+        <p class="chat-intro">{{ $t('chat.webIntro') }}</p>
+        <p v-if="presenceLabel" class="chat-presence"><i class="chat-dot" aria-hidden="true"></i>{{ presenceLabel }}</p>
+      </div>
+      <ChatHeaderTools v-if="!failed" :muted="muted" :disabled="loading" @search="searchOpen = true" @mute="toggleMute" />
     </header>
 
     <section v-if="failed" class="state chat-state">
@@ -23,20 +27,6 @@
     </section>
 
     <div v-else class="chat-card">
-      <div class="chat-tools">
-        <p class="chat-presence">
-          <i v-if="othersOnline.length" class="chat-dot" aria-hidden="true"></i>{{ presenceLabel }}
-        </p>
-        <button class="chat-tool" type="button" :aria-label="$t('chat.search')" :title="$t('chat.search')"
-          :disabled="loading" @click="searchOpen = true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
-        </button>
-        <button class="chat-tool" type="button" :class="{ 'is-on': muted }" :aria-pressed="String(muted)"
-          :aria-label="$t('chat.mute')" :title="muted ? $t('chat.mutedNote') : $t('chat.mute')" @click="toggleMute">
-          <svg v-if="muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-7.6-3.3M7.5 11v4L6 17M10 20a2 2 0 0 0 4 0M4 4l16 16" /></svg>
-          <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-9 0v4L6 17zM10 20a2 2 0 0 0 4 0" /></svg>
-        </button>
-      </div>
       <button v-if="currentPin" class="chat-pin" type="button" @click="openPin">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5zM12 14v6" /></svg>
         <span class="chat-pin-body">
@@ -133,6 +123,7 @@ import { createChatStream } from '@/services/chatStream';
 import { markChatRead, readMarker } from '@/services/chatUnread';
 import { apiErrorText } from '@/services/chatErrors';
 import ChatComposer from './ChatComposer.vue';
+import ChatHeaderTools from './ChatHeaderTools.vue';
 import ChatMessage from './ChatMessage.vue';
 import ChatMessageMenu from './ChatMessageMenu.vue';
 import ChatReactorsSheet from './ChatReactorsSheet.vue';
@@ -148,7 +139,7 @@ let nextLocalId = 1;
 
 export default {
   name: 'ChatV2',
-  components: { ChatComposer, ChatMessage, ChatMessageMenu, ChatReactorsSheet, ChatSearch },
+  components: { ChatComposer, ChatHeaderTools, ChatMessage, ChatMessageMenu, ChatReactorsSheet, ChatSearch },
   inject: {
     v2Context: { default: () => ({}) },
   },
@@ -247,6 +238,13 @@ export default {
     presenceLabel(label) {
       if (this.v2Context && this.groupId) this.v2Context.chatSub = label || this.$t('chat.label');
     },
+    // The phone header (App.vue) draws the same two buttons from v2Context.
+    muted(value) {
+      if (this.v2Context && this.v2Context.chatTools) this.v2Context.chatTools.muted = value;
+    },
+    loading(value) {
+      if (this.v2Context && this.v2Context.chatTools) this.v2Context.chatTools.disabled = value;
+    },
   },
   created() {
     this.myId = currentPlayerId();
@@ -286,6 +284,7 @@ export default {
     if (!this.v2Context) return;
     this.v2Context.chatTitle = '';
     this.v2Context.chatSub = '';
+    this.v2Context.chatTools = null;
   },
   methods: {
     formatNumber,
@@ -362,6 +361,12 @@ export default {
           this.v2Context.hide = false;
           this.v2Context.chatTitle = this.groupName;
           this.v2Context.chatSub = this.$t('chat.label');
+          this.v2Context.chatTools = {
+            muted: this.muted,
+            disabled: this.loading,
+            onSearch: () => { this.searchOpen = true; },
+            onMute: () => this.toggleMute(),
+          };
           this.v2Context.onGroup = (id) => {
             setActiveGroupId(id);
             window.location.reload();
@@ -851,16 +856,10 @@ export default {
 .design-v2 .chat-avatar.is-blank{background:none;}
 .design-v2 .chat-avatar{position:relative;}
 .design-v2 .chat-avatar.is-online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--v2-success, #1f9d55);border:2px solid var(--v2-bg);}
-.design-v2 .chat-tools{position:sticky;top:var(--v2-topbar-h);z-index:14;display:flex;align-items:center;gap:4px;min-height:48px;padding:2px var(--chat-pad);background:var(--v2-bg);border-bottom:1px solid var(--v2-rule);}
-.design-v2 .chat-presence{flex:1;min-width:0;margin:0;display:flex;align-items:center;gap:8px;font:400 12px/1.3 var(--v2-font-label);letter-spacing:0.04em;color:var(--v2-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.design-v2 .chat-presence{min-width:0;margin:10px 0 0;display:flex;align-items:center;gap:8px;font:400 12px/1.3 var(--v2-font-label);letter-spacing:0.04em;color:var(--v2-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .design-v2 .chat-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--v2-success, #1f9d55);}
-.design-v2 .chat-tool{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--v2-text);}
-.design-v2 .chat-tool svg{width:21px;height:21px;}
-.design-v2 .chat-tool.is-on{color:var(--chat-accent-text);}
-.design-v2 .chat-tool:disabled{opacity:0.5;}
-.design-v2 .chat-tool:focus-visible,.design-v2 .chat-pin:focus-visible{outline:2px solid var(--chat-accent-text);outline-offset:-2px;}
-@media (hover:hover){.design-v2 .chat-tool:hover{background:var(--v2-surface-2);}}
-.design-v2 .chat-pin{position:sticky;top:calc(var(--v2-topbar-h) + 49px);z-index:13;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px var(--chat-pad);background:var(--v2-surface);border-bottom:1px solid var(--v2-rule);text-align:left;color:var(--v2-text);}
+.design-v2 .chat-pin:focus-visible{outline:2px solid var(--chat-accent-text);outline-offset:-2px;}
+.design-v2 .chat-pin{position:sticky;top:var(--v2-topbar-h);z-index:13;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px var(--chat-pad);background:var(--v2-surface);border-bottom:1px solid var(--v2-rule);text-align:left;color:var(--v2-text);}
 .design-v2 .chat-pin svg{flex:none;width:18px;height:18px;color:var(--chat-accent-text);}
 .design-v2 .chat-pin-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
 .design-v2 .chat-pin-body b{font:700 11px/1.2 var(--v2-font-label);letter-spacing:0.08em;text-transform:uppercase;color:var(--chat-accent-text);}
@@ -913,15 +912,15 @@ export default {
 @media (prefers-reduced-motion: reduce){.design-v2 .chat-skel,.design-v2 .chat-typing-dots i{animation:none;}}
 @media(min-width:900px){
   .design-v2 .chat-page{--chat-pad:24px;padding:32px 16px 56px;min-height:0;}
-  .design-v2 .chat-head{display:block;padding:0 4px 20px;}
+  .design-v2 .chat-head{display:flex;align-items:flex-end;gap:16px;padding:0 4px 20px;}
+  .design-v2 .chat-head-text{flex:1;min-width:0;}
   .design-v2 .chat-head h1{font:800 44px/0.95 var(--v2-font-display);text-transform:uppercase;margin-top:6px;overflow-wrap:anywhere;}
   .design-v2 .chat-intro{color:var(--v2-text-muted);font-size:15px;margin-top:8px;}
   .design-v2 .chat-card{border:1px solid var(--v2-rule);border-radius:8px;background:var(--v2-bg);flex:none;}
   .design-v2 .chat-thread{padding:8px 24px;}
   .design-v2 .chat-composer{border-radius:0 0 8px 8px;padding:12px 16px;}
   .design-v2 .chat-msg{max-width:68%;}
-  .design-v2 .chat-tools,.design-v2 .chat-pin{position:static;}
-  .design-v2 .chat-tools{border-radius:8px 8px 0 0;}
+  .design-v2 .chat-pin{position:static;border-radius:8px 8px 0 0;}
   .design-v2 .chat-latest{position:absolute;right:16px;bottom:calc(100% + 12px);}
   .design-v2 .chat-banner{margin:0 0 12px;}
   .design-v2 .chat-state{padding:24px 4px;}

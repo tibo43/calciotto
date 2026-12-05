@@ -22,6 +22,9 @@
                 <h1>{{ v2Context.chatTitle }}</h1>
                 <p>{{ v2Context.chatSub }}</p>
               </div>
+              <ChatHeaderTools v-if="v2Context.chatTools" :muted="v2Context.chatTools.muted"
+                :disabled="v2Context.chatTools.disabled" @search="v2Context.chatTools.onSearch()"
+                @mute="v2Context.chatTools.onMute()" />
             </div>
             <router-link class="brand" :class="{ 'chat-web-only': isChatRoute }" to="/" :aria-label="$t('nav.home')">
               <img class="brand-mark brand-mark-dark" src="/icons/v2/header-symbole-sombre.png" width="40" height="40" alt="">
@@ -88,6 +91,7 @@ import PlayerGuide from '@/components/PlayerGuide.vue';
 import { messageKey, showText } from '@/i18n';
 import GearLink from '@/components/v2/GearLink.vue';
 import ChatLink from '@/components/v2/ChatLink.vue';
+import ChatHeaderTools from '@/components/v2/ChatHeaderTools.vue';
 import { hasChatFeature, shortSeason } from '@/services/chatThread';
 import { chatUnread, refreshChatUnread, resetChatUnread } from '@/services/chatUnread';
 import LocaleSaveErrorToast from '@/components/LocaleSaveErrorToast.vue';
@@ -105,7 +109,7 @@ const PUBLIC_ROUTE_NAMES = ['Login', 'Signup', 'ForgotPassword', 'ResetPassword'
 
 export default {
   name: 'App',
-  components: { ChatLink, GearLink, LocaleSaveErrorToast, PlayerGuide },
+  components: { ChatHeaderTools, ChatLink, GearLink, LocaleSaveErrorToast, PlayerGuide },
   provide() {
     return {
       v2Context: this.v2Context,
@@ -118,7 +122,7 @@ export default {
       guideMode: null,
       savingGuide: false,
       guideError: '',
-      v2Context: { label: '', confirming: false, pickingCsc: false, hide: false, pageTitle: '', backTo: '', pageAction: null, groups: [], seasons: [], groupId: '', season: '', onGroup: null, onSeason: null, chatTitle: '', chatSub: '' },
+      v2Context: { label: '', confirming: false, pickingCsc: false, hide: false, pageTitle: '', backTo: '', pageAction: null, groups: [], seasons: [], groupId: '', season: '', onGroup: null, onSeason: null, chatTitle: '', chatSub: '', chatTools: null },
       // The hidden `chat` feature: the header bubble and the /chat page.
       chatEnabled: false,
       chatUnread,

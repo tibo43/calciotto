@@ -150,7 +150,7 @@ test.describe('design v2 chat', () => {
   test('search @mobile', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     const { unstubbed } = await openChat(page, { ...RICH, chatSearch: [data.chatPinnedMessage] });
-    await page.locator('.chat-tool[aria-label="Search"]').click();
+    await page.locator('.topbar .chat-tool[aria-label="Search"]').click();
     await page.locator('#chat-search-input').fill('river');
     await expect(page.locator('.chat-search-results mark')).toHaveText('river');
     await expect(page).toHaveScreenshot('v2-chat-search-mobile.png');
