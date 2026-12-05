@@ -74,7 +74,8 @@ func main() {
 	authService := services.NewAuthService(db, jwtSecret)
 	playerService := services.NewPlayerService(db)
 	playerHandler := handlers.NewPlayerHandler(playerService)
-	chatHandler := handlers.NewChatHandler(services.NewChatService(db, chatHub))
+	chatService := services.NewChatService(db, chatHub)
+	chatHandler := handlers.NewChatHandler(chatService)
 	groupHandler := handlers.NewGroupHandler(groupService, groupMembershipService)
 	teamHandler := handlers.NewTeamHandler(services.NewTeamService(db))
 	matchService := services.NewMatchService(db)
@@ -96,6 +97,7 @@ func main() {
 	// suspend (services/notifications_schedule.go).
 	matchService.ScheduleChanged = notificationService.InvalidateSchedule
 	authService.Notifier = notificationService
+	chatService.Notifier = notificationService
 	notificationHandler := handlers.NewNotificationHandler(notificationService, vapidPublicKey, os.Getenv("NOTIFICATIONS_TICK_SECRET"))
 	matchHandler := handlers.NewMatchHandler(matchService, groupMembershipService)
 	matchRegistrationService := services.NewMatchRegistrationService(db)
@@ -229,9 +231,33 @@ func main() {
 	// checks auth, membership and the feature when it opens: delivering new
 	// messages to it reads nothing from the database.
 	requireChat := handlers.RequireChatFeature(playerService)
-	r.GET("/groups/:id/chat/messages", authRequired, requireGroupMemberByPathID, requireChat, chatHandler.History)
-	r.POST("/groups/:id/chat/messages", authRequired, handlers.PlayerRateLimit(rate.Every(time.Second), 5), requireGroupMemberByPathID, requireChat, chatHandler.Post)
-	r.GET("/groups/:id/chat/stream", authRequired, requireGroupMemberByPathID, requireChat, chatHandler.Stream)
+	// Each kind of write has its own per-player budget: posting, changing a
+	// message (edit, delete, react, pin), typing, searching.
+	chatPostLimit := handlers.PlayerRateLimit(rate.Every(time.Second), 5)
+	chatChangeLimit := handlers.PlayerRateLimit(rate.Every(500*time.Millisecond), 10)
+	chatTypingLimit := handlers.PlayerRateLimit(rate.Every(2*time.Second), 3)
+	chatSearchLimit := handlers.PlayerRateLimit(rate.Every(time.Second), 5)
+	chatRoute := func(limit gin.HandlerFunc, handler gin.HandlerFunc) []gin.HandlerFunc {
+		chain := []gin.HandlerFunc{authRequired}
+		if limit != nil {
+			chain = append(chain, limit)
+		}
+		return append(chain, requireGroupMemberByPathID, requireChat, handler)
+	}
+	r.GET("/groups/:id/chat/messages", chatRoute(nil, chatHandler.History)...)
+	r.POST("/groups/:id/chat/messages", chatRoute(chatPostLimit, chatHandler.Post)...)
+	r.PATCH("/groups/:id/chat/messages/:messageId", chatRoute(chatChangeLimit, chatHandler.Edit)...)
+	r.DELETE("/groups/:id/chat/messages/:messageId", chatRoute(chatChangeLimit, chatHandler.Delete)...)
+	r.PUT("/groups/:id/chat/messages/:messageId/reaction", chatRoute(chatChangeLimit, chatHandler.React)...)
+	r.DELETE("/groups/:id/chat/messages/:messageId/reaction", chatRoute(chatChangeLimit, chatHandler.Unreact)...)
+	r.POST("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, requireChat, chatHandler.Pin)
+	r.DELETE("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, requireChat, chatHandler.Unpin)
+	r.GET("/groups/:id/chat/pinned", chatRoute(nil, chatHandler.Pinned)...)
+	r.GET("/groups/:id/chat/search", chatRoute(chatSearchLimit, chatHandler.Search)...)
+	r.POST("/groups/:id/chat/typing", chatRoute(chatTypingLimit, chatHandler.Typing)...)
+	r.GET("/groups/:id/chat/mute", chatRoute(nil, chatHandler.Mute)...)
+	r.PUT("/groups/:id/chat/mute", chatRoute(chatChangeLimit, chatHandler.SetMute)...)
+	r.GET("/groups/:id/chat/stream", chatRoute(nil, chatHandler.Stream)...)
 
 	// Matches
 	// Creating a match and editing its scores are admin-only; reading them

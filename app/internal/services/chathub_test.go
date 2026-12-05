@@ -10,13 +10,33 @@ import (
 	"github.com/google/uuid"
 )
 
+// receive returns the next message event waiting on sub, skipping the
+// presence and typing events in front of it.
 func receive(t *testing.T, sub *services.ChatSubscriber) (models.ChatMessageEntry, bool) {
 	t.Helper()
-	select {
-	case entry := <-sub.C:
-		return entry, true
-	default:
-		return models.ChatMessageEntry{}, false
+	for {
+		select {
+		case event := <-sub.C:
+			if event.Kind != services.ChatEventMessage {
+				continue
+			}
+			return event.Message, true
+		default:
+			return models.ChatMessageEntry{}, false
+		}
+	}
+}
+
+// drain empties sub's buffer and returns what was in it.
+func drain(sub *services.ChatSubscriber) []services.ChatEvent {
+	var events []services.ChatEvent
+	for {
+		select {
+		case event := <-sub.C:
+			events = append(events, event)
+		default:
+			return events
+		}
 	}
 }
 
@@ -41,7 +61,7 @@ func TestChatHub_PublishReachesOnlyTheGroup(t *testing.T) {
 	bob, _ := hub.Subscribe(groupA, uuid.New())
 	carol, _ := hub.Subscribe(groupB, uuid.New())
 
-	hub.Publish(groupA, models.ChatMessageEntry{ID: 7, Text: "hello"})
+	hub.PublishMessage(groupA, models.ChatMessageEntry{ID: 7, Text: "hello"})
 
 	for name, sub := range map[string]*services.ChatSubscriber{"alice": alice, "bob": bob} {
 		if entry, ok := receive(t, sub); !ok || entry.ID != 7 {
@@ -95,8 +115,9 @@ func TestChatHub_DropsAStreamThatFallsBehind(t *testing.T) {
 	slow, _ := hub.Subscribe(group, uuid.New())
 	fast, _ := hub.Subscribe(group, uuid.New())
 
+	drain(fast)
 	for id := int64(1); id <= 100; id++ {
-		hub.Publish(group, models.ChatMessageEntry{ID: id})
+		hub.PublishMessage(group, models.ChatMessageEntry{ID: id})
 		if _, ok := receive(t, fast); !ok {
 			t.Fatalf("the reading stream missed message %d", id)
 		}
@@ -124,5 +145,57 @@ func TestChatHub_DisconnectMember(t *testing.T) {
 	}
 	if isDone(mineElsewhere) || isDone(someoneElse) {
 		t.Error("a stream on another group, or another member's, was closed")
+	}
+}
+
+// A player's first stream on a group tells everyone there who is online, and
+// their last one closing tells the others; a second stream of the same
+// player changes nothing.
+func TestChatHub_Presence(t *testing.T) {
+	hub := services.NewChatHub()
+	group, alice, bob := uuid.New(), uuid.New(), uuid.New()
+	aliceSub, _ := hub.Subscribe(group, alice)
+	bobSub, _ := hub.Subscribe(group, bob)
+
+	events := drain(aliceSub)
+	if len(events) != 2 || events[1].Kind != services.ChatEventPresence || len(events[1].Online) != 2 {
+		t.Fatalf("alice got %+v, want her own presence then one listing both players", events)
+	}
+	drain(bobSub)
+
+	second, _ := hub.Subscribe(group, bob)
+	if events := drain(aliceSub); len(events) != 0 {
+		t.Fatalf("a second stream of bob sent %+v", events)
+	}
+	hub.Unsubscribe(second)
+	if events := drain(aliceSub); len(events) != 0 {
+		t.Fatalf("closing one of bob's two streams sent %+v", events)
+	}
+	hub.Unsubscribe(bobSub)
+	events = drain(aliceSub)
+	if len(events) != 1 || len(events[0].Online) != 1 || events[0].Online[0] != alice {
+		t.Fatalf("after bob left, alice got %+v, want a presence listing only her", events)
+	}
+	if online := hub.Online(group); len(online) != 1 || online[0] != alice {
+		t.Fatalf("Online = %v, want only alice", online)
+	}
+}
+
+// Typing reaches the other streams on the group, never the typist's own.
+func TestChatHub_TypingSkipsTheTypist(t *testing.T) {
+	hub := services.NewChatHub()
+	group, alice, bob := uuid.New(), uuid.New(), uuid.New()
+	aliceSub, _ := hub.Subscribe(group, alice)
+	bobSub, _ := hub.Subscribe(group, bob)
+	drain(aliceSub)
+	drain(bobSub)
+
+	hub.PublishTyping(group, alice)
+
+	if events := drain(aliceSub); len(events) != 0 {
+		t.Errorf("the typist received %+v", events)
+	}
+	if events := drain(bobSub); len(events) != 1 || events[0].Kind != services.ChatEventTyping || events[0].PlayerID != alice {
+		t.Errorf("bob received %+v, want one typing event from alice", events)
 	}
 }

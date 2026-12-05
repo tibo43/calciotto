@@ -76,6 +76,8 @@ function resolveLanguage(chosen, phoneLanguages) {
 // tie still says "MVP: Luca & Marco".
 const MVP_NAME = 'MVP';
 const MOTM_TEXT = { name: MVP_NAME };
+// The chat's name, the same in every language (src/locales glossary.agora).
+const AGORA_NAME = 'Agora';
 
 // {name} placeholders; `\u00a0` keeps a French « ! » or « : » with its word.
 const TEXT = {
@@ -98,6 +100,14 @@ const TEXT = {
       titleNoGroup: '{player} joined your group',
       someone: 'Someone',
       body: 'Not someone you know? Remove them and generate a new invite code.',
+    },
+    chat: {
+      groupChat: AGORA_NAME,
+      message: '{player}: {text}',
+      mention: '{player} mentioned you',
+      reply: '{player} replied to you',
+      reaction: '{player} reacted to your message',
+      someone: 'Someone',
     },
     fallbackBody: 'Something new in your group.',
     colon: ': ',
@@ -123,6 +133,14 @@ const TEXT = {
       someone: 'Quelqu’un',
       body: 'Tu ne connais pas cette personne\u00a0? Retire-la et génère un nouveau code d’invitation.',
     },
+    chat: {
+      groupChat: AGORA_NAME,
+      message: '{player}\u00a0: {text}',
+      mention: "{player} t'a mentionné",
+      reply: "{player} t'a répondu",
+      reaction: '{player} a réagi à ton message',
+      someone: "Quelqu'un",
+    },
     fallbackBody: 'Du nouveau dans ton groupe.',
     colon: '\u00a0: ',
     listAnd: ' & ',
@@ -146,6 +164,14 @@ const TEXT = {
       titleNoGroup: '{player} è entrato nel tuo gruppo',
       someone: 'Qualcuno',
       body: 'Non conosci questa persona? Rimuovila e genera un nuovo codice d’invito.',
+    },
+    chat: {
+      groupChat: AGORA_NAME,
+      message: '{player}: {text}',
+      mention: '{player} ti ha menzionato',
+      reply: '{player} ti ha risposto',
+      reaction: '{player} ha reagito al tuo messaggio',
+      someone: 'Qualcuno',
     },
     fallbackBody: 'Novità nel tuo gruppo.',
     colon: ': ',
@@ -171,6 +197,14 @@ const TEXT = {
       someone: 'Jemand',
       body: 'Kennst du die Person nicht? Entferne sie und erzeuge einen neuen Einladungscode.',
     },
+    chat: {
+      groupChat: AGORA_NAME,
+      message: '{player}: {text}',
+      mention: '{player} hat dich erwähnt',
+      reply: '{player} hat dir geantwortet',
+      reaction: '{player} hat auf deine Nachricht reagiert',
+      someone: 'Jemand',
+    },
     fallbackBody: 'Neues in deiner Gruppe.',
     colon: ': ',
     listAnd: ' & ',
@@ -194,6 +228,14 @@ const TEXT = {
       titleNoGroup: '{player} se ha unido a tu grupo',
       someone: 'Alguien',
       body: '¿No conoces a esta persona? Quítala y genera un nuevo código de invitación.',
+    },
+    chat: {
+      groupChat: AGORA_NAME,
+      message: '{player}: {text}',
+      mention: '{player} te ha mencionado',
+      reply: '{player} te ha respondido',
+      reaction: '{player} ha reaccionado a tu mensaje',
+      someone: 'Alguien',
     },
     fallbackBody: 'Novedades en tu grupo.',
     colon: ': ',
@@ -343,6 +385,21 @@ function buildNotification(data, language = DEFAULT_LANGUAGE) {
         body: text.memberJoined.body,
       };
     }
+    case 'chat_message':
+      return {
+        title: data.groupName || text.chat.groupChat,
+        body: fill(text.chat.message, { player: data.playerName || text.chat.someone, text: data.text }),
+      };
+    case 'chat_mention':
+      return {
+        title: fill(data.reply ? text.chat.reply : text.chat.mention, { player: data.playerName || text.chat.someone }),
+        body: prefix + (data.text || ''),
+      };
+    case 'chat_reaction':
+      return {
+        title: fill(text.chat.reaction, { player: data.playerName || text.chat.someone }),
+        body: prefix + (data.text || ''),
+      };
     default:
       return { title: 'Agoran', body: data.groupName || text.fallbackBody };
   }

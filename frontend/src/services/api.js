@@ -965,21 +965,107 @@ export const updateTeam = async (groupId, teamId, name) => {
   }
 };
 
-// Group chat (hidden `chat` feature). History and posting go through the
-// shared axios instance (token refresh included); the live stream cannot,
-// see services/chatStream.js.
-export const getChatMessages = async (groupId, before) => {
-  const params = before ? { before } : undefined;
+// Group chat (hidden `chat` feature). Every call but the stream goes through
+// the shared axios instance (token refresh included); the live stream
+// cannot, see services/chatStream.js. A message is the backend's
+// ChatMessageEntry (see services/chatThread.js); every write answers with the
+// message in full, at its new revision.
+
+// One page of messages, oldest first. `cursor` is a message id to page
+// above (a number: the older form), or { before | after | around } (at most
+// one). hasMore: older messages remain above; hasNewer: newer ones remain
+// below (only after a jump with `around`, or a page loaded with `after`).
+export const getChatMessages = async (groupId, cursor) => {
+  let params;
+  if (typeof cursor === 'number' && cursor > 0) params = { before: cursor };
+  else if (cursor && typeof cursor === 'object') {
+    params = {};
+    for (const key of ['before', 'after', 'around']) {
+      if (cursor[key]) params[key] = cursor[key];
+    }
+  }
   const response = await api.get(`/groups/${groupId}/chat/messages`, { params });
   return {
     messages: Array.isArray(response.data?.messages) ? response.data.messages : [],
     hasMore: Boolean(response.data?.has_more),
+    hasNewer: Boolean(response.data?.has_newer),
   };
 };
 
-export const postChatMessage = async (groupId, text) => {
-  const response = await api.post(`/groups/${groupId}/chat/messages`, { text });
+// options: replyToId (the message replied to), mentions (player ids of the
+// members written as "@Name" in the text). Both are sent only when set.
+export const postChatMessage = async (groupId, text, { replyToId, mentions } = {}) => {
+  const body = { text };
+  if (replyToId) body.reply_to_id = replyToId;
+  if (Array.isArray(mentions) && mentions.length) body.mentions = mentions;
+  const response = await api.post(`/groups/${groupId}/chat/messages`, body);
   return response.data;
+};
+
+// My own message only (403 chat_not_author otherwise). The mentions replace
+// the old ones.
+export const editChatMessage = async (groupId, messageId, text, mentions = []) => {
+  const response = await api.patch(`/groups/${groupId}/chat/messages/${messageId}`, { text, mentions });
+  return response.data;
+};
+
+// My own message, or anyone's as a group admin. Answers the placeholder.
+export const deleteChatMessage = async (groupId, messageId) => {
+  const response = await api.delete(`/groups/${groupId}/chat/messages/${messageId}`);
+  return response.data;
+};
+
+// One reaction per player and message: this replaces mine. `reaction` is one
+// of CHAT_REACTIONS (services/chatThread.js).
+export const reactToChatMessage = async (groupId, messageId, reaction) => {
+  const response = await api.put(`/groups/${groupId}/chat/messages/${messageId}/reaction`, { reaction });
+  return response.data;
+};
+
+export const removeChatReaction = async (groupId, messageId) => {
+  const response = await api.delete(`/groups/${groupId}/chat/messages/${messageId}/reaction`);
+  return response.data;
+};
+
+// Group admins only (403 otherwise).
+export const pinChatMessage = async (groupId, messageId) => {
+  const response = await api.post(`/groups/${groupId}/chat/messages/${messageId}/pin`);
+  return response.data;
+};
+
+export const unpinChatMessage = async (groupId, messageId) => {
+  const response = await api.delete(`/groups/${groupId}/chat/messages/${messageId}/pin`);
+  return response.data;
+};
+
+// The pinned messages, the most recently pinned first.
+export const getPinnedChatMessages = async (groupId) => {
+  const response = await api.get(`/groups/${groupId}/chat/pinned`);
+  return Array.isArray(response.data?.messages) ? response.data.messages : [];
+};
+
+// At least CHAT_SEARCH_MIN_LENGTH runes (400 chat_search_too_short below).
+// Newest first, at most 20.
+export const searchChatMessages = async (groupId, query) => {
+  const response = await api.get(`/groups/${groupId}/chat/search`, { params: { q: query } });
+  return Array.isArray(response.data?.messages) ? response.data.messages : [];
+};
+
+// Tells the others with the chat open that I am typing (see
+// CHAT_TYPING_SEND_EVERY_MS). Fire and forget: a failure only means one
+// indicator fewer.
+export const sendChatTyping = async (groupId) => {
+  await api.post(`/groups/${groupId}/chat/typing`);
+};
+
+export const getChatMute = async (groupId) => {
+  const response = await api.get(`/groups/${groupId}/chat/mute`);
+  return Boolean(response.data?.muted);
+};
+
+export const setChatMute = async (groupId, muted) => {
+  const response = await api.put(`/groups/${groupId}/chat/mute`, { muted: Boolean(muted) });
+  return Boolean(response.data?.muted);
 };
 
 // The chat stream is read with fetch (EventSource cannot send

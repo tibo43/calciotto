@@ -325,6 +325,12 @@ const PREFERENCE_GROUPS = [
   { id: 'admin', admin: true, items: [
     { key: 'member_joined', labelKey: 'profile.notifications.memberJoined' },
   ] },
+  // Only listed to a player with the (hidden) chat feature.
+  { id: 'chat', feature: 'chat', items: [
+    { key: 'chat_message', labelKey: 'profile.notifications.chatMessage' },
+    { key: 'chat_mention', labelKey: 'profile.notifications.chatMention' },
+    { key: 'chat_reaction', labelKey: 'profile.notifications.chatReaction' },
+  ] },
 ];
 
 function playerIdFromToken() {
@@ -391,14 +397,16 @@ export default {
   },
   computed: {
     // The admin notifications are only listed to someone who is an admin of
-    // at least one group.
+    // at least one group, the chat ones to someone with the chat feature.
     preferenceGroups() {
       const admin = this.groups.some((group) => group.role === 'admin');
-      return PREFERENCE_GROUPS.filter((group) => admin || !group.admin).map((group) => ({
-        ...group,
-        label: this.$t(`profile.notifications.groups.${group.id}`),
-        items: group.items.map((item) => ({ key: item.key, label: this.$t(item.labelKey) })),
-      }));
+      return PREFERENCE_GROUPS
+        .filter((group) => (admin || !group.admin) && (!group.feature || this.features.includes(group.feature)))
+        .map((group) => ({
+          ...group,
+          label: this.$t(`profile.notifications.groups.${group.id}`),
+          items: group.items.map((item) => ({ key: item.key, label: this.$t(item.labelKey) })),
+        }));
     },
     page() {
       const name = this.$route.name;

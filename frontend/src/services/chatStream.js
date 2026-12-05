@@ -11,8 +11,10 @@ import { apiBaseUrl, authorizedFetch } from '@/services/api';
 const MIN_DELAY_MS = 1000;
 const MAX_DELAY_MS = 30000;
 
-export const chatStreamUrl = (groupId, after) => {
-  const query = after ? `?after=${encodeURIComponent(after)}` : '';
+// `since` is the highest message revision the page holds: the stream first
+// replays every message that changed after it.
+export const chatStreamUrl = (groupId, since) => {
+  const query = since ? `?since=${encodeURIComponent(since)}` : '';
   return `${apiBaseUrl}/groups/${encodeURIComponent(groupId)}/chat/stream${query}`;
 };
 
@@ -53,22 +55,30 @@ export function createSseParser(onEvent) {
 }
 
 // options:
-//   lastId()          the newest id the page holds (resume cursor), 0 for none
-//   onMessage(entry)  a new message (the page deduplicates by id)
-//   onReset()         more than a page was missed: reload the history
+//   lastRevision()    the highest message revision the page holds (resume
+//                     cursor), 0 for none: see latestRevision in chatThread.js
+//   onMessage(entry)  a message, new or changed (edit, delete, pin,
+//                     reaction), always in full: apply it with
+//                     applyStreamMessage (chatThread.js)
+//   onTyping(id)      that player (never me) is typing
+//   onPresence(ids)   the players with the chat open (me included), on
+//                     every (re)connection and whenever it changes
+//   onReset()         more changed than a catch-up replays: reload the
+//                     history
 //   onState(state)    'connecting' | 'open' | 'down' (retrying) |
 //                     'denied' (401/403/404, stopped) | 'limited' (429, stopped)
 //   onResume()        the page is shown again after being hidden
 export function createChatStream(groupId, options = {}) {
   const {
-    lastId = () => 0, onMessage = () => {}, onReset = () => {}, onState = () => {}, onResume = () => {},
+    lastRevision = () => 0, onMessage = () => {}, onTyping = () => {}, onPresence = () => {},
+    onReset = () => {}, onState = () => {}, onResume = () => {},
     fetchImpl = authorizedFetch, doc = typeof document === 'undefined' ? null : document,
   } = options;
   let controller = null;
   let timer = null;
   let delay = MIN_DELAY_MS;
   let running = false;
-  // After a `reset`, reconnect once without `after`.
+  // After a `reset`, reconnect once without `since`.
   let skipCursor = false;
 
   const hidden = () => Boolean(doc) && doc.visibilityState === 'hidden';
@@ -95,9 +105,9 @@ export function createChatStream(groupId, options = {}) {
     onState('connecting');
     let planned = false;
     try {
-      const after = skipCursor ? 0 : lastId();
+      const since = skipCursor ? 0 : lastRevision();
       skipCursor = false;
-      const response = await fetchImpl(chatStreamUrl(groupId, after), {
+      const response = await fetchImpl(chatStreamUrl(groupId, since), {
         headers: { Accept: 'text/event-stream' },
         cache: 'no-store',
         signal: own.signal,
@@ -123,13 +133,23 @@ export function createChatStream(groupId, options = {}) {
       onState('open');
       delay = MIN_DELAY_MS;
       const parse = createSseParser((event) => {
-        if (event.event === 'message') {
+        const payload = () => {
           try {
-            const entry = JSON.parse(event.data);
-            if (entry && entry.id) onMessage(entry);
+            return JSON.parse(event.data);
           } catch {
             // A malformed event is skipped; the next one carries on.
+            return null;
           }
+        };
+        if (event.event === 'message') {
+          const entry = payload();
+          if (entry && entry.id) onMessage(entry);
+        } else if (event.event === 'typing') {
+          const data = payload();
+          if (data && data.player_id) onTyping(data.player_id);
+        } else if (event.event === 'presence') {
+          const data = payload();
+          if (data && Array.isArray(data.online)) onPresence(data.online);
         } else if (event.event === 'reset') {
           skipCursor = true;
           onReset();
@@ -147,7 +167,7 @@ export function createChatStream(groupId, options = {}) {
       if (controller !== own) return;
       controller = null;
       // `reconnect` (the 15 min lifetime) or the server closing a stream
-      // that fell behind: resume from the last id at once.
+      // that fell behind: resume from the last revision at once.
       if (planned) delay = MIN_DELAY_MS;
       schedule(false);
     } catch (error) {

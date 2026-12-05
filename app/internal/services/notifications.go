@@ -79,6 +79,7 @@ const (
 	// PushTypeMemberJoined goes to a group's admins only, so an invite code
 	// that reached the wrong person shows up the moment it is used.
 	PushTypeMemberJoined = "member_joined"
+	// The three chat types are in notifications_chat.go.
 )
 
 // AllPushTypes is every notification a player can turn off, in the order the
@@ -92,6 +93,9 @@ var AllPushTypes = []string{
 	PushTypePredictionsSettled,
 	PushTypeKickoffReminder,
 	PushTypeMemberJoined,
+	PushTypeChatMessage,
+	PushTypeChatMention,
+	PushTypeChatReaction,
 }
 
 // KickoffReminderLead is how long before kick-off the reminder becomes due.
@@ -146,9 +150,15 @@ type PushMessage struct {
 	GroupName string     `json:"groupName,omitempty"`
 	KickoffAt *time.Time `json:"kickoffAt,omitempty"`
 	TeamName  string     `json:"teamName,omitempty"`
-	// PlayerName is set only on member_joined: who joined the group.
-	PlayerName string      `json:"playerName,omitempty"`
-	Score      []PushScore `json:"score,omitempty"`
+	// PlayerName is who joined the group (member_joined), wrote the message
+	// (chat_message, chat_mention) or reacted (chat_reaction).
+	PlayerName string `json:"playerName,omitempty"`
+	// Text is the start of the chat message concerned (chat types only).
+	Text string `json:"text,omitempty"`
+	// Reply is set on a chat_mention sent because the message replies to
+	// one of the recipient's messages rather than mentioning them.
+	Reply bool        `json:"reply,omitempty"`
+	Score []PushScore `json:"score,omitempty"`
 	// Points is set only on predictions_settled: what this recipient earned
 	// on their one prediction (the odds minus the implicit token, or −1).
 	// A pointer so the field is absent on every other notification.

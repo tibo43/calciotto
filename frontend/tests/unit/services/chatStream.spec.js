@@ -44,39 +44,56 @@ describe('createChatStream', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('builds the URL on the API origin, with after', () => {
+  it('builds the URL on the API origin, with since', () => {
     expect(chatStreamUrl('g1', 0)).toBe('https://api.test/groups/g1/chat/stream');
-    expect(chatStreamUrl('g1', 42)).toBe('https://api.test/groups/g1/chat/stream?after=42');
+    expect(chatStreamUrl('g1', 42)).toBe('https://api.test/groups/g1/chat/stream?since=42');
   });
 
-  it('delivers messages, then resumes with after on reconnect', async () => {
+  it('delivers messages, then resumes with since on reconnect', async () => {
     const fetchImpl = vi.fn()
-      .mockResolvedValueOnce(ok(['id: 5\nevent: message\ndata: {"id":5,"text":"hi"}\n\nevent: reconnect\ndata: {}\n\n']))
+      .mockResolvedValueOnce(ok(['id: 8\nevent: message\ndata: {"id":5,"revision":8,"text":"hi"}\n\nevent: reconnect\ndata: {}\n\n']))
       .mockResolvedValueOnce(ok([], { hang: true }));
     const onMessage = vi.fn();
     let last = 0;
     const stream = createChatStream('g1', {
-      fetchImpl, doc: fakeDoc(), lastId: () => last, onMessage: (m) => { last = m.id; onMessage(m); },
+      fetchImpl, doc: fakeDoc(), lastRevision: () => last, onMessage: (m) => { last = m.revision; onMessage(m); },
     });
     stream.start();
     await vi.runAllTimersAsync();
-    expect(onMessage).toHaveBeenCalledWith({ id: 5, text: 'hi' });
+    expect(onMessage).toHaveBeenCalledWith({ id: 5, revision: 8, text: 'hi' });
     expect(fetchImpl.mock.calls[0][0]).toBe('https://api.test/groups/g1/chat/stream');
-    expect(fetchImpl.mock.calls[1][0]).toBe('https://api.test/groups/g1/chat/stream?after=5');
+    expect(fetchImpl.mock.calls[1][0]).toBe('https://api.test/groups/g1/chat/stream?since=8');
     stream.stop();
   });
 
-  it('reloads on reset and reconnects without after', async () => {
+  it('reloads on reset and reconnects without since', async () => {
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(ok(['event: reset\ndata: {}\n\n']))
       .mockResolvedValueOnce(ok([], { hang: true }));
     const onReset = vi.fn();
-    const stream = createChatStream('g1', { fetchImpl, doc: fakeDoc(), lastId: () => 9, onReset });
+    const stream = createChatStream('g1', { fetchImpl, doc: fakeDoc(), lastRevision: () => 9, onReset });
     stream.start();
     await vi.runAllTimersAsync();
     expect(onReset).toHaveBeenCalled();
-    expect(fetchImpl.mock.calls[0][0]).toContain('after=9');
+    expect(fetchImpl.mock.calls[0][0]).toContain('since=9');
     expect(fetchImpl.mock.calls[1][0]).toBe('https://api.test/groups/g1/chat/stream');
+    stream.stop();
+  });
+
+  it('passes typing and presence events on', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(ok([
+        'event: presence\ndata: {"online":["a","b"]}\n\n',
+        'event: typing\ndata: {"player_id":"b"}\n\nevent: typing\ndata: not json\n\n',
+      ], { hang: true }));
+    const onTyping = vi.fn();
+    const onPresence = vi.fn();
+    const stream = createChatStream('g1', { fetchImpl, doc: fakeDoc(), onTyping, onPresence });
+    stream.start();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(onPresence).toHaveBeenCalledWith(['a', 'b']);
+    expect(onTyping).toHaveBeenCalledTimes(1);
+    expect(onTyping).toHaveBeenCalledWith('b');
     stream.stop();
   });
 
@@ -109,7 +126,7 @@ describe('createChatStream', () => {
     let signal;
     const fetchImpl = vi.fn((url, init) => { signal = init.signal; return Promise.resolve(ok([], { hang: true })); });
     const onResume = vi.fn();
-    const stream = createChatStream('g1', { fetchImpl, doc, onResume, lastId: () => 3 });
+    const stream = createChatStream('g1', { fetchImpl, doc, onResume, lastRevision: () => 3 });
     stream.start();
     await vi.advanceTimersByTimeAsync(10);
     doc.visibilityState = 'hidden';
@@ -122,7 +139,7 @@ describe('createChatStream', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(onResume).toHaveBeenCalled();
     expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect(fetchImpl.mock.calls[1][0]).toContain('after=3');
+    expect(fetchImpl.mock.calls[1][0]).toContain('since=3');
     stream.stop();
   });
 });

@@ -81,6 +81,28 @@ var sentinelCodes = []errorCode{
 	{services.ErrChatMessageRequired, "chat_message_required"},
 	{services.ErrChatMessageTooLong, "chat_message_too_long"},
 	{services.ErrChatTooManyStreams, "chat_too_many_streams"},
+	{services.ErrChatTooManyMentions, "chat_too_many_mentions"},
+	{services.ErrChatMessageNotFound, "chat_message_not_found"},
+	{services.ErrChatReplyNotFound, "chat_reply_not_found"},
+	{services.ErrChatMessageDeleted, "chat_message_deleted"},
+	{services.ErrChatNotAuthor, "chat_not_author"},
+	{services.ErrChatDeleteNotAllowed, "chat_delete_not_allowed"},
+	{services.ErrChatUnknownReaction, "chat_unknown_reaction"},
+	{services.ErrChatSearchTooShort, "chat_search_too_short"},
+	{services.ErrChatSearchTooLong, "chat_search_too_long"},
+}
+
+// errorParams are the numbers some messages carry, sent as params so the
+// bundles can write them, and replaced by {name} in the catalogue.
+var errorParams = map[error]struct {
+	name  string
+	value int
+}{
+	services.ErrPasswordTooShort:    {"min", services.MinPasswordLength},
+	services.ErrChatMessageTooLong:  {"max", services.ChatMaxMessageLength},
+	services.ErrChatTooManyMentions: {"max", services.ChatMaxMentions},
+	services.ErrChatSearchTooShort:  {"min", services.ChatSearchMinLength},
+	services.ErrChatSearchTooLong:   {"max", services.ChatSearchMaxLength},
 }
 
 // messageCodes are the handler's own English messages that a person can see
@@ -125,11 +147,8 @@ func errorBody(err error) gin.H {
 	for _, entry := range sentinelCodes {
 		if errors.Is(err, entry.err) {
 			body["code"] = entry.code
-			if entry.err == services.ErrPasswordTooShort {
-				body["params"] = gin.H{"min": services.MinPasswordLength}
-			}
-			if entry.err == services.ErrChatMessageTooLong {
-				body["params"] = gin.H{"max": services.ChatMaxMessageLength}
+			if param, ok := errorParams[entry.err]; ok {
+				body["params"] = gin.H{param.name: param.value}
 			}
 			break
 		}
@@ -161,11 +180,8 @@ func errorCatalogue() map[string]string {
 	catalogue := map[string]string{}
 	for _, entry := range sentinelCodes {
 		message := entry.err.Error()
-		if entry.err == services.ErrPasswordTooShort {
-			message = strings.Replace(message, strconv.Itoa(services.MinPasswordLength), "{min}", 1)
-		}
-		if entry.err == services.ErrChatMessageTooLong {
-			message = strings.Replace(message, strconv.Itoa(services.ChatMaxMessageLength), "{max}", 1)
+		if param, ok := errorParams[entry.err]; ok {
+			message = strings.Replace(message, strconv.Itoa(param.value), "{"+param.name+"}", 1)
 		}
 		catalogue[entry.code] = message
 	}
