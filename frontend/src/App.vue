@@ -15,9 +15,9 @@
             <!-- The chat page on a phone: a page header (back, group name,
                  « Group chat »), with no selects and no tab bar. -->
             <div v-if="isChatRoute" class="topbar-chat-mobile">
-              <router-link class="back" to="/" :aria-label="$t('common.back')">
+              <a class="back" href="/" :aria-label="$t('common.back')" @click.prevent="leaveChat">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>
-              </router-link>
+              </a>
               <div class="chat-page-title">
                 <h1>{{ v2Context.chatTitle }}</h1>
                 <p>{{ v2Context.chatSub }}</p>
@@ -312,6 +312,13 @@ export default {
     syncLocale() {
       if (this.isAuthenticatedRoute) syncSavedLocale();
       else resetSavedLocale();
+    },
+    // The chat's back arrow returns to the page the player came from; opened
+    // straight on the chat (a notification, a shared link), there is none in
+    // the app, so it goes home.
+    leaveChat() {
+      if (window.history.state && window.history.state.back) this.$router.back();
+      else this.$router.push('/');
     },
     async logout() {
       // Invalidate an in-flight features response before anything awaits, so
