@@ -338,8 +338,12 @@
     "cols": {
       "last5": "Letzte 5"
     },
-    "formWin": "R",
-    "formLoss": "F",
+    "formLabel": "Letzte 5 Spiele: {results}",
+    "form": {
+      "won": "richtig",
+      "lost": "falsch",
+      "none": "kein Tipp"
+    },
     "team": "Team",
     "whenTime": "{date} · {time}",
     "whenAwaiting": "{date} · Ergebnis ausstehend",
