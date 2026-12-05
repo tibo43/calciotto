@@ -467,3 +467,7 @@ html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
   .design-v2 .topbar.has-chat .ctx-name .season-full{display:none;}
   .design-v2 .topbar.has-chat .ctx-name .season-short{display:inline;}
 }
+/* Sign-ups not open yet (SignupOpensBlock): the label in the hero's label face, then the opening day and, in the accent text tint, its time. */
+.design-v2 .signup-opens{margin:0 0 20px;}.design-v2 .signup-opens .signup-opens-label{margin-bottom:8px;}.design-v2 .signup-opens-at{font-size:36px;line-height:1;color:var(--v2-text);overflow-wrap:anywhere;}.design-v2 .signup-opens-time{color:var(--chat-accent-text);white-space:nowrap;}
+/* 28px from the kick-off time (its orange underline in light) to the block, so it reads as a separate fact. Match page: collapses with .hero-time's 16px bottom margin to 28px. Wide home: a grid item, margins add up (16px + 12px). Narrow home: the block sits under View match, unchanged. */
+.design-v2 .hero-time + .signup-opens{margin-top:28px;}@media (min-width:900px){.design-v2 .hero-home > .signup-opens{margin-top:12px;}}

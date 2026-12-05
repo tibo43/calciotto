@@ -46,6 +46,8 @@
             <p class="hero-meta">{{ $t('home.teamsVs', { home: teamName(next, 0), away: teamName(next, 1) }) }}</p>
           </template>
         </div>
+        <!-- Sign-ups not open yet: only when they open, no places. -->
+        <SignupOpensBlock v-else-if="notOpenYet" :opens-at="next.RegistrationOpensAt" />
         <template v-else>
           <div class="hero-spots">
             <div class="num big">{{ places }}</div>
@@ -162,12 +164,13 @@
 <script>
 import AppToast from '@/components/AppToast.vue';
 import ManageMatchLink from '@/components/v2/ManageMatchLink.vue';
+import SignupOpensBlock from '@/components/v2/SignupOpensBlock.vue';
 import { actionErrorMessage } from '@/services/v2Match';
 import { getMatchesDetails, getMatchRegistrations, registerForMatch, unregisterFromMatch, getToken } from '@/services/api';
-import { deriveRegistrationState, registrationsAreOpen, teamsAreComposed } from '@/services/matchRegistration';
+import { deriveRegistrationState, registrationsAreOpen, teamsAreComposed, REGISTRATION_NOT_OPEN_YET } from '@/services/matchRegistration';
 import {
   splitHomeMatches, heroDateLabel, rowDateLabel, dayMonthLabel, kickoffLabel, weekdayTimeLabel,
-  registrationMeta, placesLeft, homeVoteLine, rowSubLine, myTeam, nextWaitingPosition, voteOpenLine,
+  registrationMeta, placesLeft, homeVoteLine, rowSubLine, myTeam, nextWaitingPosition, voteOpenLine, signupOpensInMs,
 } from '@/services/v2Home';
 import fitTwoLines from '@/directives/fitTwoLines';
 
@@ -186,7 +189,7 @@ function currentPlayerIdFromToken() {
 export default {
   name: 'HomeV2',
   directives: { fitTwoLines },
-  components: { AppToast, ManageMatchLink },
+  components: { AppToast, ManageMatchLink, SignupOpensBlock },
   inject: {
     v2Context: { default: () => ({ label: '', confirming: false }) },
   },
@@ -210,6 +213,9 @@ export default {
       // overwrite a newer result (in particular an unscoped first-group
       // fetch arriving after the empty group has already loaded).
       loadGeneration: 0,
+      // Reloads the page when the header match's sign-ups open (see
+      // armOpensTimer); cleared on every load and on unmount.
+      opensTimer: null,
     };
   },
   computed: {
@@ -227,6 +233,9 @@ export default {
     latest() { return this.next ? this.recent : this.recent.slice(1); },
     regState() {
       return this.next ? deriveRegistrationState(this.next, this.nowMs) : '';
+    },
+    notOpenYet() {
+      return this.regState === REGISTRATION_NOT_OPEN_YET;
     },
     confirmed() {
       return this.registrations.filter((entry) => !entry.IsWaiting);
@@ -292,6 +301,11 @@ export default {
     this.publishContext();
     this.load();
   },
+  beforeUnmount() {
+    this.unmountedPage = true;
+    clearTimeout(this.opensTimer);
+    this.opensTimer = null;
+  },
   methods: {
     heroDateLabel, rowDateLabel, kickoffLabel, weekdayTimeLabel, rowSubLine, registrationsAreOpen, voteOpenLine,
     publishContext() {
@@ -351,8 +365,25 @@ export default {
         this.failed = true;
         this.matches = [];
       } finally {
-        if (generation === this.loadGeneration) this.loading = false;
+        if (generation === this.loadGeneration) {
+          this.loading = false;
+          this.armOpensTimer();
+        }
       }
+    },
+    // While the header match's sign-ups are not open yet, reload the page
+    // when they open, so the sign-up button shows up without a refresh.
+    // Never after unmount: a load still running then must not leave a timer.
+    armOpensTimer() {
+      clearTimeout(this.opensTimer);
+      this.opensTimer = null;
+      if (this.unmountedPage) return;
+      const delay = this.next ? signupOpensInMs(this.next, this.nowMs) : null;
+      if (delay === null) return;
+      this.opensTimer = setTimeout(() => {
+        this.opensTimer = null;
+        this.load();
+      }, delay);
     },
     async signUp() {
       if (!this.next) return;
