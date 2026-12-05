@@ -334,10 +334,12 @@ const predictionHistory = (flags) => flags.map((correct, index) => ({
   Points: correct ? 0.8 : -1,
 }));
 const predictionStandings = [
-  { PlayerID: 'e1', Name: 'Andrea Conti', Points: 8.4, IsMember: true, History: predictionHistory([true, true, false, true, true]) },
-  { PlayerID: CURRENT_PLAYER_ID, Name: 'Thibaut Fabre', Points: 6.1, IsMember: true, History: predictionHistory([true, false, true, true, false]) },
-  { PlayerID: 'e2', Name: 'Marco Rossi', Points: -0.9, IsMember: true, History: predictionHistory([false, true, true, false, true]) },
-  { PlayerID: 'e6', Name: 'Davide Fontana', Points: 0, IsMember: false, History: predictionHistory([false, false, true]) },
+  { PlayerID: 'e1', Name: 'Andrea Conti', Points: 8.4, IsMember: true, History: predictionHistory([true, true, false, true, true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'won', Points: 0.8 }] },
+  { PlayerID: CURRENT_PLAYER_ID, Name: 'Thibaut Fabre', Points: 6.1, IsMember: true, History: predictionHistory([true, false, true, true, false]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'lost', Points: -1 }] },
+  { PlayerID: 'e2', Name: 'Marco Rossi', Points: -0.9, IsMember: true, History: predictionHistory([false, true, true, false, true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'won', Points: 0.8 }] },
+  // One bet, on the first of the group's last five matches: "✓ – – – –".
+  { PlayerID: 'e7', Name: 'Claudio Salinas', Points: 0.8, IsMember: true, History: predictionHistory([true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'none', Points: 0 }] },
+  { PlayerID: 'e6', Name: 'Davide Fontana', Points: 0, IsMember: false, History: predictionHistory([false, false, true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'won', Points: 0.8 }] },
 ];
 
 const teams = [

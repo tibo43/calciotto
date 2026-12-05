@@ -338,8 +338,12 @@
     "cols": {
       "last5": "Últimos 5"
     },
-    "formWin": "A",
-    "formLoss": "F",
+    "formLabel": "Últimos 5 partidos: {results}",
+    "form": {
+      "won": "acertado",
+      "lost": "fallado",
+      "none": "sin pronóstico"
+    },
     "team": "Equipo",
     "whenTime": "{date} · {time}",
     "whenAwaiting": "{date} · resultado pendiente",

@@ -785,3 +785,170 @@ func TestFilterMotmCountedMatches(t *testing.T) {
 		t.Errorf("ComputeMotmStandings with the vote closed = %+v, want alice's award", rows)
 	}
 }
+
+// formMatches builds n settled matches, one per day, oldest first, where
+// team A always wins 1-0 (so a pick of team A is right, a draw is wrong).
+// The returned slice is newest first, like GetMatchesDetails.
+func formMatches(n int) (newestFirst []models.MatchWithDetails, teamA []uuid.UUID) {
+	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	for i := 0; i < n; i++ {
+		a, b := uuid.New(), uuid.New()
+		teamA = append(teamA, a)
+		newestFirst = append([]models.MatchWithDetails{{
+			ID:   uuid.New(),
+			Date: models.Date(base.AddDate(0, 0, i)),
+			Teams: []models.TeamWithPlayers{
+				newTeam(a, 1, newPlayer(uuid.New(), "a", 1)),
+				newTeam(b, 0, newPlayer(uuid.New(), "b", 0)),
+			},
+		}}, newestFirst...)
+	}
+	return newestFirst, teamA
+}
+
+// formOf runs the standings over matches (newest first) and returns player's
+// Last5; bets maps the oldest-first index of a match to the pick (nil = draw).
+func formOf(t *testing.T, matches []models.MatchWithDetails, teamA []uuid.UUID, player uuid.UUID, bets map[int]*uuid.UUID, others map[int]bool) []models.PredictionFormSlot {
+	t.Helper()
+	predictions := map[uuid.UUID][]models.MatchPredictionEntry{}
+	n := len(matches)
+	for idx, pick := range bets {
+		id := matches[n-1-idx].ID
+		predictions[id] = append(predictions[id], models.MatchPredictionEntry{PlayerID: player, Name: "claudio", PredictedTeamID: pick})
+	}
+	for idx := range others {
+		id := matches[n-1-idx].ID
+		predictions[id] = append(predictions[id], models.MatchPredictionEntry{PlayerID: uuid.New(), Name: "other", PredictedTeamID: nil})
+	}
+	rows := predictionRowsByID(ComputePredictionStandings(matches, matches, predictions))
+	row, ok := rows[player]
+	if !ok {
+		t.Fatalf("player has no row")
+	}
+	return row.Last5
+}
+
+func wantForm(t *testing.T, got []models.PredictionFormSlot, want ...string) {
+	t.Helper()
+	results := make([]string, len(got))
+	for i, slot := range got {
+		results[i] = slot.Result
+	}
+	if len(results) != len(want) {
+		t.Fatalf("Last5 = %v, want %v", results, want)
+	}
+	for i := range want {
+		if results[i] != want[i] {
+			t.Fatalf("Last5 = %v, want %v", results, want)
+		}
+		// A slot's points follow its result: the bet's own figure, 0 for none.
+		switch want[i] {
+		case won:
+			if got[i].Points <= 0 {
+				t.Errorf("slot %d won with %.2f points, want > 0", i, got[i].Points)
+			}
+		case lost:
+			if got[i].Points != -1 {
+				t.Errorf("slot %d lost with %.2f points, want -1", i, got[i].Points)
+			}
+		default:
+			if got[i].Points != 0 {
+				t.Errorf("slot %d (no bet) has %.2f points, want 0", i, got[i].Points)
+			}
+		}
+	}
+}
+
+const (
+	won  = models.PredictionFormWon
+	lost = models.PredictionFormLost
+	none = models.PredictionFormNone
+)
+
+// Claudio's case: five matches played, he bet only on the first (and won).
+// The old form took his last five bets, so that lone win showed in the
+// newest slot ("– – – – V"); it must sit on the oldest match instead.
+func TestComputePredictionStandings_Last5_OneEarlyBetStaysOnItsMatch(t *testing.T) {
+	matches, teamA := formMatches(5)
+	claudio := uuid.New()
+	got := formOf(t, matches, teamA, claudio, map[int]*uuid.UUID{0: &teamA[0]}, nil)
+	wantForm(t, got, won, none, none, none, none)
+}
+
+// Each new match pushes that win one slot towards the old end, then off.
+func TestComputePredictionStandings_Last5_SlidesOutAsMatchesArePlayed(t *testing.T) {
+	claudio := uuid.New()
+	for played, want := range map[int][]string{
+		1: {won},
+		2: {won, none},
+		4: {won, none, none, none},
+		5: {won, none, none, none, none},
+		6: {none, none, none, none, none},
+		7: {none, none, none, none, none},
+	} {
+		matches, teamA := formMatches(played)
+		got := formOf(t, matches, teamA, claudio, map[int]*uuid.UUID{0: &teamA[0]}, map[int]bool{played - 1: true})
+		wantForm(t, got, want...)
+	}
+}
+
+// An irregular bettor: wins and losses mixed with skipped matches, over more
+// than five matches — only the group's last five count, in date order.
+func TestComputePredictionStandings_Last5_IrregularBettorOverMoreThanFiveMatches(t *testing.T) {
+	matches, teamA := formMatches(8)
+	player := uuid.New()
+	bets := map[int]*uuid.UUID{
+		0: &teamA[0], // outside the window
+		3: &teamA[3], // won
+		4: nil,       // draw picked, team A won: lost
+		6: &teamA[6], // won
+		// 5 and 7 skipped
+	}
+	got := formOf(t, matches, teamA, player, bets, nil)
+	wantForm(t, got, won, lost, none, won, none)
+}
+
+// A match nobody predicted still takes a slot: the window is the group's
+// matches, not the matches somebody bet on.
+func TestComputePredictionStandings_Last5_MatchWithoutAnyPredictionTakesASlot(t *testing.T) {
+	matches, teamA := formMatches(3)
+	player := uuid.New()
+	got := formOf(t, matches, teamA, player, map[int]*uuid.UUID{0: &teamA[0], 1: &teamA[1]}, nil)
+	wantForm(t, got, won, won, none)
+}
+
+// A match without a derivable result (an empty roster) is not one of the
+// group's settled matches, same rule as the points: it takes no slot.
+func TestComputePredictionStandings_Last5_IgnoresMatchWithoutRoster(t *testing.T) {
+	matches, teamA := formMatches(2)
+	matches[0].Teams[1].Players = nil // the newest one
+	player := uuid.New()
+	got := formOf(t, matches, teamA, player, map[int]*uuid.UUID{0: &teamA[0]}, nil)
+	wantForm(t, got, won)
+}
+
+// The window is built from the season-filtered counted matches, not from all
+// of the group's history (which only feeds Elo).
+func TestComputePredictionStandings_Last5_UsesCountedMatchesOnly(t *testing.T) {
+	matches, teamA := formMatches(4)
+	counted := matches[:2] // the two newest: "this season"
+	player := uuid.New()
+	predictions := map[uuid.UUID][]models.MatchPredictionEntry{
+		matches[3].ID: {{PlayerID: player, Name: "p", PredictedTeamID: &teamA[0]}},
+		matches[1].ID: {{PlayerID: player, Name: "p", PredictedTeamID: &teamA[2]}},
+	}
+	rows := predictionRowsByID(ComputePredictionStandings(matches, counted, predictions))
+	wantForm(t, rows[player].Last5, won, none)
+}
+
+// Each slot names its match, oldest first, whichever order the matches came in.
+func TestComputePredictionStandings_Last5_SlotsCarryTheirMatchIDOldestFirst(t *testing.T) {
+	matches, teamA := formMatches(3) // newest first
+	player := uuid.New()
+	got := formOf(t, matches, teamA, player, map[int]*uuid.UUID{0: &teamA[0]}, nil)
+	for i := range got {
+		if want := matches[len(matches)-1-i].ID; got[i].MatchID != want {
+			t.Errorf("slot %d MatchID = %v, want %v", i, got[i].MatchID, want)
+		}
+	}
+}

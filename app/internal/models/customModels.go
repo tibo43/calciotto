@@ -216,7 +216,14 @@ type MatchPredictionSummary struct {
 // same post-processing way as PointsStandingRow/ScorerRow/MotmStandingRow.
 //
 // History is every settled prediction behind the row, oldest first — what
-// the leaderboard's last-five form and per-player detail are drawn from.
+// the leaderboard's per-player detail is drawn from.
+//
+// Last5 is the leaderboard's form column: one slot per match of the group's
+// last five settled matches in the season (oldest first, fewer than five when
+// the group has played fewer), each one of the PredictionForm* values. It
+// follows the group's matches, not the player's own bets, so a match the
+// player skipped is a "none" slot and an old bet slides out as new matches
+// are played.
 type PredictionStandingRow struct {
 	PlayerID    uuid.UUID                `json:"PlayerID"`
 	Name        string                   `json:"Name"`
@@ -225,7 +232,24 @@ type PredictionStandingRow struct {
 	Points      float64                  `json:"Points"`
 	IsMember    bool                     `json:"IsMember"`
 	History     []PredictionHistoryEntry `json:"History"`
+	Last5       []PredictionFormSlot     `json:"Last5"`
 }
+
+// PredictionFormSlot is one match of the Last5 column: Result is one of the
+// PredictionForm* values, Points what the player's prediction on that match
+// earned (the History entry's own figure; 0 for none).
+type PredictionFormSlot struct {
+	MatchID uuid.UUID `json:"MatchID"`
+	Result  string    `json:"Result"`
+	Points  float64   `json:"Points"`
+}
+
+// The values of a Last5 slot's Result.
+const (
+	PredictionFormWon  = "won"
+	PredictionFormLost = "lost"
+	PredictionFormNone = "none"
+)
 
 // PredictionHistoryEntry is one settled prediction: the match, its final
 // score, what was picked (PredictedTeamID nil = draw) at which odds, and
