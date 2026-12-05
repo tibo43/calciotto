@@ -376,6 +376,7 @@ describe('ChatV2', () => {
     await flushPromises();
     expect(setChatMute).toHaveBeenCalledWith('g1', true);
     expect(bell.attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('.chat-banner').text()).toContain('Notifications muted for Giovedì Calciotto only.');
     expect(wrapper.get('.chat-banner').text()).toContain('Mentions and replies');
   });
   describe('quick bar', () => {

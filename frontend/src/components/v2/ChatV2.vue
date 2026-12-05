@@ -776,7 +776,7 @@ export default {
       this.muted = next;
       try {
         this.muted = await setChatMute(this.groupId, next);
-        this.showNotice(this.muted ? this.$t('chat.mutedNote') : this.$t('chat.unmutedNote'));
+        this.showNotice(this.$t(this.muted ? 'chat.mutedNote' : 'chat.unmutedNote', { group: this.groupName }));
       } catch (error) {
         this.muted = !next;
         this.actionFailed(error);

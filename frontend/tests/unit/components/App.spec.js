@@ -178,6 +178,19 @@ describe('App.vue shell', () => {
     expect(getMyFeatureStatus).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the chat back arrow to the previous page, or home when there is none', async () => {
+    const { wrapper, router } = await mountAt('/profile');
+    const back = vi.spyOn(router, 'back').mockImplementation(() => {});
+    const push = vi.spyOn(router, 'push');
+    window.history.replaceState({ back: '/profile' }, '');
+    wrapper.vm.leaveChat();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    window.history.replaceState(null, '');
+    wrapper.vm.leaveChat();
+    expect(push).toHaveBeenCalledWith('/');
+  });
+
   it('fetches features once per session across authenticated routes', async () => {
     const { router } = await mountAt('/');
     await flushPromises();
