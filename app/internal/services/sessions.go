@@ -16,8 +16,15 @@ import (
 
 const (
 	accessTokenTTL = 15 * time.Minute
-	sessionTTL     = 7 * 24 * time.Hour
-	refreshOverlap = time.Minute
+	// A session ends after SessionIdleTTL without a renewal, and in any case
+	// SessionMaxTTL after the login: a player who uses the app is not signed
+	// out, a stolen cookie does not live forever.
+	SessionIdleTTL = 30 * 24 * time.Hour
+	SessionMaxTTL  = 90 * 24 * time.Hour
+	// Sessions created before the sliding lifetime lasted this long from the
+	// login, so their login time is ExpiresAt minus it.
+	legacySessionTTL = 7 * 24 * time.Hour
+	refreshOverlap   = time.Minute
 )
 
 // ErrRefreshRotated lets a second browser tab retry with the updated cookie.
@@ -80,8 +87,10 @@ func (s *AuthService) createSession(tx *gorm.DB, player models.Player) (SessionC
 		return SessionCredentials{}, err
 	}
 	now := time.Now()
+	maxExpiresAt := now.Add(SessionMaxTTL)
 	session := models.AuthSession{
-		PlayerID: player.ID, TokenVersion: player.TokenVersion, RefreshHash: hash, ExpiresAt: now.Add(sessionTTL),
+		PlayerID: player.ID, TokenVersion: player.TokenVersion, RefreshHash: hash,
+		ExpiresAt: now.Add(SessionIdleTTL), MaxExpiresAt: &maxExpiresAt,
 	}
 	if err := tx.Create(&session).Error; err != nil {
 		return SessionCredentials{}, err
@@ -114,11 +123,15 @@ func (s *AuthService) RefreshSession(cookie string) (SessionCredentials, error) 
 		if err != nil {
 			return err
 		}
+		maxExpiresAt := sessionMaxExpiresAt(session)
+		expiresAt := slidingExpiry(now, maxExpiresAt)
 		if err := tx.Model(&session).Updates(map[string]interface{}{
 			"previous_hash": session.RefreshHash, "refresh_hash": nextHash, "rotated_at": now,
+			"expires_at": expiresAt, "max_expires_at": maxExpiresAt,
 		}).Error; err != nil {
 			return err
 		}
+		session.ExpiresAt = expiresAt
 		credentials, err = s.sessionCredentials(session, proof, now)
 		return err
 	})
@@ -155,6 +168,25 @@ func (s *AuthService) withRefreshSession(cookie string, use func(*gorm.DB, model
 		}
 		return use(tx, session, hash)
 	})
+}
+
+// sessionMaxExpiresAt is the cap on a session's lifetime. A session from
+// before the cap has none stored: its login was legacySessionTTL before its
+// (never moved) expiry, so it gets SessionMaxTTL from that login like any other.
+func sessionMaxExpiresAt(session models.AuthSession) time.Time {
+	if session.MaxExpiresAt != nil {
+		return *session.MaxExpiresAt
+	}
+	return session.ExpiresAt.Add(-legacySessionTTL).Add(SessionMaxTTL)
+}
+
+// slidingExpiry is SessionIdleTTL from now, never past the cap.
+func slidingExpiry(now, maxExpiresAt time.Time) time.Time {
+	next := now.Add(SessionIdleTTL)
+	if next.After(maxExpiresAt) {
+		return maxExpiresAt
+	}
+	return next
 }
 
 func refreshHashMatches(stored, presented string) bool {

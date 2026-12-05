@@ -1,13 +1,17 @@
 import {
   PUSH_STATE, getPushState, enablePush, disablePush, urlBase64ToUint8Array,
-  disablePushOnLogout, forgetPushOnThisBrowser, stopPushIfAppUninstalled, restorePushSubscription
+  disablePushOnLogout, forgetPushOnThisBrowser, stopPushIfAppUninstalled, restorePushSubscription,
+  checkPushOnLoad, resetPushLoadCheck
 } from '@/services/pushNotifications';
-import { getPushPublicKey, savePushSubscription, deletePushSubscription } from '@/services/api';
+import { getPushPublicKey, savePushSubscription, deletePushSubscription, getToken } from '@/services/api';
 
+// The signed-in player is the token itself in these tests ('' signed out).
 vi.mock('@/services/api', () => ({
   getPushPublicKey: vi.fn(),
   savePushSubscription: vi.fn(),
-  deletePushSubscription: vi.fn()
+  deletePushSubscription: vi.fn(),
+  getToken: vi.fn(() => null),
+  playerIdOfToken: (token) => token || ''
 }));
 
 const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
@@ -47,7 +51,11 @@ function fakeWindow({
   return { win, pushManager };
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  getToken.mockReturnValue(null);
+  resetPushLoadCheck();
+});
 
 describe('getPushState', () => {
   it('asks iPhone users in a Safari tab to install the app first', async () => {
@@ -230,5 +238,51 @@ describe('stopPushIfAppUninstalled', () => {
     await expect(stopPushIfAppUninstalled(fakeWindow({ relatedApps: [], subscription }).win)).resolves.toBe(false);
     await expect(stopPushIfAppUninstalled(fakeWindow({ subscription, storage: { 'calciotto-installed-app-detection': 'works' } }).win)).resolves.toBe(false);
     expect(subscription.unsubscribe).not.toHaveBeenCalled();
+  });
+});
+
+describe('the same player signing in again after a lost session', () => {
+  it('remembers which player turned notifications on', async () => {
+    getToken.mockReturnValue('player-1');
+    getPushPublicKey.mockResolvedValue('AQID');
+    const storage = {};
+    await enablePush(fakeWindow({ permission: 'granted', storage }).win);
+    expect(storage['calciotto-push-wanted']).toBe('player-1');
+  });
+
+  it('keeps the flag for the expired session\'s player, and only when they were on', async () => {
+    const subscription = { endpoint: 'https://push.test/old', unsubscribe: vi.fn(() => Promise.resolve(true)) };
+    const wanted = { 'calciotto-push-wanted': 'on', 'calciotto-push-synced-at': '1' };
+    await forgetPushOnThisBrowser(fakeWindow({ subscription, storage: wanted }).win, { keepFor: 'player-1' });
+    expect(subscription.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(wanted).toEqual({ 'calciotto-push-wanted': 'player-1' });
+
+    const off = {};
+    await forgetPushOnThisBrowser(fakeWindow({ subscription, storage: off }).win, { keepFor: 'player-1' });
+    expect(off['calciotto-push-wanted']).toBeUndefined();
+  });
+
+  it('puts them back for that player, never for another account', async () => {
+    getPushPublicKey.mockResolvedValue('AQID');
+    getToken.mockReturnValue('player-2');
+    const other = fakeWindow({ standalone: true, permission: 'granted', storage: { 'calciotto-push-wanted': 'player-1' } });
+    await expect(restorePushSubscription(other.win)).resolves.toBeNull();
+    expect(other.pushManager.subscribe).not.toHaveBeenCalled();
+
+    getToken.mockReturnValue('player-1');
+    const same = fakeWindow({ standalone: true, permission: 'granted', storage: { 'calciotto-push-wanted': 'player-1' } });
+    await expect(restorePushSubscription(same.win)).resolves.toBe('restored');
+  });
+
+  it('restores right after signing in without a reload, once per player', async () => {
+    getPushPublicKey.mockResolvedValue('AQID');
+    const { win, pushManager } = fakeWindow({ standalone: true, permission: 'granted', storage: { 'calciotto-push-wanted': 'player-1' } });
+    await checkPushOnLoad(false, win);
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    getToken.mockReturnValue('player-1');
+    await checkPushOnLoad(true, win);
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
+    await checkPushOnLoad(true, win);
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
   });
 });

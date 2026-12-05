@@ -257,7 +257,11 @@ type AuthSession struct {
 	RefreshHash  string    `gorm:"not null" json:"-"`
 	PreviousHash string    `json:"-"`
 	RotatedAt    time.Time `json:"-"`
-	ExpiresAt    time.Time `gorm:"not null;index" json:"-"`
+	// ExpiresAt slides: each renewal moves it to 30 days out, never past
+	// MaxExpiresAt (90 days after the login). NULL MaxExpiresAt is a session
+	// created before the cap existed (see AuthService.RefreshSession).
+	ExpiresAt    time.Time  `gorm:"not null;index" json:"-"`
+	MaxExpiresAt *time.Time `json:"-"`
 }
 
 type GroupDetails struct {
