@@ -29,7 +29,11 @@ type brevoSendEmailRequest struct {
 	HTMLContent string         `json:"htmlContent"`
 }
 
-func newPasswordResetMailer() func(email, link, locale string) error {
+// EmailSender sends one email. newBrevoSender returns nil when Brevo is not
+// configured, and every mailer built on it is then nil too.
+type EmailSender func(to, subject, htmlContent string) error
+
+func newBrevoSender() EmailSender {
 	apiKey := strings.TrimSpace(os.Getenv("BREVO_API_KEY"))
 	senderEmail := strings.TrimSpace(os.Getenv("BREVO_SENDER_EMAIL"))
 	if apiKey == "" || senderEmail == "" {
@@ -46,14 +50,52 @@ func newPasswordResetMailer() func(email, link, locale string) error {
 			return http.ErrUseLastResponse
 		},
 	}
-	return func(email, link, locale string) error {
-		subject, htmlContent := PasswordResetEmail(locale, link)
+	return func(to, subject, htmlContent string) error {
 		return sendViaBrevo(client, apiKey, brevoSendEmailRequest{
 			Sender:      brevoContact{Name: senderName, Email: senderEmail},
-			To:          []brevoContact{{Email: email}},
+			To:          []brevoContact{{Email: to}},
 			Subject:     subject,
 			HTMLContent: htmlContent,
 		})
+	}
+}
+
+func passwordResetMailer(send EmailSender) func(email, link, locale string) error {
+	if send == nil {
+		return nil
+	}
+	return func(email, link, locale string) error {
+		subject, htmlContent := PasswordResetEmail(locale, link)
+		return send(email, subject, htmlContent)
+	}
+}
+
+// SignupEmailKind is which of the two signup emails to send.
+type SignupEmailKind int
+
+const (
+	// SignupEmailVerify carries the link that finishes creating the account.
+	SignupEmailVerify SignupEmailKind = iota
+	// SignupEmailAccountExists goes instead to an address that already has
+	// an account, with a link to the login page: the signup form answers the
+	// same way for both, so it cannot be used to find out who has an account.
+	SignupEmailAccountExists
+)
+
+// SignupEmail is one signup email: its kind, its link and its language.
+type SignupEmail struct {
+	Kind   SignupEmailKind
+	Link   string
+	Locale string
+}
+
+func signupMailer(send EmailSender) func(email string, message SignupEmail) error {
+	if send == nil {
+		return nil
+	}
+	return func(email string, message SignupEmail) error {
+		subject, htmlContent := SignupEmailContent(message)
+		return send(email, subject, htmlContent)
 	}
 }
 

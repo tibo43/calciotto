@@ -284,6 +284,37 @@ type Group struct {
 	// expires (InviteNeverExpires); revoking it sets this to the moment of
 	// revocation.
 	InviteExpiresAt time.Time `gorm:"not null;default:'9999-12-31T00:00:00Z'" json:"-"`
+	// CreatedByID is the player who created the group through the app
+	// (POST /groups, or signing up with a new group). It is what caps how
+	// many groups one player can create (services.MaxGroupsCreatedPerPlayer).
+	// NULL for a group created before the column existed, by cmd/seed or by
+	// a test: those count for nobody.
+	CreatedByID *uuid.UUID `gorm:"type:uuid;index" json:"-"`
+}
+
+// PendingSignup is a signup waiting for its email to be confirmed. The
+// account itself (the Player row) only exists once the link in the email has
+// been opened (AuthService.CompleteSignup), so an address nobody confirmed is
+// never taken: anyone can ask for an account with someone else's address, but
+// only the owner of the inbox can finish it.
+//
+// It holds what the signup form sent, the password already hashed: the
+// player's name, and either the invite code of the group to join or the name
+// of the group to create with its two teams. Only the SHA-256 digest of the
+// token in the link is stored, like PasswordResetToken. A row is deleted when
+// it is used, and with every other pending row for the same address; expired
+// rows are swept on the next signup request.
+type PendingSignup struct {
+	BaseModel
+	Email        string    `gorm:"not null;index"`
+	Name         string    `gorm:"not null"`
+	PasswordHash string    `gorm:"not null"`
+	InviteCode   string    `gorm:"not null;default:''"`
+	GroupName    string    `gorm:"not null;default:''"`
+	FirstTeam    string    `gorm:"not null;default:''"`
+	SecondTeam   string    `gorm:"not null;default:''"`
+	TokenHash    string    `gorm:"not null;uniqueIndex"`
+	ExpiresAt    time.Time `gorm:"not null;index"`
 }
 
 // InviteNeverExpires is the InviteExpiresAt of a code that stays valid until

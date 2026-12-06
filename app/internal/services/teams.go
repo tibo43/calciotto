@@ -1,8 +1,6 @@
 package services
 
 import (
-	"strings"
-
 	"app/internal/models"
 
 	"github.com/google/uuid"
@@ -66,9 +64,9 @@ func (s *TeamService) GetTeamsByGroupID(groupID uuid.UUID) ([]models.Team, error
 // It returns the updated team so the handler can hand the caller a fresh
 // copy without a follow-up fetch.
 func (s *TeamService) UpdateTeam(teamID, groupID uuid.UUID, name string) (*models.Team, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return nil, ErrTeamNameRequired
+	name, err := normalizeTeamName(name)
+	if err != nil {
+		return nil, err
 	}
 
 	var team models.Team

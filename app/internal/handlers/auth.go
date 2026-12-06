@@ -18,18 +18,96 @@ type AuthHandler struct {
 	Service        *services.AuthService
 	SessionOrigins []string
 	SecureCookies  bool
-	loginByAccount *ipRateLimiter
-	loginFailures  *ipRateLimiter
-	resetByAccount *ipRateLimiter
+	// RequireEmailVerification refuses a signup when no mailer is configured
+	// (503) instead of creating the account straight away. main.go sets it in
+	// release mode: production never opens accounts without confirming the
+	// address, local development and the performance test can.
+	RequireEmailVerification bool
+	loginByAccount           *ipRateLimiter
+	loginFailures            *ipRateLimiter
+	resetByAccount           *ipRateLimiter
+	signupByAccount          *ipRateLimiter
 }
 
 func NewAuthHandler(service *services.AuthService) *AuthHandler {
 	return &AuthHandler{
-		Service:        service,
-		loginByAccount: newIPRateLimiter(rate.Every(time.Minute), 12),
-		loginFailures:  newIPRateLimiter(rate.Every(30*time.Second), 100),
-		resetByAccount: newIPRateLimiter(rate.Every(30*time.Minute), 3),
+		Service:         service,
+		loginByAccount:  newIPRateLimiter(rate.Every(time.Minute), 12),
+		loginFailures:   newIPRateLimiter(rate.Every(30*time.Second), 100),
+		resetByAccount:  newIPRateLimiter(rate.Every(30*time.Minute), 3),
+		signupByAccount: newIPRateLimiter(rate.Every(30*time.Minute), 3),
 	}
+}
+
+// signupRequest is the body of POST /auth/signup: the account, and either
+// the invite code of the group to join or the group to create.
+type signupRequest struct {
+	Name       string           `json:"name"`
+	Email      string           `json:"email"`
+	Password   string           `json:"password"`
+	InviteCode string           `json:"invite_code"`
+	Group      *newGroupRequest `json:"group"`
+}
+
+// newGroupRequest is a group to create (POST /groups, or signing up with a
+// new group): its name and exactly two teams, in the order they are shown.
+type newGroupRequest struct {
+	Name  string `json:"name"`
+	Teams []struct {
+		Name string `json:"name"`
+	} `json:"teams"`
+}
+
+var errTwoTeamsRequired = errors.New("exactly 2 teams are required")
+
+func (r *newGroupRequest) spec() (*services.NewGroupSpec, error) {
+	if r == nil {
+		return nil, nil
+	}
+	if len(r.Teams) != 2 {
+		return nil, errTwoTeamsRequired
+	}
+	return &services.NewGroupSpec{
+		Name:  r.Name,
+		Teams: [2]services.TeamSpec{{Name: r.Teams[0].Name}, {Name: r.Teams[1].Name}},
+	}, nil
+}
+
+// signupValidationErrors are the signup's 400s: the caller's own input.
+var signupValidationErrors = []error{
+	services.ErrEmptyPlayerName,
+	services.ErrEmailRequired,
+	services.ErrPasswordRequired,
+	services.ErrPasswordTooShort,
+	services.ErrEmailAlreadyUsed,
+	services.ErrInviteCodeRequired,
+	services.ErrInviteCodeNotFound,
+	services.ErrSignupGroupChoice,
+	services.ErrGroupNameRequired,
+	services.ErrGroupNameTooLong,
+	services.ErrTeamNameRequired,
+	services.ErrTeamNameTooLong,
+	services.ErrTeamNamesIdentical,
+}
+
+func isAnyOf(err error, targets []error) bool {
+	for _, target := range targets {
+		if errors.Is(err, target) {
+			return true
+		}
+	}
+	return false
+}
+
+// trustedFrontendOrigin is the request's Origin when it is one of ours (the
+// list the session routes accept), so an emailed link goes back to the
+// frontend the request came from; "" otherwise (FRONTEND_BASE_URL).
+func (h *AuthHandler) trustedFrontendOrigin(c *gin.Context) string {
+	origin := c.GetHeader("Origin")
+	if !slices.Contains(h.SessionOrigins, origin) {
+		return ""
+	}
+	return origin
 }
 
 func accountRateKey(email string) string {
@@ -37,55 +115,106 @@ func accountRateKey(email string) string {
 	return string(hash[:])
 }
 
-// Signup is the public "create your account" flow: it creates a brand-new
-// Player from the submitted name and attaches email/password credentials to
-// it in one step. It does not accept a player_id — there is no existing
-// Player to pick from anymore, unlike the old "claim by name" flow that used
-// to back this route (see AuthService.Signup / AuthService.SignupNewPlayer).
+// signupVerificationSentMessage is the answer to every accepted signup
+// request, whether the address is new or already has an account (see
+// AuthService.RequestSignup).
+const signupVerificationSentMessage = "check your inbox to confirm your email address"
+
+// Signup is POST /auth/signup: a new account that joins a group with its
+// invite code, or creates one.
 //
-// The response includes a ready-to-use JWT (the same shape Login returns)
-// alongside the player id: signing up and logging in are one action from the
-// caller's point of view, so the frontend shouldn't have to resend the
-// password through a second POST /auth/login just to get a token.
+// With a mailer it creates no account: it emails a confirmation link and
+// answers 202 with verification_sent, the same for a new address and one that
+// already has an account. The account is created when the link is opened
+// (VerifySignup). A per-address limit (3 per 30 minutes, counted only once
+// the form is valid) caps how many emails one address can be sent; past it
+// the answer is the same 202, with nothing sent.
+//
+// Without a mailer, outside production (RequireEmailVerification false), the
+// account and its session are created straight away and the answer is the
+// player id and an access token, like a login: local development and the
+// performance test have no inbox. In production it is a 503.
 func (h *AuthHandler) Signup(c *gin.Context) {
 	if c.ContentType() != "application/json" {
 		c.JSON(http.StatusUnsupportedMediaType, messageBody("expected application/json"))
 		return
 	}
+	var req signupRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	}
+	group, err := req.Group.spec()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	}
+	spec := services.SignupSpec{Name: req.Name, Email: req.Email, Password: req.Password, InviteCode: req.InviteCode, NewGroup: group}
+
+	if h.Service.SignupMailer != nil {
+		mayEmail := func(email string) bool { return h.signupByAccount.allow(accountRateKey(email)) }
+		err := h.Service.RequestSignup(spec, h.trustedFrontendOrigin(c), c.GetHeader("Accept-Language"), mayEmail)
+		if err != nil {
+			h.signupError(c, err)
+			return
+		}
+		c.JSON(http.StatusAccepted, gin.H{"verification_sent": true, "message": signupVerificationSentMessage})
+		return
+	}
+	if h.RequireEmailVerification {
+		c.JSON(http.StatusServiceUnavailable, errorBody(services.ErrSignupUnavailable))
+		return
+	}
+
+	result, err := h.Service.SignupSessionWith(spec)
+	if err != nil {
+		h.signupError(c, err)
+		return
+	}
+	h.writeSessionCookie(c, result.Credentials)
+	c.JSON(http.StatusOK, gin.H{"id": result.PlayerID, "token": result.Credentials.AccessToken})
+}
+
+func (h *AuthHandler) signupError(c *gin.Context, err error) {
+	switch {
+	case isAnyOf(err, signupValidationErrors):
+		c.JSON(http.StatusBadRequest, errorBody(err))
+	default:
+		c.JSON(http.StatusServiceUnavailable, errorBody(services.ErrSignupUnavailable))
+	}
+}
+
+// VerifySignup is POST /auth/signup/verify, called by the page the
+// confirmation link opens (/verify-email): it creates the account and starts
+// its session, like a login. It is a POST sent by the page rather than the
+// link itself, so a mail scanner that follows links cannot use it up.
+//
+// invite_no_longer_valid is true when the invite code stopped working before
+// the address was confirmed: the account exists, in no group, and the app
+// asks the player to join or create one.
+func (h *AuthHandler) VerifySignup(c *gin.Context) {
 	var req struct {
-		Name       string `json:"name"`
-		Email      string `json:"email"`
-		Password   string `json:"password"`
-		InviteCode string `json:"invite_code"`
+		Token string `json:"token"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, errorBody(err))
 		return
 	}
-
-	playerID, credentials, err := h.Service.SignupSession(req.Name, req.Email, req.Password, req.InviteCode)
-	if err != nil {
-		switch {
-		case errors.Is(err, services.ErrEmptyPlayerName),
-			errors.Is(err, services.ErrEmailRequired),
-			errors.Is(err, services.ErrPasswordRequired),
-			// Mapped alongside ErrPasswordRequired: both are the client's own
-			// input failing validation, and ErrPasswordTooShort's message
-			// already names the required length, so passing it through is what
-			// makes the 400 actionable.
-			errors.Is(err, services.ErrPasswordTooShort),
-			errors.Is(err, services.ErrEmailAlreadyUsed),
-			errors.Is(err, services.ErrInviteCodeRequired),
-			errors.Is(err, services.ErrInviteCodeNotFound):
-			c.JSON(http.StatusBadRequest, errorBody(err))
-		default:
-			c.JSON(http.StatusServiceUnavailable, messageBody("unable to complete signup"))
-		}
+	result, err := h.Service.CompleteSignup(req.Token)
+	switch {
+	case errors.Is(err, services.ErrInvalidSignupToken), errors.Is(err, services.ErrEmailAlreadyUsed):
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	case err != nil:
+		c.JSON(http.StatusServiceUnavailable, errorBody(services.ErrSignupUnavailable))
 		return
 	}
-
-	h.writeSessionCookie(c, credentials)
-	c.JSON(http.StatusOK, gin.H{"id": playerID, "token": credentials.AccessToken})
+	h.writeSessionCookie(c, result.Credentials)
+	c.JSON(http.StatusOK, gin.H{
+		"id":                     result.PlayerID,
+		"token":                  result.Credentials.AccessToken,
+		"invite_no_longer_valid": result.InviteNoLongerValid,
+	})
 }
 
 func (h *AuthHandler) Login(c *gin.Context) {
@@ -144,13 +273,8 @@ func (h *AuthHandler) ForgotPassword(c *gin.Context) {
 	}
 
 	// The link goes back to the frontend the request came from when it is one
-	// of ours (the same list the session routes accept), so each domain sends
-	// its own players to itself; any other origin gets FRONTEND_BASE_URL.
-	frontendOrigin := c.GetHeader("Origin")
-	if !slices.Contains(h.SessionOrigins, frontendOrigin) {
-		frontendOrigin = ""
-	}
-	if err := h.Service.ForgotPasswordFrom(req.Email, frontendOrigin, c.GetHeader("Accept-Language")); err != nil {
+	// of ours, so each domain sends its own players to itself.
+	if err := h.Service.ForgotPasswordFrom(req.Email, h.trustedFrontendOrigin(c), c.GetHeader("Accept-Language")); err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, services.ErrPasswordResetUnavailable) {
 			status = http.StatusServiceUnavailable

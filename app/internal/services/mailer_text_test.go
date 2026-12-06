@@ -106,3 +106,35 @@ func TestEmailLocale(t *testing.T) {
 		}
 	}
 }
+
+func TestSignupEmails_EverySupportedLanguageHasItsOwnText(t *testing.T) {
+	const link = "https://club.example/verify-email?token=abc"
+	for _, kind := range []services.SignupEmailKind{services.SignupEmailVerify, services.SignupEmailAccountExists} {
+		english, englishBody := services.SignupEmailContent(services.SignupEmail{Kind: kind, Link: link, Locale: "en"})
+		seen := map[string]string{}
+		for _, locale := range append(models.SupportedLocales, "pt") {
+			subject, body := services.SignupEmailContent(services.SignupEmail{Kind: kind, Link: link, Locale: locale})
+			if strings.Count(body, link) != 2 || !strings.Contains(subject, "Agoran") || strings.Contains(body, "%!") {
+				t.Errorf("kind %d, %s: subject %q body %q", kind, locale, subject, body)
+			}
+			if locale == "pt" {
+				if subject != english {
+					t.Errorf("kind %d: an unknown language must fall back to English", kind)
+				}
+				continue
+			}
+			if locale != "en" && (subject == english || body == englishBody) {
+				t.Errorf("kind %d, %s: still English", kind, locale)
+			}
+			if other, dup := seen[subject]; dup {
+				t.Errorf("kind %d: %s and %s share the subject %q", kind, locale, other, subject)
+			}
+			seen[subject] = locale
+		}
+	}
+	verify, _ := services.SignupEmailContent(services.SignupEmail{Kind: services.SignupEmailVerify, Link: link, Locale: "en"})
+	exists, _ := services.SignupEmailContent(services.SignupEmail{Kind: services.SignupEmailAccountExists, Link: link, Locale: "en"})
+	if verify == exists {
+		t.Error("the two signup emails must differ")
+	}
+}

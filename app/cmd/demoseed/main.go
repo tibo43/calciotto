@@ -180,7 +180,7 @@ func main() {
 // they were created in.
 func wipe(db *gorm.DB) error {
 	return db.Exec(`TRUNCATE chat_messages, match_predictions, match_votes, match_registrations, match_players,
-		matches, password_reset_tokens, group_memberships, teams, groups, players CASCADE`).Error
+		matches, password_reset_tokens, pending_signups, group_memberships, teams, groups, players CASCADE`).Error
 }
 
 func createPlayers(e *env) {

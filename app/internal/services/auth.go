@@ -46,11 +46,8 @@ var (
 	// mot de passe".
 	ErrInvalidResetToken        = errors.New("invalid or expired reset token")
 	ErrPasswordResetUnavailable = errors.New("password reset is temporarily unavailable")
-	// ErrInviteCodeRequired is SignupNewPlayer's rejection when no invite code
-	// is supplied at all: signing up without joining a group is no longer
-	// allowed — every player must land in a group the moment they sign up, per
-	// a deliberate business decision (self-service group creation/joining is
-	// itself disabled, see GroupHandler.CreateGroup/JoinGroup).
+	// ErrInviteCodeRequired is a signup that neither joins a group with an
+	// invite code nor creates one: every new account lands in a group.
 	ErrInviteCodeRequired = errors.New("invite code is required")
 )
 
@@ -123,6 +120,9 @@ type AuthService struct {
 	// PasswordResetMailer delivers the reset link to its intended recipient.
 	// Nil means recovery is unavailable for every account.
 	PasswordResetMailer func(email, link, locale string) error
+	// SignupMailer sends the signup emails (see RequestSignup). Nil means
+	// signup by email confirmation is unavailable.
+	SignupMailer func(email string, message SignupEmail) error
 	// Notifier hears about every player who joined a group by signing up
 	// with its invite code. Nil unless main.go wires one in.
 	Notifier MemberJoinedNotifier
@@ -143,7 +143,8 @@ type MemberJoinedNotifier interface {
 // when the env var is missing, and tests can pass a fixed secret without
 // depending on the environment.
 func NewAuthService(db *gorm.DB, secret string) *AuthService {
-	return &AuthService{DB: db, secret: []byte(secret), PasswordResetMailer: newPasswordResetMailer()}
+	send := newBrevoSender()
+	return &AuthService{DB: db, secret: []byte(secret), PasswordResetMailer: passwordResetMailer(send), SignupMailer: signupMailer(send)}
 }
 
 // Signup attaches email/password credentials to an existing Player. It never
@@ -189,91 +190,19 @@ func (s *AuthService) Signup(playerID uuid.UUID, email, password string) error {
 	return s.DB.Save(&player).Error
 }
 
-// SignupNewPlayer is the public signup flow: it creates a brand-new Player
-// and attaches email/password credentials to it in a single step, for
-// someone who has never been added to a group before and has no existing
-// Player row to claim.
+// SignupNewPlayer creates a brand-new Player with email/password credentials
+// and makes them a member of the group owning inviteCode, in one transaction,
+// with no email confirmation. The HTTP signup goes through RequestSignup and
+// CompleteSignup instead (or SignupSessionWith when no mailer is configured
+// outside production); this stays for the tests, the seeds and the
+// performance fixtures.
 //
-// Unlike Signup, it never checks Player.Name for uniqueness — a display
-// name may legitimately collide with another unrelated player's, and since
-// a player only ever has one account name shared across every group they
-// belong to, per-group uniqueness wouldn't make sense either. That's a
-// deliberate product decision, not an oversight: do not add a duplicate-name
-// check here.
-//
-// The account and its membership are created in one transaction after the
-// invitation is rechecked under the group lock.
+// It never checks Player.Name for uniqueness — a display name may
+// legitimately collide with another unrelated player's. That's a deliberate
+// product decision, not an oversight: do not add a duplicate-name check here.
 func (s *AuthService) SignupNewPlayer(name, email, password, inviteCode string) (uuid.UUID, error) {
-	return s.signupNewPlayer(name, email, password, inviteCode, nil)
-}
-
-func (s *AuthService) signupNewPlayer(name, email, password, inviteCode string, complete func(*gorm.DB, models.Player) error) (uuid.UUID, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return uuid.Nil, ErrEmptyPlayerName
-	}
-
-	email = normalizeEmail(email)
-	if email == "" {
-		return uuid.Nil, ErrEmailRequired
-	}
-	if err := validateNewPassword(password); err != nil {
-		return uuid.Nil, err
-	}
-
-	normalizedInviteCode := normalizeInviteCode(inviteCode)
-	if normalizedInviteCode == "" {
-		return uuid.Nil, ErrInviteCodeRequired
-	}
-	if _, err := groupForActiveInvite(s.DB, normalizedInviteCode); err != nil {
-		return uuid.Nil, err
-	}
-
-	var existing models.Player
-	result := s.DB.Where("email = ?", email).First(&existing)
-	if result.Error == nil {
-		return uuid.Nil, ErrEmailAlreadyUsed
-	}
-	if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
-		return uuid.Nil, result.Error
-	}
-
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	player := models.Player{
-		Name:         name,
-		Email:        &email,
-		PasswordHash: string(hash),
-	}
-	var groupID uuid.UUID
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&player).Error; err != nil {
-			return err
-		}
-
-		group, err := groupForActiveInvite(tx.Clauses(clause.Locking{Strength: "UPDATE"}), normalizedInviteCode)
-		if err != nil {
-			return err
-		}
-		groupID = group.ID
-		if err := addGroupMembership(tx, group.ID, player.ID, models.RoleMember); err != nil {
-			return err
-		}
-		if complete != nil {
-			return complete(tx, player)
-		}
-		return nil
-	})
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if s.Notifier != nil {
-		s.Notifier.MemberJoined(groupID, player.ID, player.Name)
-	}
-	return player.ID, nil
+	result, err := s.signup(SignupSpec{Name: name, Email: email, Password: password, InviteCode: inviteCode}, nil)
+	return result.PlayerID, err
 }
 
 // Login checks email/password and returns a signed JWT on success. The error
