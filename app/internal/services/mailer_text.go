@@ -19,7 +19,7 @@ const defaultEmailLocale = "en"
 // screens (src/locales/*.json, auth.forgot / auth.reset): tutoiement, « e-mail »
 // in French, « Passwort » in German, « reimpostare » in Italian, « correo » and
 // « restablecer » in Spanish. The link is the only variable part.
-var passwordResetText = map[string]struct{ subject, intro, outro string }{
+var passwordResetText = map[string]emailText{
 	"en": {
 		subject: "Reset your Agoran password",
 		intro:   "Click the link below to reset your Agoran password:",
@@ -50,9 +50,50 @@ var passwordResetText = map[string]struct{ subject, intro, outro string }{
 // PasswordResetEmail is the subject and HTML body of the reset email in the
 // given language (unknown languages get English). The link is escaped here.
 func PasswordResetEmail(locale, link string) (subject, htmlContent string) {
-	text, ok := passwordResetText[locale]
+	return linkEmail(passwordResetText, locale, link)
+}
+
+type emailText struct{ subject, intro, outro string }
+
+// signupVerifyText is the email that confirms a new account's address. Same
+// register as passwordResetText.
+var signupVerifyText = map[string]emailText{
+	"en": {
+		subject: "Confirm your Agoran account",
+		intro:   "Click the link below to confirm your email address and finish creating your Agoran account:",
+		outro:   "This link expires in 24 hours. If you didn't sign up, you can ignore this email.",
+	},
+	"fr": {
+		subject: "Confirme ton compte Agoran",
+		intro:   "Clique sur le lien ci-dessous pour confirmer ton adresse e-mail et terminer la création de ton compte Agoran\u00a0:",
+		outro:   "Ce lien expire dans 24\u00a0heures. Si ce n’est pas toi, tu peux ignorer cet e-mail.",
+	},
+	"it": {
+		subject: "Conferma il tuo account Agoran",
+		intro:   "Clicca sul link qui sotto per confermare il tuo indirizzo email e completare la creazione del tuo account Agoran:",
+		outro:   "Questo link scade tra 24 ore. Se non hai fatto tu questa richiesta, puoi ignorare questa email.",
+	},
+	"de": {
+		subject: "Bestätige dein Agoran-Konto",
+		intro:   "Klicke auf den Link unten, um deine E-Mail-Adresse zu bestätigen und dein Agoran-Konto fertig einzurichten:",
+		outro:   "Dieser Link läuft in 24 Stunden ab. Wenn du dich nicht registriert hast, kannst du diese E-Mail ignorieren.",
+	},
+	"es": {
+		subject: "Confirma tu cuenta de Agoran",
+		intro:   "Haz clic en el enlace de abajo para confirmar tu dirección de correo y terminar de crear tu cuenta de Agoran:",
+		outro:   "Este enlace caduca en 24 horas. Si no lo has solicitado, puedes ignorar este correo.",
+	},
+}
+
+// SignupEmailContent is the subject and HTML body of a signup email.
+func SignupEmailContent(message SignupEmail) (subject, htmlContent string) {
+	return linkEmail(signupVerifyText, message.Locale, message.Link)
+}
+
+func linkEmail(texts map[string]emailText, locale, link string) (subject, htmlContent string) {
+	text, ok := texts[locale]
 	if !ok {
-		text = passwordResetText[defaultEmailLocale]
+		text = texts[defaultEmailLocale]
 	}
 	escapedLink := html.EscapeString(link)
 	return text.subject, fmt.Sprintf(

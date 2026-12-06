@@ -221,8 +221,26 @@ export const removeMyPasskey = async (id) => {
   await api.delete(`/players/me/passkeys/${id}`);
 };
 
-export const signup = async (name, email, password, inviteCode = '') => {
-  const response = await sessionAPI.post('/auth/signup', { name, email, password, invite_code: inviteCode });
+// POST /auth/signup: a new account that joins a group with its invite code
+// (`inviteCode`) or creates one (`group`, { name, teams: [first, second] }).
+// In production the answer is `{ verification_sent: true }`: the account is
+// created when the emailed link is opened (verifySignup). Without a mailer,
+// outside production, it is `{ id, token }`, a session straight away.
+export const signup = async ({ name, email, password, inviteCode = '', group = null }) => {
+  const body = { name, email, password };
+  if (group) {
+    body.group = { name: group.name, teams: group.teams.map((team) => ({ name: team })) };
+  } else {
+    body.invite_code = inviteCode;
+  }
+  const response = await sessionAPI.post('/auth/signup', body);
+  return response.data;
+};
+
+// The page the confirmation email opens: creates the account and starts its
+// session (`{ id, token, invite_no_longer_valid }`).
+export const verifySignup = async (token) => {
+  const response = await sessionAPI.post('/auth/signup/verify', { token });
   return response.data;
 };
 
@@ -816,37 +834,18 @@ export const getMyGroups = async () => {
   }
 };
 
-// The caller becomes the new group's first member, server-side. teams must
-// be exactly the group's two team specs, e.g.
-// [{ name: 'Les Rouges' }, { name: 'Les Bleus' }], in the order they are shown
-// — the backend rejects anything but exactly 2.
+// POST /groups: the caller creates a group and becomes its admin. teams are
+// the two team names, in the order they are shown. Answers the group.
 export const createGroup = async (name, teams) => {
-  try {
-    const response = await api.post(`/groups`, { name, teams });
-    if (response.status !== 200) {
-      throw new Error('Failed to create group');
-    }
-    return response.data;
-  } catch (error) {
-    console.error('Error creating group:', error);
-    throw error;
-  }
+  const response = await api.post('/groups', { name, teams: teams.map((team) => ({ name: team })) });
+  return response.data.group;
 };
 
-// 404 means "unknown code", 400 means "already a member" — callers are
-// expected to surface the backend's own message rather than flatten both into
-// one generic failure.
+// POST /groups/join: `{ group, already_member }`. An unknown, revoked or
+// replaced code is a 404; joining a group you are in is not an error.
 export const joinGroup = async (inviteCode) => {
-  try {
-    const response = await api.post(`/groups/join`, { invite_code: inviteCode });
-    if (response.status !== 200) {
-      throw new Error('Failed to join group');
-    }
-    return response.data;
-  } catch (error) {
-    console.error('Error joining group:', error);
-    throw error;
-  }
+  const response = await api.post('/groups/join', { invite_code: inviteCode });
+  return response.data;
 };
 
 // The invite code never rides along in the group JSON (it's json:"-" on the

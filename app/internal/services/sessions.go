@@ -67,18 +67,21 @@ func (s *AuthService) createLoginSession(tx *gorm.DB, player models.Player) (Ses
 	return s.createSession(tx, player)
 }
 
-// SignupSession commits the player, membership and session together.
+// SignupSession commits the player, membership and session together, with no
+// email confirmation. See SignupSessionWith.
 func (s *AuthService) SignupSession(name, email, password, inviteCode string) (uuid.UUID, SessionCredentials, error) {
-	var credentials SessionCredentials
-	playerID, err := s.signupNewPlayer(name, email, password, inviteCode, func(tx *gorm.DB, player models.Player) error {
-		var err error
-		credentials, err = s.createSession(tx, player)
-		return err
+	result, err := s.SignupSessionWith(SignupSpec{Name: name, Email: email, Password: password, InviteCode: inviteCode})
+	return result.PlayerID, result.Credentials, err
+}
+
+// SignupSessionWith creates the account, joins or creates its group and
+// starts its session in one transaction, with no email confirmation: the
+// signup the API falls back to outside production when no mailer is
+// configured (local development, the performance test).
+func (s *AuthService) SignupSessionWith(spec SignupSpec) (SignupResult, error) {
+	return s.signup(spec, func(tx *gorm.DB, player models.Player) (SessionCredentials, error) {
+		return s.createSession(tx, player)
 	})
-	if err != nil {
-		return uuid.Nil, SessionCredentials{}, err
-	}
-	return playerID, credentials, nil
 }
 
 func (s *AuthService) createSession(tx *gorm.DB, player models.Player) (SessionCredentials, error) {

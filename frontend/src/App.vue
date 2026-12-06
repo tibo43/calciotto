@@ -97,6 +97,7 @@ import { chatUnread, refreshChatUnread, resetChatUnread } from '@/services/chatU
 import LocaleSaveErrorToast from '@/components/LocaleSaveErrorToast.vue';
 import { clearToken, completeGuide, getSessionKey, getToken, logoutSession } from '@/services/api';
 import { clearActiveGroupId, clearMyGroupsCache } from '@/services/activeGroup';
+import { PUBLIC_PAGES } from '@/router/pages';
 import { syncThemeColorMeta, prefersDarkTheme } from '@/services/theme';
 import { resetSavedLocale, syncSavedLocale } from '@/services/playerLocale';
 import { checkPushOnLoad, disablePushOnLogout } from '@/services/pushNotifications';
@@ -105,7 +106,7 @@ import {
 } from '@/services/featureStatus';
 
 // Routes reachable without a token — nothing group-related is shown there.
-const PUBLIC_ROUTE_NAMES = ['Login', 'Signup', 'ForgotPassword', 'ResetPassword'];
+const PUBLIC_ROUTE_NAMES = PUBLIC_PAGES;
 
 export default {
   name: 'App',

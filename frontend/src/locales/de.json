@@ -191,7 +191,7 @@
       "submitting": "Anmeldung läuft…",
       "submit": "Anmelden",
       "forgot": "Passwort vergessen?",
-      "signup": "Noch kein Konto? Mit Einladungscode registrieren",
+      "signup": "Noch kein Konto? Registrieren",
       "failed": "Anmeldung fehlgeschlagen. Bitte prüf deine Zugangsdaten.",
       "passkeyFailed": "Anmeldung mit Passkey fehlgeschlagen. Versuch es erneut oder nutze dein Passwort."
     },
@@ -199,7 +199,7 @@
     "password": "Passwort",
     "signup": {
       "title": "Registrieren",
-      "lead": "Du brauchst einen Einladungscode vom Admin deiner Gruppe.",
+      "lead": "Tritt deiner Gruppe mit ihrem Einladungscode bei oder gründe deine eigene.",
       "inviteCode": "Einladungscode",
       "name": "Name",
       "submitting": "Registrierung läuft…",
@@ -208,7 +208,22 @@
       "hintFromLink": "Aus deinem Einladungslink übernommen.",
       "hintAskAdmin": "Frag den Admin deiner Gruppe danach.",
       "inviteRequired": "Einladungscode ist erforderlich.",
-      "failed": "Registrierung fehlgeschlagen. Bitte versuch es erneut."
+      "failed": "Registrierung fehlgeschlagen. Bitte versuch es erneut.",
+      "join": "Ich habe einen Einladungscode",
+      "joinNote": "Einer bestehenden Gruppe beitreten.",
+      "create": "Gruppe gründen",
+      "createNote": "Eine neue Gruppe starten und deine Spieler einladen.",
+      "sentTitle": "Schau in dein Postfach",
+      "sentLead": "Wir haben einen Link an {email} geschickt. Öffne ihn, um dein Konto fertig einzurichten. Er ist 24 Stunden gültig.",
+      "sentHint": "Nichts angekommen? Schau in deinen Spam-Ordner.",
+      "resend": "Erneut senden",
+      "resending": "Wird gesendet…",
+      "resent": "Wir haben dir den Link noch einmal geschickt.",
+      "changeEmail": "Andere E-Mail-Adresse verwenden",
+      "groupSection": "Deine Gruppe",
+      "chooseFirst": "Wähle, wie du startest: mit einem Einladungscode oder indem du eine Gruppe gründest.",
+      "emailTaken": "Für diese E-Mail-Adresse gibt es schon ein Konto.",
+      "emailTakenLogin": "Anmelden"
     },
     "forgot": {
       "title": "Passwort vergessen",
@@ -228,7 +243,19 @@
       "requestNew": "Neuen Link anfordern",
       "expired": "Dieser Link ist abgelaufen. Fordere einen neuen an.",
       "failed": "Passwort konnte nicht zurückgesetzt werden. Bitte versuch es erneut."
-    }
+    },
+    "verify": {
+      "title": "E-Mail wird bestätigt",
+      "working": "Einen Moment…",
+      "failedTitle": "Dieser Link funktioniert nicht",
+      "expired": "Dieser Link ist abgelaufen oder wurde schon benutzt. Wenn du deine E-Mail schon bestätigt hast, melde dich an. Sonst registriere dich erneut.",
+      "taken": "Für diese E-Mail-Adresse gibt es schon ein Konto. Melde dich stattdessen an.",
+      "failed": "Deine E-Mail konnte nicht bestätigt werden. Bitte versuch es erneut.",
+      "retry": "Erneut versuchen",
+      "login": "Anmelden",
+      "signup": "Erneut registrieren"
+    },
+    "passwordHint": "Zwischen {min} und {max} Zeichen."
   },
   "newMatch": {
     "title": "Neues Spiel",
@@ -522,7 +549,7 @@
     "record": "Bilanz",
     "allSeasons": "Alle Saisons",
     "groups": "Gruppen",
-    "noGroup": "Noch keine Gruppe. Bitte einen Admin, dich einzuladen.",
+    "noGroup": "Noch keine Gruppe. Tritt einer mit ihrem Einladungscode bei oder gründe deine eigene.",
     "favouriteGroup": "Lieblingsgruppe",
     "setFavourite": "Als Favorit festlegen",
     "favourite": "Favorit",
@@ -637,7 +664,9 @@
       "demoteText": "{name} bleibt Mitglied der Gruppe. Du kannst die Person später wieder zum Admin machen.",
       "removeError": "Das Mitglied konnte nicht entfernt werden.",
       "roleError": "Die Rolle konnte nicht geändert werden."
-    }
+    },
+    "createGroup": "Gruppe gründen",
+    "joinGroup": "Gruppe beitreten"
   },
   "chat": {
     "label": "@:glossary.agora",
@@ -738,7 +767,6 @@
     "creator_on_unscheduled_match": "Der Ersteller kann nicht automatisch für ein Spiel ohne Termin angemeldet werden.",
     "email_already_used": "Diese E-Mail-Adresse wird bereits verwendet.",
     "email_required": "Die E-Mail-Adresse darf nicht leer sein.",
-    "group_creation_not_available": "Gruppen zu erstellen ist noch nicht möglich.",
     "group_description_too_long": "Die Beschreibung darf höchstens 1.000 Zeichen lang sein.",
     "group_details_save_failed": "Die Gruppendetails konnten nicht gespeichert werden.",
     "group_link_invalid": "Gib eine gültige HTTP- oder HTTPS-Adresse mit höchstens 2.048 Zeichen ein.",
@@ -758,7 +786,6 @@
     "invitation_update_failed": "Die Einladung konnte nicht aktualisiert werden.",
     "invite_code_not_found": "Zu diesem Einladungscode gibt es keine Gruppe.",
     "invite_code_required": "Der Einladungscode ist erforderlich.",
-    "joining_not_available": "Einer Gruppe beizutreten ist noch nicht möglich.",
     "language_load_failed": "Deine Sprache konnte nicht geladen werden.",
     "language_save_failed": "Deine Sprache konnte nicht gespeichert werden.",
     "last_admin": "Der letzte Admin der Gruppe kann nicht herabgestuft werden.",
@@ -797,7 +824,6 @@
     "session_renew_failed": "Deine Sitzung konnte nicht verlängert werden.",
     "session_renew_retry": "Deine Sitzung wurde gerade erneuert, versuch es noch mal.",
     "session_start_failed": "Anmelden ist gerade nicht möglich.",
-    "signup_failed": "Die Registrierung konnte nicht abgeschlossen werden.",
     "team_name_required": "Der Teamname darf nicht leer sein.",
     "team_not_found": "Team in dieser Gruppe nicht gefunden.",
     "team_not_in_group": "Dieses Team gehört nicht zu dieser Gruppe.",
@@ -805,6 +831,52 @@
     "unsupported_language": "Sprache wird nicht unterstützt.",
     "voted_player_not_on_roster": "Der gewählte Spieler steht nicht in der Aufstellung dieses Spiels.",
     "voter_not_on_roster": "Nur Spieler aus der Aufstellung dieses Spiels können für den MVP stimmen.",
-    "voting_closed": "Die Abstimmung für den MVP ist für dieses Spiel beendet."
+    "voting_closed": "Die Abstimmung für den MVP ist für dieses Spiel beendet.",
+    "team_name_too_long": "Der Teamname darf höchstens {max} Zeichen lang sein.",
+    "team_names_identical": "Die beiden Teams brauchen unterschiedliche Namen.",
+    "group_name_required": "Der Gruppenname darf nicht leer sein.",
+    "group_name_too_long": "Der Gruppenname darf höchstens {max} Zeichen lang sein.",
+    "group_limit_reached": "Du kannst höchstens {max} Gruppen gründen.",
+    "invalid_signup_token": "Ungültiger oder abgelaufener Bestätigungslink.",
+    "signup_unavailable": "Die Registrierung ist vorübergehend nicht verfügbar.",
+    "group_creation_failed": "Die Gruppe konnte nicht gegründet werden.",
+    "join_group_failed": "Beitritt zur Gruppe fehlgeschlagen.",
+    "password_too_long": "Das Passwort darf höchstens {max} Zeichen lang sein.",
+    "password_too_many_special_characters": "Das Passwort enthält zu viele Emojis oder Sonderzeichen."
+  },
+  "groupForm": {
+    "name": "Gruppenname",
+    "namePlaceholder": "Donnerstagskick",
+    "teams": "Teams",
+    "firstTeam": "Erstes Team",
+    "secondTeam": "Zweites Team",
+    "firstPlaceholder": "Weiß",
+    "secondPlaceholder": "Schwarz",
+    "teamsHint": "Jedes Spiel wird zwischen diesen beiden Teams gespielt. Du kannst sie später umbenennen."
+  },
+  "welcome": {
+    "title": "Willkommen bei Agoran",
+    "lead": "Du bist noch in keiner Gruppe. Tritt deiner Gruppe mit ihrem Einladungscode bei oder gründe deine eigene.",
+    "inviteExpired": "Die Einladung, mit der du dich registriert hast, funktioniert nicht mehr. Frag den Admin deiner Gruppe nach einem neuen Code oder gründe deine eigene Gruppe.",
+    "create": "Gruppe gründen",
+    "join": "Mit Code beitreten"
+  },
+  "newGroup": {
+    "title": "Neue Gruppe",
+    "lead": "Du wirst ihr Admin. Lade deine Spieler ein, sobald sie gegründet ist.",
+    "create": "Gruppe gründen",
+    "creating": "Wird gegründet…",
+    "failed": "Die Gruppe konnte nicht gegründet werden. Bitte versuch es erneut.",
+    "createdTitle": "Deine Gruppe ist bereit",
+    "createdLead": "Teile diesen Einladungscode mit deinen Spielern: Sie geben ihn bei der Registrierung ein.",
+    "open": "Zu meiner Gruppe"
+  },
+  "join": {
+    "title": "Gruppe beitreten",
+    "lead": "Gib den Einladungscode ein, den dir der Admin deiner Gruppe gegeben hat.",
+    "code": "Einladungscode",
+    "submit": "Beitreten",
+    "joining": "Beitritt läuft…",
+    "failed": "Beitritt fehlgeschlagen. Bitte versuch es erneut."
   }
 }

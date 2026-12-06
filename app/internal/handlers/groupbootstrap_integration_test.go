@@ -29,6 +29,14 @@ type bootstrapEnv struct {
 	players     *services.PlayerService
 	auth        *services.AuthService
 	router      *gin.Engine
+	joined      *joinRecorder
+}
+
+// joinRecorder records the member_joined notifications the handler sends.
+type joinRecorder struct{ events []uuid.UUID }
+
+func (r *joinRecorder) MemberJoined(groupID, playerID uuid.UUID, _ string) {
+	r.events = append(r.events, groupID, playerID)
 }
 
 // newBootstrapEnv mirrors main.go's wiring for the routes involved in group
@@ -42,6 +50,8 @@ func newBootstrapEnv(t *testing.T, tx *gorm.DB) *bootstrapEnv {
 	membershipService := services.NewGroupMembershipService(tx)
 	authService := services.NewAuthService(tx, testGroupBootstrapJWTSecret)
 	groupHandler := handlers.NewGroupHandler(groupService, membershipService)
+	joined := &joinRecorder{}
+	groupHandler.Notifier = joined
 	matchHandler := handlers.NewMatchHandler(services.NewMatchService(tx), membershipService)
 
 	authRequired := handlers.AuthMiddleware(authService)
@@ -68,6 +78,7 @@ func newBootstrapEnv(t *testing.T, tx *gorm.DB) *bootstrapEnv {
 		players:     services.NewPlayerService(tx),
 		auth:        authService,
 		router:      router,
+		joined:      joined,
 	}
 }
 
@@ -214,9 +225,7 @@ func TestGroupDetails_Integration_AdminEditsAndMembersRead(t *testing.T) {
 	}
 }
 
-// TestCreateGroup_Integration_RequiresAuth pins the one thing that still runs
-// before the disabled-feature response: an anonymous caller gets 401 from
-// authRequired, never reaching GroupHandler.CreateGroup's 403 at all.
+// TestCreateGroup_Integration_RequiresAuth: an anonymous caller gets 401.
 func TestCreateGroup_Integration_RequiresAuth(t *testing.T) {
 	db := testutil.OpenDB(t)
 	tx := testutil.BeginTx(t, db)
@@ -228,42 +237,182 @@ func TestCreateGroup_Integration_RequiresAuth(t *testing.T) {
 	}
 }
 
-// TestCreateGroup_Integration_Disabled pins the deliberate, reversible
-// business decision that self-service group creation is off: an authenticated
-// caller with an otherwise-valid body still gets 403, not 200. See
-// GroupHandler.CreateGroup and CLAUDE.md.
-func TestCreateGroup_Integration_Disabled(t *testing.T) {
-	db := testutil.OpenDB(t)
-	tx := testutil.BeginTx(t, db)
+// TestCreateGroup_Integration_CreatorBecomesAdmin: the caller of POST /groups
+// is the new group's admin, it is their favorite (their first group), and
+// the group counts as theirs.
+func TestCreateGroup_Integration_CreatorBecomesAdmin(t *testing.T) {
+	tx := testutil.BeginTx(t, testutil.OpenDB(t))
 	env := newBootstrapEnv(t, tx)
+	creatorID, token := env.newAuthenticatedPlayer(t, "Zzz Bootstrap Creator", "bootstrap-creator@example.com")
 
-	_, token := env.newAuthenticatedPlayer(t,
-		"Zzz Bootstrap Disabled Create", "bootstrap-disabled-create@example.com")
+	rec := env.do(http.MethodPost, "/groups", token, map[string]any{
+		"name":  "  Zzz Thursday Five  ",
+		"teams": []map[string]string{{"name": " Bianco "}, {"name": "Nero"}},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /groups = %d, want 201: %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Group struct {
+			ID   uuid.UUID `json:"id"`
+			Name string    `json:"name"`
+		} `json:"group"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil || created.Group.Name != "Zzz Thursday Five" {
+		t.Fatalf("created group = %+v (%v)", created, err)
+	}
+	if strings.Contains(rec.Body.String(), "invite_code") {
+		t.Fatalf("the answer must not carry the invite code: %s", rec.Body.String())
+	}
 
-	rec := env.do(http.MethodPost, "/groups", token, createGroupBody("Zzz Bootstrap Disabled Group"))
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("POST /groups returned status %d, want 403 (disabled), body: %s", rec.Code, rec.Body.String())
+	groups, err := env.memberships.GetGroupsWithRoleByPlayerID(creatorID)
+	if err != nil || len(groups) != 1 || groups[0].ID != created.Group.ID || groups[0].Role != models.RoleAdmin || !groups[0].IsFavorite {
+		t.Fatalf("creator memberships = %+v (%v), want admin and favorite of the new group", groups, err)
+	}
+	var group models.Group
+	if err := tx.First(&group, "id = ?", created.Group.ID).Error; err != nil || group.CreatedByID == nil || *group.CreatedByID != creatorID {
+		t.Fatalf("created_by_id = %v (%v), want %s", group.CreatedByID, err, creatorID)
+	}
+	var teams []models.Team
+	tx.Where("group_id = ?", created.Group.ID).Order("position").Find(&teams)
+	if len(teams) != 2 || teams[0].Name != "Bianco" || teams[1].Name != "Nero" {
+		t.Fatalf("teams = %+v, want Bianco then Nero", teams)
+	}
+	if len(env.joined.events) != 0 {
+		t.Fatalf("creating a group must not send member_joined")
 	}
 }
 
-// TestJoinGroup_Integration_Disabled mirrors TestCreateGroup_Integration_Disabled
-// for the other half of the disabled bootstrapping flow: a valid invite code
-// still gets 403, never a successful join. See GroupHandler.JoinGroup.
-func TestJoinGroup_Integration_Disabled(t *testing.T) {
-	db := testutil.OpenDB(t)
-	tx := testutil.BeginTx(t, db)
+func TestCreateGroup_Integration_Validation(t *testing.T) {
+	tx := testutil.BeginTx(t, testutil.OpenDB(t))
 	env := newBootstrapEnv(t, tx)
+	_, token := env.newAuthenticatedPlayer(t, "Zzz Bootstrap Validation", "bootstrap-validation@example.com")
 
-	creatorID, _ := env.newAuthenticatedPlayer(t,
-		"Zzz Bootstrap Disabled Join Creator", "bootstrap-disabled-join-creator@example.com")
-	_, joinerToken := env.newAuthenticatedPlayer(t,
-		"Zzz Bootstrap Disabled Joiner", "bootstrap-disabled-joiner@example.com")
+	cases := []struct {
+		name string
+		body map[string]any
+		code string
+	}{
+		{"no group name", map[string]any{"name": " ", "teams": []map[string]string{{"name": "A"}, {"name": "B"}}}, "group_name_required"},
+		{"long group name", map[string]any{"name": strings.Repeat("g", services.MaxGroupNameLength+1), "teams": []map[string]string{{"name": "A"}, {"name": "B"}}}, "group_name_too_long"},
+		{"empty team", map[string]any{"name": "G", "teams": []map[string]string{{"name": "A"}, {"name": " "}}}, "team_name_required"},
+		{"long team", map[string]any{"name": "G", "teams": []map[string]string{{"name": strings.Repeat("t", services.MaxTeamNameLength+1)}, {"name": "B"}}}, "team_name_too_long"},
+		{"same teams", map[string]any{"name": "G", "teams": []map[string]string{{"name": "Blu"}, {"name": "blu"}}}, "team_names_identical"},
+		{"one team", map[string]any{"name": "G", "teams": []map[string]string{{"name": "A"}}}, ""},
+	}
+	for _, tc := range cases {
+		rec := env.do(http.MethodPost, "/groups", token, tc.body)
+		var body struct {
+			Code string `json:"code"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != http.StatusBadRequest || body.Code != tc.code {
+			t.Errorf("%s: status %d code %q, want 400 %q (%s)", tc.name, rec.Code, body.Code, tc.code, rec.Body.String())
+		}
+	}
+	var count int64
+	tx.Model(&models.Group{}).Where("name = ?", "G").Count(&count)
+	if count != 0 {
+		t.Fatalf("a refused group was written")
+	}
+}
 
-	group := env.createGroupDirect(t, "Zzz Bootstrap Disabled Join Group", creatorID)
+// TestCreateGroup_Integration_LimitPerPlayer: the sixth group is refused, and
+// leaving a group one created does not give the slot back.
+func TestCreateGroup_Integration_LimitPerPlayer(t *testing.T) {
+	tx := testutil.BeginTx(t, testutil.OpenDB(t))
+	env := newBootstrapEnv(t, tx)
+	creatorID, token := env.newAuthenticatedPlayer(t, "Zzz Bootstrap Limit", "bootstrap-limit@example.com")
+	_, otherToken := env.newAuthenticatedPlayer(t, "Zzz Bootstrap Limit Other", "bootstrap-limit-other@example.com")
 
-	rec := env.do(http.MethodPost, "/groups/join", joinerToken, map[string]string{"invite_code": group.InviteCode})
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("POST /groups/join returned status %d, want 403 (disabled), body: %s", rec.Code, rec.Body.String())
+	var first uuid.UUID
+	for i := 0; i < services.MaxGroupsCreatedPerPlayer; i++ {
+		group, err := env.groups.CreateGroupBy(creatorID, services.NewGroupSpec{Name: "Zzz Limit", Teams: services.DefaultTeamSpecs})
+		if err != nil {
+			t.Fatalf("group %d: %v", i+1, err)
+		}
+		if i == 0 {
+			first = group.ID
+		}
+	}
+	// Someone else joins the first one so the creator can leave it.
+	other := env.do(http.MethodPost, "/groups/join", otherToken, map[string]string{"invite_code": mustInviteCode(t, tx, first)})
+	if other.Code != http.StatusOK {
+		t.Fatalf("join = %d: %s", other.Code, other.Body.String())
+	}
+	if err := env.memberships.LeaveGroup(first, creatorID); err != nil {
+		t.Fatalf("leave: %v", err)
+	}
+
+	rec := env.do(http.MethodPost, "/groups", token, createGroupBody("Zzz Limit Six"))
+	var body struct {
+		Code   string         `json:"code"`
+		Params map[string]int `json:"params"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if rec.Code != http.StatusConflict || body.Code != "group_limit_reached" || body.Params["max"] != services.MaxGroupsCreatedPerPlayer {
+		t.Fatalf("sixth group: status %d body %s, want 409 group_limit_reached", rec.Code, rec.Body.String())
+	}
+	// The limit is per player: someone else still can.
+	if rec := env.do(http.MethodPost, "/groups", otherToken, createGroupBody("Zzz Limit Other")); rec.Code != http.StatusCreated {
+		t.Fatalf("another player's group = %d, want 201", rec.Code)
+	}
+}
+
+func mustInviteCode(t *testing.T, tx *gorm.DB, groupID uuid.UUID) string {
+	t.Helper()
+	var group models.Group
+	if err := tx.First(&group, "id = ?", groupID).Error; err != nil {
+		t.Fatal(err)
+	}
+	return group.InviteCode
+}
+
+// TestJoinGroup_Integration_Joins: a signed-in player joins with the code (any
+// case), as a plain member, and the admins are told. Joining again is not an
+// error and tells nobody; an unknown or revoked code is a 404.
+func TestJoinGroup_Integration_Joins(t *testing.T) {
+	tx := testutil.BeginTx(t, testutil.OpenDB(t))
+	env := newBootstrapEnv(t, tx)
+	creatorID, creatorToken := env.newAuthenticatedPlayer(t, "Zzz Bootstrap Join Creator", "bootstrap-join-creator@example.com")
+	joinerID, joinerToken := env.newAuthenticatedPlayer(t, "Zzz Bootstrap Joiner", "bootstrap-joiner@example.com")
+	group := env.createGroupDirect(t, "Zzz Bootstrap Join Group", creatorID)
+
+	rec := env.do(http.MethodPost, "/groups/join", joinerToken, map[string]string{"invite_code": " " + strings.ToLower(group.InviteCode) + " "})
+	var body struct {
+		Group struct {
+			ID uuid.UUID `json:"id"`
+		} `json:"group"`
+		AlreadyMember bool `json:"already_member"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK || body.Group.ID != group.ID || body.AlreadyMember {
+		t.Fatalf("join = %d %s", rec.Code, rec.Body.String())
+	}
+	role, err := env.memberships.GetRole(group.ID, joinerID)
+	if err != nil || role != models.RoleMember {
+		t.Fatalf("joiner role = %q (%v), want member", role, err)
+	}
+	if len(env.joined.events) != 2 || env.joined.events[0] != group.ID || env.joined.events[1] != joinerID {
+		t.Fatalf("member_joined events = %v", env.joined.events)
+	}
+
+	again := env.do(http.MethodPost, "/groups/join", creatorToken, map[string]string{"invite_code": group.InviteCode})
+	if err := json.Unmarshal(again.Body.Bytes(), &body); err != nil || again.Code != http.StatusOK || !body.AlreadyMember || body.Group.ID != group.ID {
+		t.Fatalf("join as a member = %d %s, want 200 already_member", again.Code, again.Body.String())
+	}
+	if len(env.joined.events) != 2 {
+		t.Fatalf("joining again must not notify")
+	}
+
+	_, outsiderToken := env.newAuthenticatedPlayer(t, "Zzz Bootstrap Join Outsider", "bootstrap-join-outsider@example.com")
+	if rec := env.do(http.MethodPost, "/groups/join", outsiderToken, map[string]string{"invite_code": "ZZZZZZZZ"}); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "invite_code_not_found") {
+		t.Fatalf("unknown code = %d %s, want 404 invite_code_not_found", rec.Code, rec.Body.String())
+	}
+	if _, err := env.groups.ChangeInvitation(group.ID, creatorID, false); err != nil {
+		t.Fatal(err)
+	}
+	if rec := env.do(http.MethodPost, "/groups/join", outsiderToken, map[string]string{"invite_code": group.InviteCode}); rec.Code != http.StatusNotFound {
+		t.Fatalf("revoked code = %d, want 404", rec.Code)
 	}
 }
 
