@@ -50,37 +50,66 @@ beforeEach(() => {
 });
 
 describe('SignupV2.vue', () => {
-  it('asks how to start, with neither choice made and no form yet', () => {
+  it('asks for the account first, then the group, with neither choice made', () => {
     const { wrapper } = mountSignup();
     expect(wrapper.find('main').classes()).toEqual(expect.arrayContaining(['page', 'is-auth', 'auth-v2', 'has-toast-room']));
     expect(wrapper.find('h1').text()).toBe('Sign up');
     expect(wrapper.find('.auth-lead').text()).toBe('Join your group with its invite code, or create your own.');
-    expect(wrapper.find('[role="radiogroup"]').attributes('aria-label')).toBe('How do you want to start?');
+    expect(wrapper.findAll('form label').map((label) => [label.attributes('for'), label.text()])).toEqual([
+      ['name', 'Name'],
+      ['email', 'Email'],
+      ['password', 'Password'],
+    ]);
+    expect(wrapper.find('#signup-group-title').text()).toBe('Your group');
+    expect(wrapper.find('[role="radiogroup"]').attributes('aria-labelledby')).toBe('signup-group-title');
     expect(options(wrapper).map((option) => [option.find('.choice-title').text(), option.attributes('aria-checked')])).toEqual([
       ['I have an invite code', 'false'],
       ['Create a group', 'false'],
     ]);
-    expect(wrapper.find('form').exists()).toBe(false);
+    expect(wrapper.find('#invite-code').exists()).toBe(false);
+    expect(wrapper.find('#signup-group-name').exists()).toBe(false);
+    expect(wrapper.find('form button[type="submit"]').text()).toBe('Sign up');
     expect(wrapper.findAll('.auth-links a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Already have an account? Log in', '/login'],
     ]);
   });
 
-  it('joins with the code first, then the account', async () => {
+  it('asks to choose before any request when no group is picked', async () => {
+    const { wrapper } = mountSignup();
+    await fillAccount(wrapper);
+    await submit(wrapper);
+    expect(signup).not.toHaveBeenCalled();
+    expect(wrapper.find('#choice-missing').text()).toBe('Choose how you join: with an invite code, or by creating a group.');
+    expect(wrapper.find('[role="radiogroup"]').attributes('aria-describedby')).toBe('choice-missing');
+    await choose(wrapper, 'create');
+    expect(wrapper.find('#choice-missing').exists()).toBe(false);
+  });
+
+  it('shows the code field under the choice once "invite code" is picked', async () => {
     const { wrapper } = mountSignup();
     await choose(wrapper, 'join');
     expect(options(wrapper)[0].attributes('aria-checked')).toBe('true');
-    expect(wrapper.findAll('form label').map((label) => [label.attributes('for'), label.text()])).toEqual([
-      ['invite-code', 'Invite code'],
-      ['name', 'Name'],
-      ['email', 'Email'],
-      ['password', 'Password'],
-    ]);
+    expect(wrapper.findAll('form label').map((label) => label.attributes('for'))).toEqual(['name', 'email', 'password', 'invite-code']);
     const code = wrapper.find('#invite-code');
     expect(code.classes()).toContain('code-input');
     expect(code.attributes('autocapitalize')).toBe('characters');
     expect(wrapper.find('#invite-code-hint').text()).toBe('Ask your group admin for it.');
     expect(wrapper.find('#password').attributes('autocomplete')).toBe('new-password');
+  });
+
+  it('says an address that already has an account under the field, with a link to log in', async () => {
+    signup.mockRejectedValue({ response: { status: 400, data: { error: 'email already in use', code: 'email_already_used' } } });
+    const { wrapper } = mountSignup({ invite: 'A7FFYDMN' });
+    await fillAccount(wrapper);
+    await submit(wrapper);
+    const error = wrapper.find('#email-taken');
+    expect(error.text()).toBe('An account already exists with this email address. Log in');
+    expect(error.find('a').attributes('href')).toBe('/login');
+    expect(wrapper.find('#email').attributes('aria-invalid')).toBe('true');
+    expect(wrapper.find('#email').attributes('aria-describedby')).toBe('email-taken');
+    expect(toast(wrapper).message).toBe('');
+    await wrapper.find('#email').setValue('other@calciotto.test');
+    expect(wrapper.find('#email-taken').exists()).toBe(false);
   });
 
   it('picks "invite code" and fills it in from ?invite=, saying so while the field holds it', async () => {

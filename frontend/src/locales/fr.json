@@ -209,7 +209,6 @@
       "hintAskAdmin": "Demande-le à l’admin de ton groupe.",
       "inviteRequired": "Le code d’invitation est obligatoire.",
       "failed": "Échec de l’inscription. Réessaie.",
-      "choice": "Comment veux-tu commencer ?",
       "join": "J’ai un code d’invitation",
       "joinNote": "Rejoindre un groupe qui existe déjà.",
       "create": "Créer un groupe",
@@ -220,7 +219,11 @@
       "resend": "Renvoyer",
       "resending": "Envoi…",
       "resent": "On t’a renvoyé le lien.",
-      "changeEmail": "Utiliser une autre adresse e-mail"
+      "changeEmail": "Utiliser une autre adresse e-mail",
+      "groupSection": "Ton groupe",
+      "chooseFirst": "Choisis comment tu rejoins Agoran : avec un code d’invitation, ou en créant un groupe.",
+      "emailTaken": "Un compte existe déjà avec cette adresse e-mail.",
+      "emailTakenLogin": "Se connecter"
     },
     "forgot": {
       "title": "Mot de passe oublié",

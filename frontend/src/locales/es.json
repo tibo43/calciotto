@@ -209,7 +209,6 @@
       "hintAskAdmin": "Pídeselo al admin de tu grupo.",
       "inviteRequired": "El código de invitación es obligatorio.",
       "failed": "No se pudo completar el registro. Inténtalo de nuevo.",
-      "choice": "¿Cómo quieres empezar?",
       "join": "Tengo un código de invitación",
       "joinNote": "Unirte a un grupo que ya existe.",
       "create": "Crear un grupo",
@@ -220,7 +219,11 @@
       "resend": "Volver a enviar",
       "resending": "Enviando…",
       "resent": "Te hemos vuelto a enviar el enlace.",
-      "changeEmail": "Usar otra dirección de correo"
+      "changeEmail": "Usar otra dirección de correo",
+      "groupSection": "Tu grupo",
+      "chooseFirst": "Elige cómo entrar: con un código de invitación o creando un grupo.",
+      "emailTaken": "Ya existe una cuenta con esta dirección de correo.",
+      "emailTakenLogin": "Iniciar sesión"
     },
     "forgot": {
       "title": "Contraseña olvidada",

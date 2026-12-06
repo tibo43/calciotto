@@ -62,7 +62,19 @@ const STATES = {
     const opened = await openPage(page, '/signup', options);
     await expect(page.getByRole('heading', { name: 'Sign up' })).toBeVisible();
     await expect(page.getByRole('radio')).toHaveCount(2);
-    await expect(page.locator('form')).toHaveCount(0);
+    await expect(page.locator('#invite-code, #signup-group-name')).toHaveCount(0);
+    return opened;
+  },
+  'signup-email-taken': async (page, options) => {
+    const opened = await openPage(page, `/signup?invite=${INVITE}`, {
+      ...options,
+      stubs: { '/auth/signup': { status: 400, body: { error: 'email already in use', code: 'email_already_used' } } },
+    });
+    await fillSignup(page);
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+    await expect(page.locator('#email-taken')).toHaveText('An account already exists with this email address. Log in');
+    await expect(page.locator('#email-taken a')).toHaveAttribute('href', '/login');
+    await expect(page.locator('.toast-message')).toHaveCount(0);
     return opened;
   },
   signup: async (page, options) => {
@@ -263,6 +275,14 @@ test.describe('auth pages', () => {
     await page.fill('#password', 'password');
     await page.getByRole('button', { name: 'Save password' }).click();
     await expectToast(page, EXPIRED);
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test('a sign up with no group picked asks to choose, without a request', async ({ page }) => {
+    const { unstubbed } = await openPage(page, '/signup');
+    await fillSignup(page);
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+    await expect(page.locator('#choice-missing')).toBeVisible();
     expectEverythingStubbed(unstubbed);
   });
 

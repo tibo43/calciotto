@@ -154,7 +154,7 @@ func TestSignupVerification_Integration_CreateGroup(t *testing.T) {
 		t.Fatal("no account may exist before the address is confirmed")
 	}
 	message := env.mailbox.messages[0]
-	if env.mailbox.to[0] != "founder@example.com" || message.Kind != services.SignupEmailVerify || message.Locale != "fr" ||
+	if env.mailbox.to[0] != "founder@example.com" || message.Locale != "fr" ||
 		!strings.HasPrefix(message.Link, "https://club.example.test/verify-email?token=") {
 		t.Fatalf("email = %v %+v", env.mailbox.to, message)
 	}
@@ -253,30 +253,36 @@ func TestSignupVerification_Integration_InviteRevokedBeforeConfirmation(t *testi
 	}
 }
 
-// TestSignupVerification_Integration_ExistingAddress: same answer as a new
-// address, a different email, and no pending signup.
+// TestSignupVerification_Integration_ExistingAddress: an address that already
+// has an account is refused, whatever its case, with nothing stored or sent
+// and without using up the per-address limit.
 func TestSignupVerification_Integration_ExistingAddress(t *testing.T) {
 	env := newSignupEnv(t)
 	if _, err := env.auth.SignupNewPlayer("Zzz Already Here", "here@example.com", "long-enough", newSignupInviteCode(t, env.tx)); err != nil {
 		t.Fatal(err)
 	}
-	locale := "de"
-	env.tx.Model(&models.Player{}).Where("email = ?", "here@example.com").Update("locale", locale)
 
-	newcomer := env.post("/auth/signup", map[string]any{"name": "Zzz New", "email": "new@example.com", "password": "long-enough", "group": newGroupBody("G", "A", "B")})
-	existing := env.post("/auth/signup", map[string]any{"name": "Zzz Twice", "email": "HERE@example.com", "password": "other-pass", "group": newGroupBody("G", "A", "B")},
-		"Origin", "https://club.example.test", "Accept-Language", "es")
-	if existing.Code != newcomer.Code || existing.Body.String() != newcomer.Body.String() {
-		t.Fatalf("answers differ: %d %s vs %d %s", existing.Code, existing.Body.String(), newcomer.Code, newcomer.Body.String())
+	for i := 0; i < 4; i++ {
+		rec := env.post("/auth/signup", map[string]any{"name": "Zzz Twice", "email": " HERE@example.com", "password": "other-pass", "group": newGroupBody("G", "A", "B")})
+		var body struct {
+			Code string `json:"code"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != http.StatusBadRequest || body.Code != "email_already_used" {
+			t.Fatalf("attempt %d: %d %s, want 400 email_already_used", i+1, rec.Code, rec.Body.String())
+		}
 	}
-	message := env.mailbox.messages[1]
-	if message.Kind != services.SignupEmailAccountExists || message.Link != "https://club.example.test/login" || message.Locale != "de" {
-		t.Fatalf("existing-account email = %+v", message)
+	if len(env.mailbox.messages) != 0 {
+		t.Fatal("no email for an address that has an account")
 	}
 	var pending int64
 	env.tx.Model(&models.PendingSignup{}).Where("email = ?", "here@example.com").Count(&pending)
 	if pending != 0 {
 		t.Fatal("no pending signup for an address that has an account")
+	}
+	// The refusals did not use up the limit of a new address either.
+	if rec := env.post("/auth/signup", map[string]any{"name": "Zzz New", "email": "new@example.com", "password": "long-enough", "group": newGroupBody("G", "A", "B")}); rec.Code != http.StatusAccepted {
+		t.Fatalf("new address = %d", rec.Code)
 	}
 }
 
@@ -364,15 +370,19 @@ func TestSignupVerification_Integration_Validation(t *testing.T) {
 	}
 }
 
-// TestSignupVerification_Integration_PerAddressLimit: past three requests in
-// 30 minutes, the answer is unchanged and nothing more is sent.
+// TestSignupVerification_Integration_PerAddressLimit: past three emails in 30
+// minutes to one address, the request is refused (429) and nothing is sent.
 func TestSignupVerification_Integration_PerAddressLimit(t *testing.T) {
 	env := newSignupEnv(t)
 	body := map[string]any{"name": "Zzz Spam", "email": "spam@example.com", "password": "long-enough", "group": newGroupBody("G", "A", "B")}
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 3; i++ {
 		if rec := env.post("/auth/signup", body); rec.Code != http.StatusAccepted {
 			t.Fatalf("request %d = %d", i+1, rec.Code)
 		}
+	}
+	rec := env.post("/auth/signup", body)
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), `"code":"rate_limited"`) {
+		t.Fatalf("fourth request = %d %s, want 429 rate_limited", rec.Code, rec.Body.String())
 	}
 	if len(env.mailbox.messages) != 3 {
 		t.Fatalf("emails sent = %d, want 3", len(env.mailbox.messages))

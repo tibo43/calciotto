@@ -209,7 +209,6 @@
       "hintAskAdmin": "Ask your group admin for it.",
       "inviteRequired": "Invite code is required.",
       "failed": "Signup failed. Please try again.",
-      "choice": "How do you want to start?",
       "join": "I have an invite code",
       "joinNote": "Join a group that already exists.",
       "create": "Create a group",
@@ -220,7 +219,11 @@
       "resend": "Send again",
       "resending": "Sending…",
       "resent": "We sent the link again.",
-      "changeEmail": "Use another email address"
+      "changeEmail": "Use another email address",
+      "groupSection": "Your group",
+      "chooseFirst": "Choose how you join: with an invite code, or by creating a group.",
+      "emailTaken": "An account already exists with this email address.",
+      "emailTakenLogin": "Log in"
     },
     "forgot": {
       "title": "Forgot password",

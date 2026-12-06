@@ -115,20 +115,20 @@ func accountRateKey(email string) string {
 	return string(hash[:])
 }
 
-// signupVerificationSentMessage is the answer to every accepted signup
-// request, whether the address is new or already has an account (see
-// AuthService.RequestSignup).
+// signupVerificationSentMessage is the answer to an accepted signup request.
 const signupVerificationSentMessage = "check your inbox to confirm your email address"
 
 // Signup is POST /auth/signup: a new account that joins a group with its
 // invite code, or creates one.
 //
 // With a mailer it creates no account: it emails a confirmation link and
-// answers 202 with verification_sent, the same for a new address and one that
-// already has an account. The account is created when the link is opened
+// answers 202 with verification_sent. An address that already has an account
+// is a 400 email_already_used, which the page turns into a link to the login
+// page. The account is created when the link is opened
 // (VerifySignup). A per-address limit (3 per 30 minutes, counted only once
-// the form is valid) caps how many emails one address can be sent; past it
-// the answer is the same 202, with nothing sent.
+// the form is valid) caps how many confirmation emails one address can be
+// sent, so nobody can flood someone's inbox or Brevo's daily quota through
+// this form; past it the answer is a 429 rate_limited.
 //
 // Without a mailer, outside production (RequireEmailVerification false), the
 // account and its session are created straight away and the answer is the
@@ -177,6 +177,8 @@ func (h *AuthHandler) Signup(c *gin.Context) {
 
 func (h *AuthHandler) signupError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, services.ErrSignupEmailLimit):
+		c.JSON(http.StatusTooManyRequests, messageBody(err.Error()))
 	case isAnyOf(err, signupValidationErrors):
 		c.JSON(http.StatusBadRequest, errorBody(err))
 	default:

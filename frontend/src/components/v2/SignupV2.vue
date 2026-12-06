@@ -21,36 +21,44 @@
       <h1 class="auth-title">{{ $t('auth.signup.title') }}</h1>
       <p class="auth-lead">{{ $t('auth.signup.lead') }}</p>
 
-      <div class="choice" role="radiogroup" :aria-label="$t('auth.signup.choice')">
-        <button v-for="option in options" :key="option.value" type="button" role="radio" class="choice-option"
-          :class="{ 'is-on': mode === option.value }" :aria-checked="String(mode === option.value)" @click="choose(option.value)">
-          <span class="choice-title">{{ option.title }}</span>
-          <span class="choice-note">{{ option.note }}</span>
-        </button>
-      </div>
-
-      <form v-if="mode" novalidate @submit.prevent="submit">
-        <div v-if="mode === 'join'" class="field">
-          <label class="label" for="invite-code">{{ $t('auth.signup.inviteCode') }}</label>
-          <input id="invite-code" v-model="inviteCode" class="code-input" type="text" placeholder="AB2N7TQR"
-            autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="invite-code-hint">
-          <p id="invite-code-hint" class="hint">{{ inviteHint }}</p>
-        </div>
-        <GroupFieldsV2 v-else id-prefix="signup-group" v-model:name="groupName" v-model:first="firstTeam"
-          v-model:second="secondTeam" :error-field="groupError.field" :error="groupError.error" />
-
+      <form novalidate @submit.prevent="submit">
         <div class="field">
           <label class="label" for="name">{{ $t('auth.signup.name') }}</label>
           <input id="name" v-model="name" type="text" required autocomplete="name">
         </div>
         <div class="field">
           <label class="label" for="email">{{ $t('auth.email') }}</label>
-          <input id="email" v-model="email" type="email" required autocomplete="email">
+          <input id="email" v-model="email" type="email" required autocomplete="email"
+            :aria-invalid="String(emailTaken)" :aria-describedby="emailTaken ? 'email-taken' : null" @input="emailTaken = false">
+          <p v-if="emailTaken" id="email-taken" class="field-error email-taken" role="alert">
+            {{ $t('auth.signup.emailTaken') + ' ' }}<router-link to="/login">{{ $t('auth.signup.emailTakenLogin') }}</router-link>
+          </p>
         </div>
         <div class="field">
           <label class="label" for="password">{{ $t('auth.password') }}</label>
           <input id="password" v-model="password" type="password" required autocomplete="new-password">
         </div>
+
+        <h2 id="signup-group-title" class="label group-section">{{ $t('auth.signup.groupSection') }}</h2>
+        <div class="choice" role="radiogroup" aria-labelledby="signup-group-title"
+          :aria-describedby="choiceMissing ? 'choice-missing' : null">
+          <button v-for="option in options" :key="option.value" type="button" role="radio" class="choice-option"
+            :class="{ 'is-on': mode === option.value }" :aria-checked="String(mode === option.value)" @click="choose(option.value)">
+            <span class="choice-title">{{ option.title }}</span>
+            <span class="choice-note">{{ option.note }}</span>
+          </button>
+        </div>
+        <p v-if="choiceMissing" id="choice-missing" class="field-error choice-missing" role="alert">{{ $t('auth.signup.chooseFirst') }}</p>
+
+        <div v-if="mode === 'join'" class="field">
+          <label class="label" for="invite-code">{{ $t('auth.signup.inviteCode') }}</label>
+          <input id="invite-code" v-model="inviteCode" class="code-input" type="text" placeholder="AB2N7TQR"
+            autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="invite-code-hint">
+          <p id="invite-code-hint" class="hint">{{ inviteHint }}</p>
+        </div>
+        <GroupFieldsV2 v-else-if="mode === 'create'" id-prefix="signup-group" v-model:name="groupName" v-model:first="firstTeam"
+          v-model:second="secondTeam" :error-field="groupError.field" :error="groupError.error" />
+
         <button class="btn btn-block" type="submit" :disabled="isSubmitting">{{ isSubmitting ? $t('auth.signup.submitting') : $t('auth.signup.submit') }}</button>
       </form>
 
@@ -66,14 +74,18 @@
 import AppToast from '@/components/AppToast.vue';
 import GroupFieldsV2 from './GroupFieldsV2.vue';
 import { signup, setToken } from '@/services/api';
+import { hasApiErrorCode } from '@/services/apiError';
 import { authErrorMessage } from '@/services/v2Auth';
 import { buildNewGroup, fieldOfGroupError } from '@/services/v2Groups';
 
-// The sign up page. A new account either joins a group with its invite code
-// (an admin's shared link, /signup?invite=CODE, picks that and fills the code
-// in) or creates a group, and the player picks which first: neither is the
-// default, so nobody creates a duplicate of the group they were invited to,
-// or types a code they don't have.
+// The sign up page: the account first (name, email, password), what every
+// sign up page asks for, then "Your group": join one with its invite code (an
+// admin's shared link, /signup?invite=CODE, picks that and fills the code in)
+// or create one. Neither is picked by default, so nobody creates a duplicate
+// of the group they were invited to, or types a code they don't have.
+//
+// An address that already has an account is said under the email field,
+// with a link to the login page.
 //
 // In production the answer is "check your inbox": the account only exists
 // once the emailed link is opened (VerifyEmailV2). Without a mailer (local
@@ -93,6 +105,8 @@ export default {
       firstTeam: '',
       secondTeam: '',
       groupError: { field: '', error: '' },
+      choiceMissing: false,
+      emailTaken: false,
       name: '',
       email: '',
       password: '',
@@ -121,12 +135,17 @@ export default {
   methods: {
     choose(mode) {
       this.mode = mode;
+      this.choiceMissing = false;
       this.groupError = { field: '', error: '' };
       this.$refs.toast?.dismiss();
     },
     // The request for the chosen mode, or null after showing why not.
     buildRequest() {
       const account = { name: this.name, email: this.email, password: this.password };
+      if (!this.mode) {
+        this.choiceMissing = true;
+        return null;
+      }
       if (this.mode === 'join') {
         // Checked here before any request: the backend answers the same
         // (ErrInviteCodeRequired).
@@ -164,6 +183,11 @@ export default {
         this.$router.push('/');
         return true;
       } catch (error) {
+        if (hasApiErrorCode(error, 'email_already_used')) {
+          this.sentTo = '';
+          this.emailTaken = true;
+          return false;
+        }
         const message = authErrorMessage(error, this.$t('auth.signup.failed'));
         // A refused group name shows under its field, like the page's own
         // checks.
@@ -210,11 +234,28 @@ export default {
   letter-spacing: 0.12em;
 }
 
+.group-section {
+  margin: 28px 0 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--v2-rule);
+}
+
 .choice {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 0 0 24px;
+  margin: 0 0 16px;
+}
+
+.choice-missing {
+  margin: -8px 0 16px;
+}
+
+.email-taken a {
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .choice-option {

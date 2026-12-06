@@ -23,6 +23,9 @@ var (
 	// ErrInvalidSignupToken covers every way a confirmation link fails —
 	// unknown, expired, already used — like ErrInvalidResetToken.
 	ErrInvalidSignupToken = errors.New("invalid or expired confirmation link")
+	// ErrSignupEmailLimit is a confirmation email refused by the caller's
+	// per-address limit (RequestSignup's mayEmail).
+	ErrSignupEmailLimit = errors.New("too many requests, please try again later")
 	// ErrSignupUnavailable is a signup that needs an email and cannot send
 	// one (no mailer, or the mailer failed).
 	ErrSignupUnavailable = errors.New("signup is temporarily unavailable")
@@ -177,18 +180,18 @@ func emailTaken(db *gorm.DB, email string) (bool, error) {
 // account (CompleteSignup). No account exists until then, so an address
 // nobody confirmed is never taken.
 //
-// An address that already has an account gets an email saying so, with a
-// link to the login page, and the caller gets the same answer as for a new
-// address: the form cannot be used to find out who has an account. The
-// password is hashed in both cases so the two take about as long.
+// An address that already has an account is refused (ErrEmailAlreadyUsed)
+// before anything is stored or sent, so the page can send the player to the
+// login page: a product choice, which lets the form tell whether an address
+// has an account, as signing up always has.
 //
-// The links point at frontendOrigin when the caller vouched for it (an
+// The link points at frontendOrigin when the caller vouched for it (an
 // allowed frontend origin), else FRONTEND_BASE_URL, like the reset link. The
-// emails are in the language of acceptLanguage (the signed-out screens follow
-// the browser too), or the saved language of the existing account.
+// email is in the language of acceptLanguage (the signed-out screens follow
+// the browser too).
 //
 // mayEmail, when set, is asked once the form is valid, with the normalized
-// address: false sends nothing and still returns nil (the caller's
+// address: false sends nothing and returns ErrSignupEmailLimit (the caller's
 // per-address limit). It is not asked for a refused form, so fixing a typo
 // never uses it up.
 func (s *AuthService) RequestSignup(spec SignupSpec, frontendOrigin, acceptLanguage string, mayEmail func(email string) bool) error {
@@ -204,25 +207,18 @@ func (s *AuthService) RequestSignup(spec SignupSpec, frontendOrigin, acceptLangu
 			return err
 		}
 	}
-	if mayEmail != nil && !mayEmail(spec.Email) {
-		return nil
-	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(spec.Password), bcrypt.DefaultCost)
+	taken, err := emailTaken(s.DB, spec.Email)
 	if err != nil {
 		return err
 	}
-	base := ResetLinkBase(frontendOrigin)
-
-	var existing models.Player
-	err = s.DB.Select("id", "locale").Where("email = ?", spec.Email).Take(&existing).Error
-	if err == nil {
-		return s.sendSignupEmail(spec.Email, SignupEmail{
-			Kind:   SignupEmailAccountExists,
-			Link:   base + "/login",
-			Locale: EmailLocale(existing.Locale, acceptLanguage),
-		})
+	if taken {
+		return ErrEmailAlreadyUsed
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if mayEmail != nil && !mayEmail(spec.Email) {
+		return ErrSignupEmailLimit
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(spec.Password), bcrypt.DefaultCost)
+	if err != nil {
 		return err
 	}
 
@@ -249,16 +245,9 @@ func (s *AuthService) RequestSignup(spec SignupSpec, frontendOrigin, acceptLangu
 		return err
 	}
 
-	return s.sendSignupEmail(spec.Email, SignupEmail{
-		Kind:   SignupEmailVerify,
-		Link:   fmt.Sprintf("%s/verify-email?token=%s", base, url.QueryEscape(rawToken)),
-		Locale: EmailLocale(nil, acceptLanguage),
-	})
-}
-
-func (s *AuthService) sendSignupEmail(email string, message SignupEmail) error {
+	link := fmt.Sprintf("%s/verify-email?token=%s", ResetLinkBase(frontendOrigin), url.QueryEscape(rawToken))
 	// Mail transport errors may contain the recipient or the link.
-	if err := s.SignupMailer(email, message); err != nil {
+	if err := s.SignupMailer(spec.Email, SignupEmail{Link: link, Locale: EmailLocale(nil, acceptLanguage)}); err != nil {
 		log.Print("[signup] email delivery failed")
 		return ErrSignupUnavailable
 	}

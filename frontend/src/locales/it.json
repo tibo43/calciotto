@@ -209,7 +209,6 @@
       "hintAskAdmin": "Chiedilo all’admin del tuo gruppo.",
       "inviteRequired": "Il codice invito è obbligatorio.",
       "failed": "Registrazione non riuscita. Riprova.",
-      "choice": "Come vuoi iniziare?",
       "join": "Ho un codice invito",
       "joinNote": "Entra in un gruppo che esiste già.",
       "create": "Crea un gruppo",
@@ -220,7 +219,11 @@
       "resend": "Invia di nuovo",
       "resending": "Invio…",
       "resent": "Ti abbiamo inviato di nuovo il link.",
-      "changeEmail": "Usa un altro indirizzo email"
+      "changeEmail": "Usa un altro indirizzo email",
+      "groupSection": "Il tuo gruppo",
+      "chooseFirst": "Scegli come entrare: con un codice invito o creando un gruppo.",
+      "emailTaken": "Esiste già un account con questo indirizzo email.",
+      "emailTakenLogin": "Accedi"
     },
     "forgot": {
       "title": "Password dimenticata",

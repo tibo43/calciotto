@@ -70,21 +70,9 @@ func passwordResetMailer(send EmailSender) func(email, link, locale string) erro
 	}
 }
 
-// SignupEmailKind is which of the two signup emails to send.
-type SignupEmailKind int
-
-const (
-	// SignupEmailVerify carries the link that finishes creating the account.
-	SignupEmailVerify SignupEmailKind = iota
-	// SignupEmailAccountExists goes instead to an address that already has
-	// an account, with a link to the login page: the signup form answers the
-	// same way for both, so it cannot be used to find out who has an account.
-	SignupEmailAccountExists
-)
-
-// SignupEmail is one signup email: its kind, its link and its language.
+// SignupEmail is the email that confirms a new account's address: the link
+// that finishes the account, and its language.
 type SignupEmail struct {
-	Kind   SignupEmailKind
 	Link   string
 	Locale string
 }

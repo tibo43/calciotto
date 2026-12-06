@@ -209,7 +209,6 @@
       "hintAskAdmin": "Frag den Admin deiner Gruppe danach.",
       "inviteRequired": "Einladungscode ist erforderlich.",
       "failed": "Registrierung fehlgeschlagen. Bitte versuch es erneut.",
-      "choice": "Wie möchtest du starten?",
       "join": "Ich habe einen Einladungscode",
       "joinNote": "Einer bestehenden Gruppe beitreten.",
       "create": "Gruppe gründen",
@@ -220,7 +219,11 @@
       "resend": "Erneut senden",
       "resending": "Wird gesendet…",
       "resent": "Wir haben dir den Link noch einmal geschickt.",
-      "changeEmail": "Andere E-Mail-Adresse verwenden"
+      "changeEmail": "Andere E-Mail-Adresse verwenden",
+      "groupSection": "Deine Gruppe",
+      "chooseFirst": "Wähle, wie du startest: mit einem Einladungscode oder indem du eine Gruppe gründest.",
+      "emailTaken": "Für diese E-Mail-Adresse gibt es schon ein Konto.",
+      "emailTakenLogin": "Anmelden"
     },
     "forgot": {
       "title": "Passwort vergessen",

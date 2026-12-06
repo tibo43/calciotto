@@ -55,9 +55,8 @@ func PasswordResetEmail(locale, link string) (subject, htmlContent string) {
 
 type emailText struct{ subject, intro, outro string }
 
-// signupVerifyText is the email that confirms a new account's address, and
-// signupAccountExistsText the one sent instead when the address already has
-// an account. Same register as passwordResetText.
+// signupVerifyText is the email that confirms a new account's address. Same
+// register as passwordResetText.
 var signupVerifyText = map[string]emailText{
 	"en": {
 		subject: "Confirm your Agoran account",
@@ -86,41 +85,9 @@ var signupVerifyText = map[string]emailText{
 	},
 }
 
-var signupAccountExistsText = map[string]emailText{
-	"en": {
-		subject: "You already have an Agoran account",
-		intro:   "Someone tried to create an Agoran account with this email address, but you already have one. Log in here:",
-		outro:   "Forgot your password? You can reset it from the login page. If this wasn't you, you can ignore this email.",
-	},
-	"fr": {
-		subject: "Tu as déjà un compte Agoran",
-		intro:   "Quelqu’un a essayé de créer un compte Agoran avec cette adresse e-mail, mais tu en as déjà un. Connecte-toi ici\u00a0:",
-		outro:   "Mot de passe oublié\u00a0? Tu peux le réinitialiser depuis la page de connexion. Si ce n’est pas toi, tu peux ignorer cet e-mail.",
-	},
-	"it": {
-		subject: "Hai già un account Agoran",
-		intro:   "Qualcuno ha provato a creare un account Agoran con questo indirizzo email, ma ne hai già uno. Accedi qui:",
-		outro:   "Hai dimenticato la password? Puoi reimpostarla dalla pagina di accesso. Se non hai fatto tu questa richiesta, puoi ignorare questa email.",
-	},
-	"de": {
-		subject: "Du hast schon ein Agoran-Konto",
-		intro:   "Jemand hat versucht, mit dieser E-Mail-Adresse ein Agoran-Konto zu erstellen, aber du hast bereits eins. Melde dich hier an:",
-		outro:   "Passwort vergessen? Du kannst es auf der Anmeldeseite zurücksetzen. Wenn du das nicht warst, kannst du diese E-Mail ignorieren.",
-	},
-	"es": {
-		subject: "Ya tienes una cuenta de Agoran",
-		intro:   "Alguien ha intentado crear una cuenta de Agoran con esta dirección de correo, pero ya tienes una. Inicia sesión aquí:",
-		outro:   "¿Has olvidado tu contraseña? Puedes restablecerla desde la página de inicio de sesión. Si no has sido tú, puedes ignorar este correo.",
-	},
-}
-
 // SignupEmailContent is the subject and HTML body of a signup email.
 func SignupEmailContent(message SignupEmail) (subject, htmlContent string) {
-	texts := signupVerifyText
-	if message.Kind == SignupEmailAccountExists {
-		texts = signupAccountExistsText
-	}
-	return linkEmail(texts, message.Locale, message.Link)
+	return linkEmail(signupVerifyText, message.Locale, message.Link)
 }
 
 func linkEmail(texts map[string]emailText, locale, link string) (subject, htmlContent string) {
