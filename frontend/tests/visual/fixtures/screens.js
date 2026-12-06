@@ -54,12 +54,19 @@ const SCREENS = [
   { name: 'profile-notifications', path: '/profile/notifications', options: PROFILE },
   { name: 'profile-settings', path: `/profile/groups/${data.GROUP_ID}/settings`, options: PROFILE },
   { name: 'account', path: '/profile/account', options: { ...PROFILE, features: [...PROFILE.features, 'passkeys'], passkeys: PASSKEYS } },
+  { name: 'welcome', path: '/welcome?invite=expired', options: { groups: [] } },
+  { name: 'group-new', path: '/groups/new', options: {} },
+  { name: 'group-join', path: '/join?invite=A7FFYDMN', options: {} },
 ];
 
 // The public pages, signed out.
 const PUBLIC_SCREENS = [
   { name: 'login', path: '/login' },
   { name: 'signup', path: '/signup' },
+  { name: 'signup-join', path: '/signup?invite=A7FFYDMN' },
+  // prepare: what to do once the page is drawn, before the checks.
+  { name: 'signup-create', path: '/signup', prepare: (page) => page.locator('.choice-option').nth(1).click() },
+  { name: 'verify-email-expired', path: '/verify-email' },
   { name: 'forgot-password', path: '/forgot-password' },
   { name: 'reset-password', path: '/reset-password?token=abc' },
 ];

@@ -4,6 +4,7 @@ import { decodeMatchId } from '@/services/shortLink';
 import { loadMyGroups } from '@/services/activeGroup';
 import { loadFeatureStatus } from '@/services/featureStatus';
 import { hasChatFeature } from '@/services/chatThread';
+import { GROUP_PAGES, PUBLIC_PAGES } from './pages';
 
 // The match's own group isn't known ahead of time from a bare match id (it
 // only ever appears alone, in a URL or a `/m/:code` link), and
@@ -188,6 +189,33 @@ const routes = [
     name: 'Signup',
     component: () => import('@/components/v2/SignupV2.vue')
   },
+  // The page the confirmation email links to: it creates the account
+  // (POST /auth/signup/verify) and signs the player in.
+  {
+    path: '/verify-email',
+    name: 'VerifyEmail',
+    component: () => import('@/components/v2/VerifyEmailV2.vue')
+  },
+  // A signed-in player in no group (just signed up with an invitation that
+  // stopped working, left their last group, was removed): create a group or
+  // join one. The group pages send such a player here (see beforeEach).
+  {
+    path: '/welcome',
+    name: 'Welcome',
+    component: () => import('@/components/v2/WelcomeV2.vue')
+  },
+  {
+    path: '/groups/new',
+    name: 'NewGroup',
+    component: () => import('@/components/v2/NewGroupV2.vue')
+  },
+  // Joining a group with its code, for a signed-in player. An invite link
+  // (/signup?invite=CODE) opened while signed in lands here, code filled in.
+  {
+    path: '/join',
+    name: 'JoinGroup',
+    component: () => import('@/components/v2/JoinGroupV2.vue')
+  },
   {
     path: '/forgot-password',
     name: 'ForgotPassword',
@@ -205,15 +233,32 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to) => {
+// Where a navigation may go: the login page without a token, the join page
+// for an invite link opened while signed in, the welcome page for a group
+// page while in no group. Exported for its unit test.
+export async function guardRoute(to) {
   // The password-reset pages are public for the same reason Login/Signup are:
   // someone who lost their password has no token to be let through with.
-  const publicRoutes = ['Login', 'Signup', 'ForgotPassword', 'ResetPassword'];
-  const isPublic = publicRoutes.includes(to.name);
+  const isPublic = PUBLIC_PAGES.includes(to.name);
   if (!isPublic && !getToken()) {
     return { name: 'Login' };
   }
+  // Signed in, an invite link joins the group rather than making a second
+  // account.
+  if (to.name === 'Signup' && getToken()) {
+    const invite = typeof to.query.invite === 'string' ? to.query.invite : '';
+    return invite ? { name: 'JoinGroup', query: { invite } } : { path: '/' };
+  }
+  if (GROUP_PAGES.includes(to.name)) {
+    // A failure lets the page through: it degrades the way it always has.
+    const groups = await loadMyGroups().catch(() => null);
+    if (groups && groups.length === 0) {
+      return { name: 'Welcome' };
+    }
+  }
   return true;
-});
+}
+
+router.beforeEach(guardRoute);
 
 export default router;

@@ -1,5 +1,6 @@
-// The public sign up, forgot password and reset password pages
-// (SignupV2.vue, ForgotPasswordV2.vue, ResetPasswordV2.vue). No session, so
+// The public sign up, email confirmation, forgot password and reset password
+// pages (SignupV2.vue, VerifyEmailV2.vue, ForgotPasswordV2.vue,
+// ResetPasswordV2.vue). No session, so
 // the only API calls are the ones a test makes on purpose. Each state is
 // shot full page at 1280 and 360, light and dark.
 
@@ -60,14 +61,40 @@ const STATES = {
   'signup-empty': async (page, options) => {
     const opened = await openPage(page, '/signup', options);
     await expect(page.getByRole('heading', { name: 'Sign up' })).toBeVisible();
-    await expect(page.locator('.hint')).toHaveText('Ask your group admin for it.');
+    await expect(page.getByRole('radio')).toHaveCount(2);
+    await expect(page.locator('form')).toHaveCount(0);
     return opened;
   },
   signup: async (page, options) => {
     const opened = await openPage(page, `/signup?invite=${INVITE}`, options);
+    await expect(page.getByRole('radio', { name: /I have an invite code/ })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#invite-code')).toHaveValue(INVITE);
-    await expect(page.locator('.hint')).toHaveText('Filled in from your invite link.');
+    await expect(page.locator('#invite-code-hint')).toHaveText('Filled in from your invite link.');
     await fillSignup(page);
+    return opened;
+  },
+  'signup-create': async (page, options) => {
+    const opened = await openPage(page, '/signup', options);
+    await page.getByRole('radio', { name: /Create a group/ }).click();
+    await page.fill('#signup-group-name', 'Thursday Football');
+    await page.fill('#signup-group-first', 'Saint-Etienne');
+    await page.fill('#signup-group-second', 'Napoli');
+    await fillSignup(page);
+    return opened;
+  },
+  'signup-sent': async (page, options) => {
+    const opened = await openPage(page, '/signup', {
+      ...options,
+      stubs: { '/auth/signup': { status: 202, body: { verification_sent: true, message: 'check your inbox to confirm your email address' } } },
+    });
+    await page.getByRole('radio', { name: /Create a group/ }).click();
+    await page.fill('#signup-group-name', 'Thursday Football');
+    await page.fill('#signup-group-first', 'Saint-Etienne');
+    await page.fill('#signup-group-second', 'Napoli');
+    await fillSignup(page);
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
+    await expect(page.locator('.sent-email')).toHaveText('damien@calciotto.test');
     return opened;
   },
   'signup-error': async (page, options) => {
@@ -79,6 +106,23 @@ const STATES = {
     await page.getByRole('button', { name: 'Sign up', exact: true }).click();
     await expectToast(page, 'No group matches this invite code.');
     await expect(page).toHaveURL(/\/signup\?invite=/);
+    return opened;
+  },
+  'verify-expired': async (page, options) => {
+    const opened = await openPage(page, '/verify-email?token=visual', {
+      ...options,
+      stubs: { '/auth/signup/verify': { status: 400, body: { error: 'invalid or expired confirmation link', code: 'invalid_signup_token' } } },
+    });
+    await expect(page.getByRole('heading', { name: 'This link doesn’t work' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sign up again' })).toBeVisible();
+    return opened;
+  },
+  'verify-taken': async (page, options) => {
+    const opened = await openPage(page, '/verify-email?token=visual', {
+      ...options,
+      stubs: { '/auth/signup/verify': { status: 400, body: { error: 'email already in use', code: 'email_already_used' } } },
+    });
+    await expect(page.getByRole('alert')).toHaveText('An account already exists for this email address. Log in instead.');
     return opened;
   },
   forgot: async (page, options) => {
@@ -143,7 +187,7 @@ for (const [state, open] of Object.entries(STATES)) {
 }
 
 test.describe('auth pages', () => {
-  for (const path of [`/signup?invite=${INVITE}`, '/forgot-password', '/reset-password?token=visual']) {
+  for (const path of [`/signup?invite=${INVITE}`, '/verify-email', '/forgot-password', '/reset-password?token=visual']) {
     test(`${path} never scrolls sideways at 360 and 768 @mobile`, async ({ page }) => {
       for (const width of [360, 768]) {
         const { unstubbed } = await openPage(page, path, { width });
@@ -181,6 +225,39 @@ test.describe('auth pages', () => {
     expectEverythingStubbed(unstubbed);
   });
 
+  test('a confirmation link that worked signs the player in and loads the app', async ({ page }) => {
+    // Not openPage: the page navigates away as soon as the answer lands.
+    let verified = 0;
+    await page.route(`${API}/**`, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    await page.route(`${SESSION_API}/auth/signup/verify`, (route) => {
+      verified += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'p1', token: 'header.eyJwbGF5ZXJfaWQiOiJwMSJ9.sig', invite_no_longer_valid: true }),
+      });
+    });
+    await page.goto('/verify-email?token=visual');
+    await expect(page).toHaveURL(/\/welcome\?invite=expired$/);
+    expect(verified).toBe(1);
+    expect(await page.evaluate(() => localStorage.getItem('calciotto-token'))).toContain('eyJwbGF5ZXJfaWQiOiJwMSJ9');
+  });
+
+  test('a group refused by the backend shows under its field', async ({ page }) => {
+    const { unstubbed } = await openPage(page, '/signup', {
+      stubs: { '/auth/signup': { status: 400, body: { error: 'the two teams need different names', code: 'team_names_identical' } } },
+    });
+    await page.getByRole('radio', { name: /Create a group/ }).click();
+    await page.fill('#signup-group-name', 'Thursday Football');
+    await page.fill('#signup-group-first', 'Reds');
+    await page.fill('#signup-group-second', 'Blues');
+    await fillSignup(page);
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+    await expect(page.locator('.field-error')).toHaveText('The two teams need different names.');
+    await expect(page.locator('#signup-group-second')).toHaveAttribute('aria-invalid', 'true');
+    expectEverythingStubbed(unstubbed);
+  });
+
   test('a reset link with no token says it has expired, without a request', async ({ page }) => {
     const { unstubbed } = await openPage(page, '/reset-password');
     await page.fill('#password', 'password');
@@ -191,6 +268,7 @@ test.describe('auth pages', () => {
 
   test('an empty invite code is refused in the toast, without a request', async ({ page }) => {
     const { unstubbed } = await openPage(page, '/signup');
+    await page.getByRole('radio', { name: /I have an invite code/ }).click();
     await fillSignup(page);
     await page.getByRole('button', { name: 'Sign up', exact: true }).click();
     await expectToast(page, 'Invite code is required.');

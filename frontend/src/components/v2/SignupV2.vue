@@ -1,61 +1,116 @@
 <template>
   <main class="page is-auth auth-v2 has-toast-room signup-v2">
-    <h1 class="auth-title">{{ $t('auth.signup.title') }}</h1>
-    <p class="auth-lead">{{ $t('auth.signup.lead') }}</p>
+    <template v-if="sentTo">
+      <h1 class="auth-title">{{ $t('auth.signup.sentTitle') }}</h1>
+      <p class="auth-lead">
+        <i18n-t keypath="auth.signup.sentLead" scope="global">
+          <template #email><strong class="sent-email">{{ sentTo }}</strong></template>
+        </i18n-t>
+      </p>
+      <p class="auth-notice" role="status">{{ resent ? $t('auth.signup.resent') : $t('auth.signup.sentHint') }}</p>
+      <button class="btn btn-block" type="button" :disabled="isSubmitting" @click="resend">
+        {{ isSubmitting ? $t('auth.signup.resending') : $t('auth.signup.resend') }}
+      </button>
+      <div class="auth-links">
+        <button class="link-button" type="button" @click="changeEmail">{{ $t('auth.signup.changeEmail') }}</button>
+        <router-link to="/login">{{ $t('auth.signup.login') }}</router-link>
+      </div>
+    </template>
 
-    <form @submit.prevent="submit">
-      <div class="field">
-        <label class="label" for="invite-code">{{ $t('auth.signup.inviteCode') }}</label>
-        <input id="invite-code" v-model="inviteCode" class="code-input" type="text" placeholder="AB2N7TQR"
-          autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="invite-code-hint">
-        <p id="invite-code-hint" class="hint">{{ inviteHint }}</p>
-      </div>
-      <div class="field">
-        <label class="label" for="name">{{ $t('auth.signup.name') }}</label>
-        <input id="name" v-model="name" type="text" required autocomplete="name">
-      </div>
-      <div class="field">
-        <label class="label" for="email">{{ $t('auth.email') }}</label>
-        <input id="email" v-model="email" type="email" required autocomplete="email">
-      </div>
-      <div class="field">
-        <label class="label" for="password">{{ $t('auth.password') }}</label>
-        <input id="password" v-model="password" type="password" required autocomplete="new-password">
-      </div>
-      <button class="btn btn-block" type="submit" :disabled="isSubmitting">{{ isSubmitting ? $t('auth.signup.submitting') : $t('auth.signup.submit') }}</button>
-    </form>
+    <template v-else>
+      <h1 class="auth-title">{{ $t('auth.signup.title') }}</h1>
+      <p class="auth-lead">{{ $t('auth.signup.lead') }}</p>
 
-    <div class="auth-links">
-      <router-link to="/login">{{ $t('auth.signup.login') }}</router-link>
-    </div>
+      <div class="choice" role="radiogroup" :aria-label="$t('auth.signup.choice')">
+        <button v-for="option in options" :key="option.value" type="button" role="radio" class="choice-option"
+          :class="{ 'is-on': mode === option.value }" :aria-checked="String(mode === option.value)" @click="choose(option.value)">
+          <span class="choice-title">{{ option.title }}</span>
+          <span class="choice-note">{{ option.note }}</span>
+        </button>
+      </div>
+
+      <form v-if="mode" novalidate @submit.prevent="submit">
+        <div v-if="mode === 'join'" class="field">
+          <label class="label" for="invite-code">{{ $t('auth.signup.inviteCode') }}</label>
+          <input id="invite-code" v-model="inviteCode" class="code-input" type="text" placeholder="AB2N7TQR"
+            autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="invite-code-hint">
+          <p id="invite-code-hint" class="hint">{{ inviteHint }}</p>
+        </div>
+        <GroupFieldsV2 v-else id-prefix="signup-group" v-model:name="groupName" v-model:first="firstTeam"
+          v-model:second="secondTeam" :error-field="groupError.field" :error="groupError.error" />
+
+        <div class="field">
+          <label class="label" for="name">{{ $t('auth.signup.name') }}</label>
+          <input id="name" v-model="name" type="text" required autocomplete="name">
+        </div>
+        <div class="field">
+          <label class="label" for="email">{{ $t('auth.email') }}</label>
+          <input id="email" v-model="email" type="email" required autocomplete="email">
+        </div>
+        <div class="field">
+          <label class="label" for="password">{{ $t('auth.password') }}</label>
+          <input id="password" v-model="password" type="password" required autocomplete="new-password">
+        </div>
+        <button class="btn btn-block" type="submit" :disabled="isSubmitting">{{ isSubmitting ? $t('auth.signup.submitting') : $t('auth.signup.submit') }}</button>
+      </form>
+
+      <div class="auth-links">
+        <router-link to="/login">{{ $t('auth.signup.login') }}</router-link>
+      </div>
+    </template>
     <AppToast ref="toast" />
   </main>
 </template>
 
 <script>
 import AppToast from '@/components/AppToast.vue';
+import GroupFieldsV2 from './GroupFieldsV2.vue';
 import { signup, setToken } from '@/services/api';
 import { authErrorMessage } from '@/services/v2Auth';
+import { buildNewGroup, fieldOfGroupError } from '@/services/v2Groups';
 
-// The sign up page. An invite code is the only way into a group, so it comes
-// first; an admin's shared link (/signup?invite=CODE) fills it in. Failures
-// go to the shared toast, as on the login page.
+// The sign up page. A new account either joins a group with its invite code
+// (an admin's shared link, /signup?invite=CODE, picks that and fills the code
+// in) or creates a group, and the player picks which first: neither is the
+// default, so nobody creates a duplicate of the group they were invited to,
+// or types a code they don't have.
+//
+// In production the answer is "check your inbox": the account only exists
+// once the emailed link is opened (VerifyEmailV2). Without a mailer (local
+// development) it is a session straight away, as before. Failures go to the
+// shared toast, except a group field's, which shows under that field.
 export default {
   name: 'SignupV2',
-  components: { AppToast },
+  components: { AppToast, GroupFieldsV2 },
   data() {
     const invite = this.$route.query.invite;
     const linkCode = typeof invite === 'string' ? invite : '';
     return {
       linkCode,
+      mode: linkCode ? 'join' : '',
       inviteCode: linkCode,
+      groupName: '',
+      firstTeam: '',
+      secondTeam: '',
+      groupError: { field: '', error: '' },
       name: '',
       email: '',
       password: '',
       isSubmitting: false,
+      // The address the confirmation email went to; the page then shows
+      // "check your inbox".
+      sentTo: '',
+      lastRequest: null,
+      resent: false,
     };
   },
   computed: {
+    options() {
+      return [
+        { value: 'join', title: this.$t('auth.signup.join'), note: this.$t('auth.signup.joinNote') },
+        { value: 'create', title: this.$t('auth.signup.create'), note: this.$t('auth.signup.createNote') },
+      ];
+    },
     // Says where the code came from while the field still holds the link's.
     inviteHint() {
       return this.linkCode && this.inviteCode === this.linkCode
@@ -64,27 +119,78 @@ export default {
     },
   },
   methods: {
+    choose(mode) {
+      this.mode = mode;
+      this.groupError = { field: '', error: '' };
+      this.$refs.toast?.dismiss();
+    },
+    // The request for the chosen mode, or null after showing why not.
+    buildRequest() {
+      const account = { name: this.name, email: this.email, password: this.password };
+      if (this.mode === 'join') {
+        // Checked here before any request: the backend answers the same
+        // (ErrInviteCodeRequired).
+        if (!this.inviteCode.trim()) {
+          this.$refs.toast?.show(this.$t('auth.signup.inviteRequired'), 'error');
+          return null;
+        }
+        return { ...account, inviteCode: this.inviteCode };
+      }
+      const built = buildNewGroup({ name: this.groupName, first: this.firstTeam, second: this.secondTeam });
+      if (built.error) {
+        this.groupError = built;
+        return null;
+      }
+      this.groupError = { field: '', error: '' };
+      return { ...account, group: built.group };
+    },
     async submit() {
       if (this.isSubmitting) return;
       this.$refs.toast?.dismiss();
-      // Checked here before any request: the backend answers the same
-      // (ErrInviteCodeRequired).
-      if (!this.inviteCode.trim()) {
-        this.$refs.toast?.show(this.$t('auth.signup.inviteRequired'), 'error');
-        return;
-      }
+      const request = this.buildRequest();
+      if (request) await this.send(request);
+    },
+    async send(request) {
       this.isSubmitting = true;
       try {
-        // POST /auth/signup returns a session token, as login does: the new
-        // player goes straight to the home page.
-        const { token } = await signup(this.name, this.email, this.password, this.inviteCode);
-        setToken(token);
+        const answer = await signup(request);
+        if (answer && answer.verification_sent) {
+          this.lastRequest = request;
+          this.sentTo = request.email.trim();
+          return true;
+        }
+        // No mailer (local development): a session straight away.
+        setToken(answer.token);
         this.$router.push('/');
+        return true;
       } catch (error) {
-        this.$refs.toast?.show(authErrorMessage(error, this.$t('auth.signup.failed')), 'error');
+        const message = authErrorMessage(error, this.$t('auth.signup.failed'));
+        // A refused group name shows under its field, like the page's own
+        // checks.
+        const field = fieldOfGroupError(error?.response?.data?.code);
+        if (this.mode === 'create' && field && !this.sentTo) {
+          this.groupError = { field, error: message };
+        } else {
+          this.$refs.toast?.show(message, 'error');
+        }
+        return false;
       } finally {
         this.isSubmitting = false;
       }
+    },
+    // The same request again: the backend sends a new link (at most three in
+    // half an hour per address; past that it answers the same, silently).
+    async resend() {
+      if (this.isSubmitting || !this.lastRequest) return;
+      this.$refs.toast?.dismiss();
+      this.resent = false;
+      if (await this.send(this.lastRequest)) this.resent = true;
+    },
+    changeEmail() {
+      this.sentTo = '';
+      this.resent = false;
+      this.$refs.toast?.dismiss();
+      this.$nextTick(() => document.getElementById('email')?.focus());
     },
   },
 };
@@ -102,5 +208,67 @@ export default {
 /* The placeholder keeps the field's mono capitals. */
 .code-input::placeholder {
   letter-spacing: 0.12em;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 24px;
+}
+
+.choice-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 44px;
+  padding: 12px;
+  text-align: left;
+  background: var(--v2-surface);
+  color: var(--v2-text);
+  border: 1px solid var(--v2-outline);
+  border-radius: var(--v2-radius);
+  min-width: 0;
+}
+
+.choice-option.is-on {
+  border-color: var(--v2-accent);
+  box-shadow: inset 0 0 0 1px var(--v2-accent);
+}
+
+.choice-option:focus-visible {
+  outline: 2px solid var(--v2-accent);
+  outline-offset: 2px;
+}
+
+.choice-title {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.choice-note {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--v2-text-muted);
+}
+
+.sent-email {
+  color: var(--v2-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.link-button {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 </style>

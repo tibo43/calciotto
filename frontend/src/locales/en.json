@@ -191,7 +191,7 @@
       "submitting": "Logging in…",
       "submit": "Log in",
       "forgot": "Forgot password?",
-      "signup": "No account yet? Sign up with an invite code",
+      "signup": "No account yet? Sign up",
       "failed": "Login failed. Please check your credentials.",
       "passkeyFailed": "Could not log in with a passkey. Try again or use your password."
     },
@@ -199,7 +199,7 @@
     "password": "Password",
     "signup": {
       "title": "Sign up",
-      "lead": "You need an invite code from your group admin.",
+      "lead": "Join your group with its invite code, or create your own.",
       "inviteCode": "Invite code",
       "name": "Name",
       "submitting": "Signing up…",
@@ -208,7 +208,19 @@
       "hintFromLink": "Filled in from your invite link.",
       "hintAskAdmin": "Ask your group admin for it.",
       "inviteRequired": "Invite code is required.",
-      "failed": "Signup failed. Please try again."
+      "failed": "Signup failed. Please try again.",
+      "choice": "How do you want to start?",
+      "join": "I have an invite code",
+      "joinNote": "Join a group that already exists.",
+      "create": "Create a group",
+      "createNote": "Start a new group and invite your players.",
+      "sentTitle": "Check your inbox",
+      "sentLead": "We sent a link to {email}. Open it to finish creating your account. It works for 24 hours.",
+      "sentHint": "Nothing there? Check your spam folder.",
+      "resend": "Send again",
+      "resending": "Sending…",
+      "resent": "We sent the link again.",
+      "changeEmail": "Use another email address"
     },
     "forgot": {
       "title": "Forgot password",
@@ -228,6 +240,17 @@
       "requestNew": "Request a new link",
       "expired": "This link has expired. Request a new one.",
       "failed": "Could not reset the password. Please try again."
+    },
+    "verify": {
+      "title": "Confirming your email",
+      "working": "One moment…",
+      "failedTitle": "This link doesn’t work",
+      "expired": "This link has expired or was already used. If you already confirmed your email, log in. Otherwise, sign up again.",
+      "taken": "An account already exists for this email address. Log in instead.",
+      "failed": "Could not confirm your email. Please try again.",
+      "retry": "Try again",
+      "login": "Log in",
+      "signup": "Sign up again"
     }
   },
   "newMatch": {
@@ -528,7 +551,7 @@
     "record": "Record",
     "allSeasons": "All seasons",
     "groups": "Groups",
-    "noGroup": "No group yet. Ask an admin to invite you.",
+    "noGroup": "No group yet. Join one with its invite code, or create your own.",
     "favouriteGroup": "Favourite group",
     "setFavourite": "Set as favourite",
     "favourite": "Favourite",
@@ -643,7 +666,9 @@
       "demoteText": "{name} stays a member of the group. You can make them an admin again later.",
       "removeError": "Could not remove the member.",
       "roleError": "Could not change the role."
-    }
+    },
+    "createGroup": "Create a group",
+    "joinGroup": "Join a group"
   },
   "chat": {
     "label": "@:glossary.agora",
@@ -744,7 +769,6 @@
     "creator_on_unscheduled_match": "Cannot auto-register the creator on an unscheduled match.",
     "email_already_used": "Email already in use.",
     "email_required": "Email must not be empty.",
-    "group_creation_not_available": "Group creation is not available yet.",
     "group_description_too_long": "Description must be at most 1000 characters.",
     "group_details_save_failed": "Could not save group details.",
     "group_link_invalid": "Enter a valid HTTP or HTTPS address up to 2048 characters.",
@@ -764,7 +788,6 @@
     "invitation_update_failed": "Unable to update the invitation.",
     "invite_code_not_found": "No group matches this invite code.",
     "invite_code_required": "Invite code is required.",
-    "joining_not_available": "Joining a group is not available yet.",
     "language_load_failed": "Could not load your language.",
     "language_save_failed": "Could not save your language.",
     "last_admin": "Cannot demote the group's last admin.",
@@ -803,7 +826,6 @@
     "session_renew_failed": "Unable to renew the session.",
     "session_renew_retry": "Session just renewed, retry.",
     "session_start_failed": "Unable to start the session.",
-    "signup_failed": "Unable to complete signup.",
     "team_name_required": "Team name must not be empty.",
     "team_not_found": "Team not found in this group.",
     "team_not_in_group": "Team does not belong to this group.",
@@ -811,6 +833,50 @@
     "unsupported_language": "Unsupported language.",
     "voted_player_not_on_roster": "The player voted for is not on this match's roster.",
     "voter_not_on_roster": "Only players on this match's roster can vote for MVP.",
-    "voting_closed": "Voting for MVP is closed for this match."
+    "voting_closed": "Voting for MVP is closed for this match.",
+    "team_name_too_long": "Team name must be at most {max} characters.",
+    "team_names_identical": "The two teams need different names.",
+    "group_name_required": "Group name must not be empty.",
+    "group_name_too_long": "Group name must be at most {max} characters.",
+    "group_limit_reached": "You can create at most {max} groups.",
+    "invalid_signup_token": "Invalid or expired confirmation link.",
+    "signup_unavailable": "Signup is temporarily unavailable.",
+    "group_creation_failed": "Unable to create the group.",
+    "join_group_failed": "Unable to join the group."
+  },
+  "groupForm": {
+    "name": "Group name",
+    "namePlaceholder": "Thursday Football",
+    "teams": "Teams",
+    "firstTeam": "First team",
+    "secondTeam": "Second team",
+    "firstPlaceholder": "White",
+    "secondPlaceholder": "Black",
+    "teamsHint": "Every match is played between these two teams. You can rename them later."
+  },
+  "welcome": {
+    "title": "Welcome to Agoran",
+    "lead": "You’re not in a group yet. Join your group with its invite code, or create your own.",
+    "inviteExpired": "The invitation you signed up with no longer works. Ask your group admin for a new code, or create your own group.",
+    "create": "Create a group",
+    "join": "Join with a code"
+  },
+  "newGroup": {
+    "title": "New group",
+    "lead": "You’ll be its admin. Invite your players once it’s created.",
+    "create": "Create the group",
+    "creating": "Creating…",
+    "failed": "Could not create the group. Please try again.",
+    "createdTitle": "Your group is ready",
+    "createdLead": "Share this invite code with your players: they enter it when they sign up.",
+    "open": "Go to my group"
+  },
+  "join": {
+    "title": "Join a group",
+    "lead": "Enter the invite code your group admin gave you.",
+    "code": "Invite code",
+    "submit": "Join",
+    "joining": "Joining…",
+    "failed": "Could not join the group. Please try again."
   }
 }

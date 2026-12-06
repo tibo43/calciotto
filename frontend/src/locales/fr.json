@@ -191,7 +191,7 @@
       "submitting": "Connexion…",
       "submit": "Se connecter",
       "forgot": "Mot de passe oublié ?",
-      "signup": "Pas encore de compte ? Inscris-toi avec un code d’invitation",
+      "signup": "Pas encore de compte ? Inscris-toi",
       "failed": "Échec de la connexion. Vérifie tes identifiants.",
       "passkeyFailed": "Connexion avec la clé d’accès impossible. Réessaie ou utilise ton mot de passe."
     },
@@ -199,7 +199,7 @@
     "password": "Mot de passe",
     "signup": {
       "title": "Inscription",
-      "lead": "Il te faut un code d’invitation de l’admin de ton groupe.",
+      "lead": "Rejoins ton groupe avec son code d’invitation, ou crée le tien.",
       "inviteCode": "Code d’invitation",
       "name": "Nom",
       "submitting": "Inscription…",
@@ -208,7 +208,19 @@
       "hintFromLink": "Rempli depuis ton lien d’invitation.",
       "hintAskAdmin": "Demande-le à l’admin de ton groupe.",
       "inviteRequired": "Le code d’invitation est obligatoire.",
-      "failed": "Échec de l’inscription. Réessaie."
+      "failed": "Échec de l’inscription. Réessaie.",
+      "choice": "Comment veux-tu commencer ?",
+      "join": "J’ai un code d’invitation",
+      "joinNote": "Rejoindre un groupe qui existe déjà.",
+      "create": "Créer un groupe",
+      "createNote": "Lancer un nouveau groupe et inviter tes joueurs.",
+      "sentTitle": "Vérifie ta boîte mail",
+      "sentLead": "On a envoyé un lien à {email}. Ouvre-le pour terminer la création de ton compte. Il est valable 24 heures.",
+      "sentHint": "Rien reçu ? Regarde dans tes spams.",
+      "resend": "Renvoyer",
+      "resending": "Envoi…",
+      "resent": "On t’a renvoyé le lien.",
+      "changeEmail": "Utiliser une autre adresse e-mail"
     },
     "forgot": {
       "title": "Mot de passe oublié",
@@ -228,6 +240,17 @@
       "requestNew": "Demander un nouveau lien",
       "expired": "Ce lien a expiré. Demandes-en un nouveau.",
       "failed": "Impossible de réinitialiser le mot de passe. Réessaie."
+    },
+    "verify": {
+      "title": "Confirmation de ton e-mail",
+      "working": "Un instant…",
+      "failedTitle": "Ce lien ne marche pas",
+      "expired": "Ce lien a expiré ou a déjà servi. Si tu as déjà confirmé ton e-mail, connecte-toi. Sinon, inscris-toi à nouveau.",
+      "taken": "Un compte existe déjà avec cette adresse e-mail. Connecte-toi plutôt.",
+      "failed": "Impossible de confirmer ton e-mail. Réessaie.",
+      "retry": "Réessayer",
+      "login": "Se connecter",
+      "signup": "S’inscrire à nouveau"
     }
   },
   "newMatch": {
@@ -522,7 +545,7 @@
     "record": "Bilan",
     "allSeasons": "Toutes les saisons",
     "groups": "Groupes",
-    "noGroup": "Pas encore de groupe. Demande à un admin de t’inviter.",
+    "noGroup": "Pas encore de groupe. Rejoins-en un avec son code d’invitation, ou crée le tien.",
     "favouriteGroup": "Groupe favori",
     "setFavourite": "Mettre en favori",
     "favourite": "Favori",
@@ -637,7 +660,9 @@
       "demoteText": "{name} reste membre du groupe. Tu pourras le renommer admin plus tard.",
       "removeError": "Impossible de retirer le membre.",
       "roleError": "Impossible de changer le rôle."
-    }
+    },
+    "createGroup": "Créer un groupe",
+    "joinGroup": "Rejoindre un groupe"
   },
   "chat": {
     "label": "@:glossary.agora",
@@ -738,7 +763,6 @@
     "creator_on_unscheduled_match": "Le créateur ne peut pas être inscrit automatiquement à un match sans horaire.",
     "email_already_used": "Cet e-mail est déjà utilisé.",
     "email_required": "L’e-mail est obligatoire.",
-    "group_creation_not_available": "La création de groupe n’est pas encore disponible.",
     "group_description_too_long": "La description ne peut pas dépasser 1 000 caractères.",
     "group_details_save_failed": "Impossible d’enregistrer les infos du groupe.",
     "group_link_invalid": "Saisis une adresse HTTP ou HTTPS valide de 2 048 caractères maximum.",
@@ -758,7 +782,6 @@
     "invitation_update_failed": "Impossible de mettre à jour l’invitation.",
     "invite_code_not_found": "Aucun groupe ne correspond à ce code d’invitation.",
     "invite_code_required": "Le code d’invitation est obligatoire.",
-    "joining_not_available": "Rejoindre un groupe n’est pas encore possible.",
     "language_load_failed": "Impossible de charger ta langue.",
     "language_save_failed": "Impossible d’enregistrer ta langue.",
     "last_admin": "Tu ne peux pas retirer le dernier admin du groupe.",
@@ -797,7 +820,6 @@
     "session_renew_failed": "Impossible de prolonger ta session.",
     "session_renew_retry": "Ta session vient d’être renouvelée, réessaie.",
     "session_start_failed": "Impossible de te connecter pour le moment.",
-    "signup_failed": "Impossible de terminer l’inscription.",
     "team_name_required": "Le nom de l’équipe est obligatoire.",
     "team_not_found": "Équipe introuvable dans ce groupe.",
     "team_not_in_group": "Cette équipe n’appartient pas à ce groupe.",
@@ -805,6 +827,50 @@
     "unsupported_language": "Langue non prise en charge.",
     "voted_player_not_on_roster": "Le joueur choisi n’est pas dans la composition de ce match.",
     "voter_not_on_roster": "Seuls les joueurs de la composition de ce match peuvent voter pour le MVP.",
-    "voting_closed": "Le vote pour le MVP est terminé pour ce match."
+    "voting_closed": "Le vote pour le MVP est terminé pour ce match.",
+    "team_name_too_long": "Le nom de l’équipe ne doit pas dépasser {max} caractères.",
+    "team_names_identical": "Les deux équipes doivent avoir des noms différents.",
+    "group_name_required": "Le nom du groupe est obligatoire.",
+    "group_name_too_long": "Le nom du groupe ne doit pas dépasser {max} caractères.",
+    "group_limit_reached": "Tu peux créer au maximum {max} groupes.",
+    "invalid_signup_token": "Lien de confirmation invalide ou expiré.",
+    "signup_unavailable": "L’inscription est momentanément indisponible.",
+    "group_creation_failed": "Impossible de créer le groupe.",
+    "join_group_failed": "Impossible de rejoindre le groupe."
+  },
+  "groupForm": {
+    "name": "Nom du groupe",
+    "namePlaceholder": "Foot du jeudi",
+    "teams": "Équipes",
+    "firstTeam": "Première équipe",
+    "secondTeam": "Deuxième équipe",
+    "firstPlaceholder": "Blancs",
+    "secondPlaceholder": "Noirs",
+    "teamsHint": "Chaque match oppose ces deux équipes. Tu pourras les renommer plus tard."
+  },
+  "welcome": {
+    "title": "Bienvenue sur Agoran",
+    "lead": "Tu n’es dans aucun groupe pour l’instant. Rejoins ton groupe avec son code d’invitation, ou crée le tien.",
+    "inviteExpired": "L’invitation utilisée à ton inscription ne marche plus. Demande un nouveau code à l’admin de ton groupe, ou crée ton propre groupe.",
+    "create": "Créer un groupe",
+    "join": "Rejoindre avec un code"
+  },
+  "newGroup": {
+    "title": "Nouveau groupe",
+    "lead": "Tu en seras l’admin. Invite tes joueurs une fois qu’il est créé.",
+    "create": "Créer le groupe",
+    "creating": "Création…",
+    "failed": "Impossible de créer le groupe. Réessaie.",
+    "createdTitle": "Ton groupe est prêt",
+    "createdLead": "Partage ce code d’invitation avec tes joueurs : ils le saisissent à leur inscription.",
+    "open": "Aller à mon groupe"
+  },
+  "join": {
+    "title": "Rejoindre un groupe",
+    "lead": "Saisis le code d’invitation que l’admin de ton groupe t’a donné.",
+    "code": "Code d’invitation",
+    "submit": "Rejoindre",
+    "joining": "Connexion au groupe…",
+    "failed": "Impossible de rejoindre le groupe. Réessaie."
   }
 }

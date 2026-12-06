@@ -18,6 +18,7 @@ async function openScreen(page, screen, theme = 'light') {
   if (screen.options) {
     const { unstubbed } = await gotoApp(page, screen.path, { ...screen.options, theme });
     await expect(page.locator('.design-v2').first()).toBeVisible();
+    if (screen.prepare) await screen.prepare(page);
     return unstubbed;
   }
   // Signed out: no token, and an API that answers nothing.
@@ -26,6 +27,7 @@ async function openScreen(page, screen, theme = 'light') {
   await page.addInitScript((value) => localStorage.setItem('calciotto-theme', value), theme);
   await page.goto(screen.path);
   await expect(page.locator('main, form').first()).toBeVisible();
+  if (screen.prepare) await screen.prepare(page);
   return [];
 }
 
