@@ -1,5 +1,4 @@
-// Profile, group, notifications, group settings, and account with design-v2
-// on. The flag stays off in every other spec.
+// Profile, group, notifications, group settings, and account.
 
 const { test, expect } = require('@playwright/test');
 const data = require('./fixtures/data');
@@ -14,7 +13,7 @@ stats.Email = 'thibaut@example.com';
 
 // push-notifications too: the Notifications row and page only exist for
 // players with that feature, as on today's profile.
-const V2 = { features: ['design-v2', 'push-notifications'], playerStats: stats };
+const V2 = { features: ['push-notifications'], playerStats: stats };
 const GROUP = `/profile/groups/${data.GROUP_ID}`;
 const WEBSITE_LABEL = 'Request to join our group chat';
 const groupsWithDetails = data.groups.map((group) => group.id === data.GROUP_ID ? {

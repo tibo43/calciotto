@@ -13,7 +13,7 @@ const NOT_OPEN = data.scheduledNotOpenMatch;
 const MATCHES = [...data.matches.filter((match) => match.ID !== data.scheduledOpenMatch.ID), NOT_OPEN];
 const CREATOR = [{ ...data.registrations.find((entry) => entry.PlayerID === data.CURRENT_PLAYER_ID), Position: 1, IsWaiting: false }];
 const MEMBER = data.groups.map((group) => ({ ...group, role: 'member' }));
-const BASE = { features: ['design-v2'], matches: MATCHES, registrations: CREATOR, groups: MEMBER };
+const BASE = { matches: MATCHES, registrations: CREATOR, groups: MEMBER };
 const LABELS = { it: 'Apertura iscrizioni', de: 'Anmeldung ab' };
 const PHONE = { width: 360, height: 780 };
 

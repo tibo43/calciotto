@@ -72,19 +72,15 @@ module.exports = defineConfig({
     locale: 'en-US',
     timezoneId: 'Europe/Paris',
     colorScheme: 'light',
-    // 'on' rather than 'retain-on-failure' for both: on a passing run the HTML
-    // report otherwise shows only a bare list of step titles, with no way to
-    // see what the page actually looked like — `toHaveScreenshot` itself only
-    // attaches its expected/actual/diff triptych when the comparison fails, so
-    // a green run leaves nothing to inspect either. Trace gives a full
-    // timeline (DOM snapshot, console, network at every action) and video
-    // gives a literal recording — together, "what did this test actually do"
-    // is answerable from the artifact alone, not only from a diff. The suite
-    // is 12 short tests (a few seconds total), so the extra recording
-    // overhead and artifact size are negligible; this would be worth revisiting
-    // to 'retain-on-failure' if the suite grows enough for that to change.
-    trace: 'on',
-    video: 'on',
+    // Kept only for a failing test. Both used to be 'on', so that a passing
+    // run's report showed what each test did, back when the suite was a dozen
+    // short tests. It is well over a hundred now (and the weekly flake check
+    // runs it five times over), so recording every passing test cost run time
+    // and a large artifact for something nobody opened. A failing test still
+    // carries its trace (DOM snapshot, console, network at every action) and
+    // its video next to the expected/actual/diff triptych.
+    trace: 'retain-on-failure',
+    video: 'retain-on-failure',
     // The production build registers public/sw.js (see main.js). Nothing here
     // tests it, and a worker that outlived one test into the next would be
     // state the screenshots don't control.

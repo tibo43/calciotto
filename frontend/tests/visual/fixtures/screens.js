@@ -5,8 +5,6 @@
 const { expect } = require('@playwright/test');
 const data = require('./data');
 
-const V2 = { features: ['design-v2'] };
-
 const editRegistrations = data.registrations.slice(0, 13).map((entry, index) => ({
   ...entry,
   Position: index + 1,
@@ -31,25 +29,24 @@ const PASSKEYS = [
 ];
 
 const PREDICTIONS = {
-  features: ['design-v2'],
   matches: data.predictionMatches,
   predictionSummaries: data.predictionSummaries,
   predictionStandings: data.predictionStandings,
 };
 
-const PROFILE = { features: ['design-v2', 'push-notifications'], playerStats: stats };
+const PROFILE = { features: ['push-notifications'], playerStats: stats };
 
 // name: file-name stem; ready: a locator that proves the page is drawn.
 const SCREENS = [
-  { name: 'home', path: '/', options: V2, ready: '.hero, .home-hero, main' },
-  { name: 'match-open', path: `/matches/${data.scheduledOpenMatch.ID}`, options: V2 },
-  { name: 'match-played', path: `/matches/${data.playedMatch.ID}`, options: V2 },
-  { name: 'match-edit', path: `/matches/${data.scheduledClosedMatch.ID}/edit`, options: { ...V2, registrations: editRegistrations, matchDetails: { [editMatch.ID]: editMatch } } },
-  { name: 'match-new', path: '/matches/new', options: V2 },
-  { name: 'rankings-points', path: '/rankings', options: { features: ['design-v2', 'agoranking'] } },
-  { name: 'rankings-scorers', path: '/rankings?tab=scorers', options: { features: ['design-v2', 'agoranking'] } },
-  { name: 'rankings-mvp', path: '/rankings?tab=motm', options: { features: ['design-v2', 'agoranking'] } },
-  { name: 'rankings-agoranking', path: '/rankings?tab=agoranking', options: { features: ['design-v2', 'agoranking'] } },
+  { name: 'home', path: '/', options: {}, ready: '.hero, .home-hero, main' },
+  { name: 'match-open', path: `/matches/${data.scheduledOpenMatch.ID}`, options: {} },
+  { name: 'match-played', path: `/matches/${data.playedMatch.ID}`, options: {} },
+  { name: 'match-edit', path: `/matches/${data.scheduledClosedMatch.ID}/edit`, options: { registrations: editRegistrations, matchDetails: { [editMatch.ID]: editMatch } } },
+  { name: 'match-new', path: '/matches/new', options: {} },
+  { name: 'rankings-points', path: '/rankings', options: { features: ['agoranking'] } },
+  { name: 'rankings-scorers', path: '/rankings?tab=scorers', options: { features: ['agoranking'] } },
+  { name: 'rankings-mvp', path: '/rankings?tab=motm', options: { features: ['agoranking'] } },
+  { name: 'rankings-agoranking', path: '/rankings?tab=agoranking', options: { features: ['agoranking'] } },
   { name: 'predictions-matches', path: '/predictions', options: PREDICTIONS },
   { name: 'predictions-leaderboard', path: '/predictions?tab=leaderboard', options: PREDICTIONS },
   { name: 'profile', path: '/profile', options: PROFILE },

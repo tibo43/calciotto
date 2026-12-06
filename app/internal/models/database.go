@@ -98,9 +98,9 @@ const FeaturePWAInstall = "pwa-install"
 // Launched (see LaunchedFeatures).
 const FeaturePushNotifications = "push-notifications"
 
-// FeatureDesignV2 switches the signed-in shell onto the redesign. The
-// frontend adds a design-v2 class to the app root when this key comes back
-// from GET /players/me/features. Launched (see LaunchedFeatures).
+// FeatureDesignV2 used to switch the signed-in shell onto the redesign. It is
+// launched (see LaunchedFeatures) and the redesign is now the only shell: the
+// frontend no longer reads this key.
 const FeatureDesignV2 = "design-v2"
 
 // FeaturePasskeys enables passkey enrollment and sign-in. Still hidden: only

@@ -1,24 +1,22 @@
-// Home and match detail with the design-v2 feature on. The flag stays off in
-// every other spec, so those baselines keep photographing today's screens.
+// Home and match detail.
 
 const { test, expect } = require('@playwright/test');
 const data = require('./fixtures/data');
 const { gotoApp, expectEverythingStubbed, expectNoHorizontalOverflow } = require('./fixtures/app');
 
-const V2 = { features: ['design-v2'] };
 const OPEN = data.scheduledOpenMatch.ID;
 const PLAYED = data.playedMatch.ID;
 
 test.describe('design v2 home and match', () => {
   test('home, signed up', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', V2);
+    const { unstubbed } = await gotoApp(page, '/');
     await expect(page.getByText("You're signed up")).toBeVisible();
     await expect(page).toHaveScreenshot('v2-home.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
   });
 
   test('home, signed up, dark', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', { ...V2, theme: 'dark' });
+    const { unstubbed } = await gotoApp(page, '/', { theme: 'dark' });
     await expect(page.locator('.design-v2.dark-mode')).toBeVisible();
     await expect(page.getByText("You're signed up")).toBeVisible();
     await expect(page).toHaveScreenshot('v2-home-dark.png', { fullPage: true });
@@ -26,7 +24,7 @@ test.describe('design v2 home and match', () => {
   });
 
   test('home, signed up @mobile', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', V2);
+    const { unstubbed } = await gotoApp(page, '/');
     await expect(page.getByText("You're signed up")).toBeVisible();
     await expect(page).toHaveScreenshot('v2-home-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);
@@ -34,7 +32,7 @@ test.describe('design v2 home and match', () => {
   });
 
   test('home, signed up, dark @mobile', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', { ...V2, theme: 'dark' });
+    const { unstubbed } = await gotoApp(page, '/', { theme: 'dark' });
     await expect(page.getByText("You're signed up")).toBeVisible();
     await expect(page).toHaveScreenshot('v2-home-dark-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);
@@ -42,7 +40,7 @@ test.describe('design v2 home and match', () => {
   });
 
   test('home, withdraw confirmation', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', V2);
+    const { unstubbed } = await gotoApp(page, '/');
     await page.getByRole('button', { name: 'Withdraw', exact: true }).click();
     await expect(page.getByRole('dialog').getByText('Withdraw from this match?')).toBeVisible();
     await expect(page).toHaveScreenshot('v2-home-withdraw.png', { fullPage: true });
@@ -50,7 +48,7 @@ test.describe('design v2 home and match', () => {
   });
 
   test('upcoming match, waiting list', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${OPEN}`, V2);
+    const { unstubbed } = await gotoApp(page, `/matches/${OPEN}`);
     await expect(page.getByRole('heading', { name: 'Waiting list' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Manage match' })).toBeVisible();
     await expect(page).toHaveScreenshot('v2-match-upcoming.png', { fullPage: true });
@@ -58,14 +56,14 @@ test.describe('design v2 home and match', () => {
   });
 
   test('upcoming match, waiting list, dark', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${OPEN}`, { ...V2, theme: 'dark' });
+    const { unstubbed } = await gotoApp(page, `/matches/${OPEN}`, { theme: 'dark' });
     await expect(page.getByRole('heading', { name: 'Waiting list' })).toBeVisible();
     await expect(page).toHaveScreenshot('v2-match-upcoming-dark.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
   });
 
   test('upcoming match, waiting list @mobile', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${OPEN}`, V2);
+    const { unstubbed } = await gotoApp(page, `/matches/${OPEN}`);
     await expect(page.getByRole('heading', { name: 'Waiting list' })).toBeVisible();
     await expect(page).toHaveScreenshot('v2-match-upcoming-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);
@@ -73,7 +71,7 @@ test.describe('design v2 home and match', () => {
   });
 
   test('played match, vote closed', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, V2);
+    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`);
     await expect(page.getByText('MVP vote closed', { exact: true })).toBeVisible();
     await expect(page).toHaveScreenshot('v2-match-played.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
@@ -86,7 +84,7 @@ test.describe('design v2 home and match', () => {
   ].map(([n, positions]) => ({ PlayerID: `bbbbbbbb-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, PreferredPositions: positions }));
 
   test('played match, positions for an admin', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { ...V2, matchPositions });
+    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { matchPositions });
     await expect(page.locator('.player', { hasText: 'Thibaut Fabre' }).locator('.pos-tag')).toHaveText('DEF · MID');
     await expect(page.locator('.player', { hasText: 'Alessandro Moretti' }).locator('.pos-tag')).toHaveCount(0);
     await expect(page).toHaveScreenshot('v2-match-played-positions.png', { fullPage: true });
@@ -94,7 +92,7 @@ test.describe('design v2 home and match', () => {
   });
 
   test('played match, positions for an admin @mobile', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { ...V2, matchPositions, theme: 'dark' });
+    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { matchPositions, theme: 'dark' });
     await expect(page.locator('.pos-tag')).toHaveCount(7);
     await expect(page).toHaveScreenshot('v2-match-played-positions-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);
@@ -103,14 +101,14 @@ test.describe('design v2 home and match', () => {
 
   test('played match, positions for a member too', async ({ page }) => {
     const groups = data.groups.map((group) => ({ ...group, role: 'member' }));
-    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { ...V2, groups, matchPositions });
+    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { groups, matchPositions });
     await expect(page.getByText('MVP vote closed', { exact: true })).toBeVisible();
     await expect(page.locator('.pos-tag')).toHaveCount(7);
     expectEverythingStubbed(unstubbed);
   });
 
   test('played match, vote closed, dark', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { ...V2, theme: 'dark' });
+    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, { theme: 'dark' });
     await expect(page.getByText('MVP vote closed', { exact: true })).toBeVisible();
     await expect(page).toHaveScreenshot('v2-match-played-dark.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
@@ -131,7 +129,6 @@ const teamsSet = {
   ],
 };
 const TEAMS_SET = {
-  ...V2,
   matches: data.matches.map((match) => (match.ID === teamsSet.ID ? teamsSet : match)),
   predictionSummaries: { [teamsSet.ID]: { Entries: [], Count: 5, Revealed: false, Odds: { TeamAOdds: 1.85, DrawOdds: 3.4, TeamBOdds: 2.1 } } },
 };
@@ -162,7 +159,7 @@ test.describe('design v2 once the teams are set', () => {
   // Every place taken and the caller not signed up: the waiting list.
   test('home, list full @mobile', async ({ page }) => {
     const notMe = data.registrations.map((entry) => (entry.PlayerID === ME ? { ...entry, PlayerID: 'eeeeeeee-0000-4000-8000-000000000001' } : entry));
-    const { unstubbed } = await gotoApp(page, '/', { ...V2, registrations: notMe });
+    const { unstubbed } = await gotoApp(page, '/', { registrations: notMe });
     await expect(page.getByRole('button', { name: 'Join the waiting list' })).toBeVisible();
     await expect(page).toHaveScreenshot('v2-home-full-mobile.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
@@ -182,7 +179,7 @@ const NAV = '.nav-text, .nav-ico';
 
 test.describe('design v2 once the score is recorded', () => {
   test('home, the last match keeps the header, as an admin', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', { ...V2, matches: [...data.matches.slice(0, 2), recorded] });
+    const { unstubbed } = await gotoApp(page, '/', { matches: [...data.matches.slice(0, 2), recorded] });
     const hero = page.locator('.hero-last');
     await expect(hero.locator('.label')).toHaveText('Last match');
     await expect(hero.locator('.hero-date')).toHaveText('Fri 4 Sep');
@@ -199,7 +196,7 @@ test.describe('design v2 once the score is recorded', () => {
   });
 
   test('home, the next scheduled match after it', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', { ...V2, matches: [...data.matches, recorded] });
+    const { unstubbed } = await gotoApp(page, '/', { matches: [...data.matches, recorded] });
     await expect(page.locator('.hero .label').first()).toHaveText('Next match');
     await expect(page.locator('.hero .hero-date')).toHaveText('Sun 6 Sep');
     await expect(page.locator('.hero-last')).toHaveCount(0);
@@ -228,7 +225,7 @@ test.describe('design v2 once the score is recorded', () => {
   });
 
   test('home, the match button alone on the right, no sign-up status line', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', V2);
+    const { unstubbed } = await gotoApp(page, '/');
     await expect(page.locator('.hero-status .hero-meta')).toHaveCount(0);
     await expect(page.locator('.hero-status .hero-status-btn')).toHaveText('View match');
     await expect(page.getByRole('link', { name: 'Manage match' })).toBeVisible();
@@ -239,7 +236,7 @@ test.describe('design v2 once the score is recorded', () => {
   });
 
   test('match page, the result and no sign-ups', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${recorded.ID}`, { ...V2, matches: [...data.matches, recorded] });
+    const { unstubbed } = await gotoApp(page, `/matches/${recorded.ID}`, { matches: [...data.matches, recorded] });
     await expect(page.locator('.board .board-score')).toHaveText('4–6');
     await expect(page.locator('.motm-line')).toBeVisible();
     await expect(page.locator('main.page')).not.toContainText(/Sign up|Withdraw|Sign-ups|places left/);
@@ -252,7 +249,7 @@ test.describe('design v2 menu', () => {
   for (const [name, path] of [['match page', `/matches/${PLAYED}`], ['edit page', `/matches/${data.scheduledClosedMatch.ID}/edit`], ['new match', '/matches/new']]) {
     test(`${name}, no tab highlighted`, async ({ page }) => {
       const closed = data.scheduledClosedMatch;
-      const { unstubbed } = await gotoApp(page, path, { ...V2, matchDetails: { [closed.ID]: closed } });
+      const { unstubbed } = await gotoApp(page, path, { matchDetails: { [closed.ID]: closed } });
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(page.locator('main.page')).toBeVisible();
       await expect(page.locator(`${NAV}`).first()).toBeAttached();
@@ -263,7 +260,7 @@ test.describe('design v2 menu', () => {
   }
 
   test('home, Matches highlighted', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', V2);
+    const { unstubbed } = await gotoApp(page, '/');
     await expect(page.locator('.hero')).toBeVisible();
     const on = page.locator(`:is(${NAV}).is-on`);
     await expect(on.first()).toHaveAttribute('aria-current', 'page');
@@ -288,7 +285,7 @@ test.describe('design v2 MOTM counts', () => {
 
   for (const theme of ['light', 'dark']) {
     test(`vote open, every count muted, ${theme}`, async ({ page }) => {
-      const { unstubbed } = await gotoApp(page, `/matches/${recorded.ID}`, { ...V2, theme, matches: [...data.matches, recorded] });
+      const { unstubbed } = await gotoApp(page, `/matches/${recorded.ID}`, { theme, matches: [...data.matches, recorded] });
       await expect(page.locator('.motm-line')).toContainText('MVP vote open');
       for (const row of await colours(page)) {
         expect(row.votes).toBe(row.muted);
@@ -299,7 +296,7 @@ test.describe('design v2 MOTM counts', () => {
   }
 
   test('vote closed, the winner in the accent', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`, V2);
+    const { unstubbed } = await gotoApp(page, `/matches/${PLAYED}`);
     await expect(page.getByText('MVP vote closed', { exact: true })).toBeVisible();
     const rows = await colours(page);
     for (const row of rows) {
@@ -315,7 +312,7 @@ test.describe('design v2 home spacing', () => {
   // match button on a phone), 16px to the rule, and the header 16px over
   // Latest matches.
   for (const tag of ['', ' @mobile']) test(`the MOTM line in the header, 16px above and below${tag}`, async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, '/', { ...V2, matches: [...data.matches.slice(0, 2), recorded] });
+    const { unstubbed } = await gotoApp(page, '/', { matches: [...data.matches.slice(0, 2), recorded] });
     const hero = page.locator('.hero-last');
     const line = hero.locator('.hero-motm');
     await expect(line).toHaveAttribute('href', `/matches/${recorded.ID}`);
@@ -332,7 +329,7 @@ test.describe('design v2 home spacing', () => {
 
   test('web, the match button on the date line, centred on it', async ({ page }) => {
     test.skip(page.viewportSize().width < 900, 'web only');
-    const { unstubbed } = await gotoApp(page, '/', V2);
+    const { unstubbed } = await gotoApp(page, '/');
     const date = await page.locator('.hero-date').boundingBox();
     const group = await page.locator('.hero-status').boundingBox();
     const hero = await page.locator('.hero').boundingBox();
@@ -370,7 +367,7 @@ test.describe('design v2 Latest matches rows', () => {
   for (const [tag, width] of [['', 1280], [' @mobile', 390], [' @mobile', 360]]) {
     test(`the score once, on the right, ${width}px${tag}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      const { unstubbed } = await gotoApp(page, '/', { ...V2, matches: [...data.matches, recorded] });
+      const { unstubbed } = await gotoApp(page, '/', { matches: [...data.matches, recorded] });
       const rows = await rowsOf(page);
       expect(rows[0]).toMatchObject({ title: 'Les Bleus vs Les Rouges', label: 'Les Bleus 4–6 Les Rouges, 4 Sep', score: '4–6', cut: false, underScore: false });
       for (const row of rows) {
@@ -384,7 +381,7 @@ test.describe('design v2 Latest matches rows', () => {
   }
 
   test('match page, the score only in the score block', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, `/matches/${recorded.ID}`, { ...V2, matches: [...data.matches, recorded] });
+    const { unstubbed } = await gotoApp(page, `/matches/${recorded.ID}`, { matches: [...data.matches, recorded] });
     await expect(page.locator('.board-score')).toHaveText('4–6');
     expect((await page.locator('main.page').innerText()).match(/\d+\s*–\s*\d+/g)).toEqual(['4–6']);
     expectEverythingStubbed(unstubbed);
@@ -403,7 +400,7 @@ test.describe('design v2 long team names', () => {
       test(`Latest matches rows and header, ${names[0]}, ${width}px${tag}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
         const matches = [...data.matches.slice(0, 2), recorded].map((match) => named(match, names));
-        const { unstubbed } = await gotoApp(page, '/', { ...V2, matches });
+        const { unstubbed } = await gotoApp(page, '/', { matches });
         await page.evaluate(() => document.fonts.ready);
         for (const row of await rowsOf(page)) {
           expect(row).toMatchObject({ cut: false, underScore: false, scoreCentred: true });

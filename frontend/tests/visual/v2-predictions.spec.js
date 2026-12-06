@@ -1,12 +1,10 @@
-// Predictions with the design-v2 feature on. The flag stays off in every
-// other spec, so those baselines keep photographing today's screens.
+// Predictions.
 
 const { test, expect } = require('@playwright/test');
 const data = require('./fixtures/data');
 const { gotoApp, expectEverythingStubbed, expectNoHorizontalOverflow } = require('./fixtures/app');
 
 const V2 = {
-  features: ['design-v2'],
   matches: data.predictionMatches,
   predictionSummaries: data.predictionSummaries,
   predictionStandings: data.predictionStandings,
