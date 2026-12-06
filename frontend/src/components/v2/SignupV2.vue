@@ -38,7 +38,7 @@
           <label class="label" for="password">{{ $t('auth.password') }}</label>
           <input id="password" v-model="password" type="password" required autocomplete="new-password"
             aria-describedby="password-hint">
-          <p id="password-hint" class="hint">{{ $t('auth.passwordHint', { min: minPasswordLength }) }}</p>
+          <p id="password-hint" class="hint">{{ $t('auth.passwordHint', { min: minPasswordLength, max: maxPasswordLength }) }}</p>
         </div>
 
         <h2 id="signup-group-title" class="label group-section">{{ $t('auth.signup.groupSection') }}</h2>
@@ -77,7 +77,7 @@ import AppToast from '@/components/AppToast.vue';
 import GroupFieldsV2 from './GroupFieldsV2.vue';
 import { signup, setToken } from '@/services/api';
 import { hasApiErrorCode } from '@/services/apiError';
-import { MIN_PASSWORD_LENGTH, authErrorMessage } from '@/services/v2Auth';
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, authErrorMessage } from '@/services/v2Auth';
 import { buildNewGroup, fieldOfGroupError } from '@/services/v2Groups';
 
 // The sign up page: the account first (name, email, password), what every
@@ -101,6 +101,7 @@ export default {
     const linkCode = typeof invite === 'string' ? invite : '';
     return {
       minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
       linkCode,
       mode: linkCode ? 'join' : '',
       inviteCode: linkCode,

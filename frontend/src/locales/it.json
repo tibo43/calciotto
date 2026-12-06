@@ -255,7 +255,7 @@
       "login": "Accedi",
       "signup": "Registrati di nuovo"
     },
-    "passwordHint": "Almeno {min} caratteri."
+    "passwordHint": "Tra {min} e {max} caratteri."
   },
   "newMatch": {
     "title": "Nuova partita",
@@ -841,7 +841,8 @@
     "signup_unavailable": "La registrazione non è disponibile al momento.",
     "group_creation_failed": "Impossibile creare il gruppo.",
     "join_group_failed": "Impossibile entrare nel gruppo.",
-    "password_too_long": "La password è troppo lunga."
+    "password_too_long": "La password può avere al massimo {max} caratteri.",
+    "password_too_many_special_characters": "La password contiene troppe emoji o caratteri speciali."
   },
   "groupForm": {
     "name": "Nome del gruppo",

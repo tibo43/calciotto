@@ -61,7 +61,7 @@ describe('SignupV2.vue', () => {
       ['password', 'Password'],
     ]);
     expect(wrapper.find('#password').attributes('aria-describedby')).toBe('password-hint');
-    expect(wrapper.find('#password-hint').text()).toBe('At least 8 characters.');
+    expect(wrapper.find('#password-hint').text()).toBe('Between 8 and 36 characters.');
     expect(wrapper.find('#signup-group-title').text()).toBe('Your group');
     expect(wrapper.find('[role="radiogroup"]').attributes('aria-labelledby')).toBe('signup-group-title');
     expect(options(wrapper).map((option) => [option.find('.choice-title').text(), option.attributes('aria-checked')])).toEqual([

@@ -31,6 +31,7 @@ var sentinelCodes = []errorCode{
 	{services.ErrPasswordRequired, "password_required"},
 	{services.ErrPasswordTooShort, "password_too_short"},
 	{services.ErrPasswordTooLong, "password_too_long"},
+	{services.ErrPasswordTooManyBytes, "password_too_many_special_characters"},
 	{services.ErrPlayerNotFound, "player_not_found"},
 	{services.ErrPlayerAlreadyClaimed, "player_already_claimed"},
 	{services.ErrEmailAlreadyUsed, "email_already_used"},
@@ -107,6 +108,7 @@ var errorParams = map[error]struct {
 	value int
 }{
 	services.ErrPasswordTooShort:    {"min", services.MinPasswordLength},
+	services.ErrPasswordTooLong:     {"max", services.MaxPasswordLength},
 	services.ErrTeamNameTooLong:     {"max", services.MaxTeamNameLength},
 	services.ErrGroupNameTooLong:    {"max", services.MaxGroupNameLength},
 	services.ErrGroupLimitReached:   {"max", services.MaxGroupsCreatedPerPlayer},

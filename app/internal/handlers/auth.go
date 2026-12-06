@@ -80,6 +80,7 @@ var signupValidationErrors = []error{
 	services.ErrPasswordRequired,
 	services.ErrPasswordTooShort,
 	services.ErrPasswordTooLong,
+	services.ErrPasswordTooManyBytes,
 	services.ErrEmailAlreadyUsed,
 	services.ErrInviteCodeRequired,
 	services.ErrInviteCodeNotFound,
@@ -306,7 +307,8 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		case errors.Is(err, services.ErrInvalidResetToken),
 			errors.Is(err, services.ErrPasswordRequired),
 			errors.Is(err, services.ErrPasswordTooShort),
-			errors.Is(err, services.ErrPasswordTooLong):
+			errors.Is(err, services.ErrPasswordTooLong),
+			errors.Is(err, services.ErrPasswordTooManyBytes):
 			c.JSON(http.StatusBadRequest, errorBody(err))
 		default:
 			c.JSON(http.StatusInternalServerError, errorBody(err))

@@ -255,7 +255,7 @@
       "login": "Se connecter",
       "signup": "S’inscrire à nouveau"
     },
-    "passwordHint": "{min} caractères minimum."
+    "passwordHint": "Entre {min} et {max} caractères."
   },
   "newMatch": {
     "title": "Nouveau match",
@@ -841,7 +841,8 @@
     "signup_unavailable": "L’inscription est momentanément indisponible.",
     "group_creation_failed": "Impossible de créer le groupe.",
     "join_group_failed": "Impossible de rejoindre le groupe.",
-    "password_too_long": "Le mot de passe est trop long."
+    "password_too_long": "Le mot de passe doit faire au maximum {max} caractères.",
+    "password_too_many_special_characters": "Le mot de passe contient trop d’emojis ou de caractères spéciaux."
   },
   "groupForm": {
     "name": "Nom du groupe",

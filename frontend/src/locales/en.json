@@ -255,7 +255,7 @@
       "login": "Log in",
       "signup": "Sign up again"
     },
-    "passwordHint": "At least {min} characters."
+    "passwordHint": "Between {min} and {max} characters."
   },
   "newMatch": {
     "title": "New match",
@@ -847,7 +847,8 @@
     "signup_unavailable": "Signup is temporarily unavailable.",
     "group_creation_failed": "Unable to create the group.",
     "join_group_failed": "Unable to join the group.",
-    "password_too_long": "Password is too long."
+    "password_too_long": "Password must be at most {max} characters long.",
+    "password_too_many_special_characters": "Password has too many emoji or special characters."
   },
   "groupForm": {
     "name": "Group name",

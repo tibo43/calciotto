@@ -35,13 +35,16 @@ var (
 	// The message is built from minPasswordLength rather than restating "8",
 	// so raising the floor can never leave the wording behind.
 	ErrPasswordTooShort = fmt.Errorf("password must be at least %d characters long", minPasswordLength)
-	// ErrPasswordTooLong rejects a password bcrypt cannot hash: it refuses
-	// anything over maxPasswordBytes (bcrypt.ErrPasswordTooLong), which would
-	// otherwise surface as a server failure. Bytes, not characters, since
-	// that is bcrypt's limit: about 72 plain letters, fewer with accents or
-	// emoji. The message does not name a number, which would read as
-	// characters.
-	ErrPasswordTooLong      = errors.New("password is too long")
+	// ErrPasswordTooLong rejects a password longer than maxPasswordLength
+	// characters. The real limit is bcrypt's 72 bytes (bcrypt refuses to hash
+	// more, which would otherwise surface as a server failure); 36 characters
+	// stay under it for every letter of the app's languages, accented or not,
+	// and a number in characters is one a player can understand.
+	ErrPasswordTooLong = fmt.Errorf("password must be at most %d characters long", maxPasswordLength)
+	// ErrPasswordTooManyBytes is the safety net under it: 36 characters can
+	// still exceed 72 bytes with emoji (4 bytes each) or other 3-byte
+	// characters (€, typographic quotes, Chinese, Japanese, Korean).
+	ErrPasswordTooManyBytes = errors.New("password has too many emoji or special characters")
 	ErrPlayerNotFound       = errors.New("player not found")
 	ErrPlayerAlreadyClaimed = errors.New("player already has an account")
 	ErrEmailAlreadyUsed     = errors.New("email already in use")
@@ -68,8 +71,15 @@ const minPasswordLength = 8
 // error that names it.
 const MinPasswordLength = minPasswordLength
 
-// maxPasswordBytes is the longest password bcrypt will hash.
-const maxPasswordBytes = 72
+// maxPasswordLength is the longest password a player can choose, in
+// characters, and maxPasswordBytes the longest bcrypt will hash.
+const (
+	maxPasswordLength = 36
+	maxPasswordBytes  = 72
+)
+
+// MaxPasswordLength is maxPasswordLength, for the API error that names it.
+const MaxPasswordLength = maxPasswordLength
 
 // validateNewPassword is the whole policy, in the one place both paths that
 // let a caller choose a password go through (SignupNewPlayer and
@@ -92,8 +102,11 @@ func validateNewPassword(password string) error {
 	if utf8.RuneCountInString(password) < minPasswordLength {
 		return ErrPasswordTooShort
 	}
-	if len(password) > maxPasswordBytes {
+	if utf8.RuneCountInString(password) > maxPasswordLength {
 		return ErrPasswordTooLong
+	}
+	if len(password) > maxPasswordBytes {
+		return ErrPasswordTooManyBytes
 	}
 	return nil
 }
