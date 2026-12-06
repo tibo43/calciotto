@@ -36,7 +36,7 @@ test.describe('design v2 predictions', () => {
   test('matches @mobile', async ({ page }) => {
     const { unstubbed } = await openPredictions(page, '/predictions');
     await expect(page.locator('.pred-state.ok').first()).toBeVisible();
-    const widths = await page.locator('label.ctx').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    const widths = await page.locator('button.ctx').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
     expect(widths[0]).toBeGreaterThan(widths[1]);
     await expect(page).toHaveScreenshot('v2-predictions-matches-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);

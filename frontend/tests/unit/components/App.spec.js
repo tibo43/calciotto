@@ -2,6 +2,7 @@ import { shallowMount, flushPromises } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import App from '@/App.vue';
 import PlayerGuide from '@/components/PlayerGuide.vue';
+import PickList from '@/components/v2/PickList.vue';
 import GearLink from '@/components/v2/GearLink.vue';
 import LocaleSaveErrorToast from '@/components/LocaleSaveErrorToast.vue';
 import { getMyFeatureStatus, getSessionKey, clearToken, completeGuide } from '@/services/api';
@@ -370,12 +371,12 @@ describe('App.vue v2 season selector', () => {
 
     expect(wrapper.vm.v2SeasonLabel).toBe('No season yet');
     expect(wrapper.vm.v2HasSeasons).toBe(false);
-    const seasonLabel = wrapper.findAll('label.ctx').at(1);
+    const seasonLabel = wrapper.findAll('button.ctx').at(1);
     expect(seasonLabel.classes()).toContain('is-disabled');
     expect(seasonLabel.find('.ctx-name').text()).toBe('No season yet');
-    expect(seasonLabel.find('select').element.disabled).toBe(true);
+    expect(seasonLabel.element.disabled).toBe(true);
     expect(seasonLabel.find('.chev').exists()).toBe(false);
-    const groupLabel = wrapper.findAll('label.ctx').at(0);
+    const groupLabel = wrapper.findAll('button.ctx').at(0);
     expect(groupLabel.find('.ctx-name').text()).toBe('Test');
     expect(groupLabel.classes()).not.toContain('is-disabled');
     expect(groupLabel.find('.chev').exists()).toBe(true);
@@ -391,11 +392,58 @@ describe('App.vue v2 season selector', () => {
     await wrapper.vm.$nextTick();
 
     expect(wrapper.vm.v2SeasonLabel).toBe('2026-2027');
-    const seasonLabel = wrapper.findAll('label.ctx').at(1);
+    const seasonLabel = wrapper.findAll('button.ctx').at(1);
     expect(seasonLabel.classes()).not.toContain('is-disabled');
     expect(seasonLabel.find('.ctx-name').text()).toBe('2026-2027');
-    expect(seasonLabel.find('select').element.disabled).toBe(false);
+    expect(seasonLabel.element.disabled).toBe(false);
     expect(seasonLabel.find('.chev').exists()).toBe(true);
   });
-});
 
+  it('opens the shared drop-down list for the group and the season, the current one ticked', async () => {
+    const { wrapper } = await mountAt('/');
+    await flushPromises();
+    const onGroup = vi.fn();
+    const onSeason = vi.fn();
+    Object.assign(wrapper.vm.v2Context, {
+      groups: [{ id: 'g', name: 'Giovedi' }, { id: 'h', name: 'Sunday League' }],
+      groupId: 'g',
+      seasons: ['2025-2026', '2026-2027'],
+      season: '2026-2027',
+      onGroup,
+      onSeason,
+    });
+    await wrapper.vm.$nextTick();
+    const [group, season] = wrapper.findAll('button.ctx');
+    expect(group.attributes('aria-label')).toBe('Group: Giovedi');
+    const list = () => wrapper.findComponent(PickList);
+
+    await group.trigger('click');
+    expect(group.attributes('aria-expanded')).toBe('true');
+    expect(list().props('items')).toEqual([{ id: 'g', label: 'Giovedi' }, { id: 'h', label: 'Sunday League' }]);
+    expect(list().props('current')).toBe('g');
+    // The current group again: nothing to change.
+    list().vm.$emit('pick', 'g');
+    await wrapper.vm.$nextTick();
+    expect(onGroup).not.toHaveBeenCalled();
+    expect(list().exists()).toBe(false);
+    await group.trigger('click');
+    list().vm.$emit('pick', 'h');
+    expect(onGroup).toHaveBeenCalledWith('h');
+
+    await season.trigger('click');
+    expect(list().props('items').map((item) => item.id)).toEqual(['2025-2026', '2026-2027']);
+    expect(list().props('current')).toBe('2026-2027');
+    expect(list().props('align')).toBe('right');
+    // Opening the other control closes this one: one list at a time.
+    await group.trigger('click');
+    expect(wrapper.findAllComponents(PickList)).toHaveLength(1);
+    expect(list().props('current')).toBe('g');
+    await season.trigger('click');
+    list().vm.$emit('pick', '2025-2026');
+    expect(onSeason).toHaveBeenCalledWith('2025-2026');
+    await season.trigger('click');
+    list().vm.$emit('close');
+    await wrapper.vm.$nextTick();
+    expect(list().exists()).toBe(false);
+  });
+});

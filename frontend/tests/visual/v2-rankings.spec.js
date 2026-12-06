@@ -33,7 +33,7 @@ test.describe('design v2 rankings', () => {
     await expect(page.locator('table.stand')).toBeHidden();
     await expect(page.locator('.pcard').first()).toBeVisible();
     await expect(page.getByText('P 9 · W 6 · D 2 · L 1 · GF 14')).toBeVisible();
-    const widths = await page.locator('label.ctx').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    const widths = await page.locator('button.ctx').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
     expect(widths[0]).toBeGreaterThan(widths[1]);
     const pad = await page.locator('table.stand tr.is-me td.rk').evaluate((el) => getComputedStyle(el).paddingLeft);
     expect(pad).toBe('8px');
@@ -41,6 +41,35 @@ test.describe('design v2 rankings', () => {
     await expectNoHorizontalOverflow(page);
     expectEverythingStubbed(unstubbed);
   });
+
+  // The top bar's group and season open the app's shared drop-down list
+  // (the same as the Agora's group picker).
+  for (const project of ['', ' @mobile']) {
+    const suffix = project ? '-mobile' : '';
+    test(`group list${project}`, async ({ page }) => {
+      const { unstubbed } = await openRankings(page, '/rankings');
+      await page.getByRole('button', { name: 'Group: Calciotto Milano' }).click();
+      const list = page.locator('.pick-list');
+      await expect(list.getByRole('button')).toHaveText(['Calciotto Milano', 'Sunday League']);
+      await expect(list.getByRole('button', { name: 'Calciotto Milano' })).toBeFocused();
+      await expect(page).toHaveScreenshot(`v2-rankings-group-list${suffix}.png`);
+      await page.keyboard.press('Escape');
+      await expect(list).toHaveCount(0);
+      expectEverythingStubbed(unstubbed);
+    });
+
+    test(`season list${project}`, async ({ page }) => {
+      const { unstubbed } = await openRankings(page, '/rankings');
+      await page.getByRole('button', { name: /^Season:/ }).click();
+      const list = page.locator('.pick-list');
+      await expect(list.getByRole('button')).toHaveText(['2025-2026', '2026-2027']);
+      await expect(page).toHaveScreenshot(`v2-rankings-season-list${suffix}.png`);
+      await list.getByRole('button', { name: '2025-2026' }).click();
+      await expect(list).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Season: 2025-2026' })).toBeVisible();
+      expectEverythingStubbed(unstubbed);
+    });
+  }
 
   test('scorers', async ({ page }) => {
     const { unstubbed } = await openRankings(page, '/rankings?tab=scorers');

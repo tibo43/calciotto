@@ -1,17 +1,12 @@
 .design-v2 .ctx-pair{display:flex;gap:8px;min-width:0;align-items:center;}
-.design-v2 label.ctx{position:relative;cursor:pointer;}
-/* The group/season selects: the visible text is a span (.ctx-name), and the
-   real <select> covers the whole box invisibly. A select sizes itself from
-   its text ignoring letter-spacing, so styling the select itself clipped the
-   tracked mono label ("2026-202") and never showed an ellipsis. */
-.design-v2 label.ctx .ctx-name{min-width:0;}
-.design-v2 label.ctx select{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;}
-.design-v2 label.ctx:focus-within{outline:2px solid var(--v2-accent);outline-offset:2px;}
-.design-v2 label.ctx.is-disabled{cursor:default;color:var(--v2-text-muted);border-color:var(--v2-text-muted);}
-.design-v2 label.ctx.is-disabled:focus-within{outline:none;}
-.design-v2 label.ctx.is-disabled select{cursor:default;}
-.design-v2 label.ctx.is-disabled .chev{display:none;}
-.design-v2 label.ctx .chev{pointer-events:none;}
+/* The group/season controls: buttons that open the shared drop-down list
+   (PickList.vue), the same as the Agora's group picker. The visible text is
+   a span (.ctx-name), so a long group name ends in an ellipsis. */
+.design-v2 .ctx-pair .ctx{position:relative;cursor:pointer;background:transparent;margin:0;}
+.design-v2 .ctx-pair .ctx .ctx-name{min-width:0;}
+.design-v2 .ctx-pair .ctx:focus-visible{outline:2px solid var(--v2-accent);outline-offset:2px;}
+.design-v2 .ctx-pair .ctx[aria-expanded="true"]{border-color:var(--v2-text);}
+.design-v2 .ctx-pair .ctx.is-disabled{cursor:default;color:var(--v2-text-muted);border-color:var(--v2-text-muted);}
 .design-v2 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 
 .design-v2 .main-content{padding:0 !important;margin:0;max-width:none;}
@@ -104,9 +99,9 @@
   .design-v2 .topbar{gap:8px;padding:8px 12px;}
   .design-v2 .topbar-left{min-width:0;flex:1;}
   .design-v2 .ctx-pair{min-width:0;flex:1;}
-  .design-v2 label.ctx{min-width:0;max-width:none;}
-  .design-v2 label.ctx:first-child{flex:1 1 auto;min-width:0;overflow:hidden;}
-  .design-v2 label.ctx:last-child{flex:0 0 auto;}
+  .design-v2 .ctx-pair .ctx{min-width:0;max-width:none;}
+  .design-v2 .ctx-pair .ctx:first-of-type{flex:1 1 auto;min-width:0;overflow:hidden;}
+  .design-v2 .ctx-pair .ctx:last-of-type{flex:0 0 auto;}
   .design-v2 .pcard>div:nth-child(2){min-width:0;}
   .design-v2 .pcard .nm,.design-v2 .pcard .st{overflow-wrap:anywhere;}
 }/* The shared action toast (AppToast.vue) in v2: flat surface, a hairline
@@ -212,8 +207,8 @@
      gives way (ellipsis), as on a phone; the season stays whole. */
   .design-v2 .dnav{flex:none;}
   .design-v2 .ctx-pair{flex:1;min-width:0;}
-  .design-v2 label.ctx:first-child{flex:0 1 auto;min-width:0;overflow:hidden;}
-  .design-v2 label.ctx:last-child{flex:none;}
+  .design-v2 .ctx-pair .ctx:first-of-type{flex:0 1 auto;min-width:0;overflow:hidden;}
+  .design-v2 .ctx-pair .ctx:last-of-type{flex:none;}
 }
 @media (min-width:900px){
   .design-v2 .sticky-cta{padding-left:0;padding-right:0;}
