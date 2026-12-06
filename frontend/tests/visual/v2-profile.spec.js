@@ -157,6 +157,23 @@ test.describe('design v2 profile', () => {
     expectEverythingStubbed(unstubbed);
   });
 
+  // Deleting the account: a pop-up centred over the page on a wide screen, a
+  // sheet from the bottom on a phone, whole wherever the page was scrolled.
+  for (const project of ['', ' @mobile']) {
+    test(`account deletion confirmation${project}`, async ({ page }) => {
+      const { unstubbed } = await openProfile(page, '/profile/account');
+      await page.locator('.danger .btn-danger').click();
+      const dialog = page.getByRole('dialog', { name: 'Confirm deletion' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('#delete-password')).toBeFocused();
+      const box = await dialog.boundingBox();
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height + 1);
+      await expect(page).toHaveScreenshot(`v2-profile-delete${project ? '-mobile' : ''}.png`);
+      expectEverythingStubbed(unstubbed);
+    });
+  }
+
   // Two positions ticked, one tap at a time, each saved with the toast.
   async function tickTwoPositions(page) {
     const group = page.getByRole('group', { name: 'Where you like to play' });

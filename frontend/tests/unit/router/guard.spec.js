@@ -39,6 +39,13 @@ describe('guardRoute', () => {
     }
   });
 
+  it('opens the create/join pop-up over Profile for a player who has a group, over the welcome page otherwise', async () => {
+    const query = { group: 'join', code: 'A7FFYDMN' };
+    await expect(guardRoute({ name: 'Welcome', query })).resolves.toEqual({ name: 'Profile', query });
+    loadMyGroups.mockResolvedValue([]);
+    await expect(guardRoute({ name: 'Welcome', query })).resolves.toBe(true);
+  });
+
   it('lets a group page through for a player with a group, or when the groups cannot be read', async () => {
     await expect(guardRoute({ name: 'MatchesAndStandings', query: {} })).resolves.toBe(true);
     loadMyGroups.mockRejectedValue(new Error('offline'));

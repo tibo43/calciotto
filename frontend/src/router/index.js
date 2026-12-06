@@ -204,17 +204,24 @@ const routes = [
     name: 'Welcome',
     component: () => import('@/components/v2/WelcomeV2.vue')
   },
+  // Creating or joining a group is a pop-up over the welcome page (or over
+  // Profile for a player who has a group, see guardRoute): these two paths
+  // open it. An invite link (/signup?invite=CODE) opened while signed in
+  // lands on /join, code filled in.
   {
     path: '/groups/new',
     name: 'NewGroup',
-    component: () => import('@/components/v2/NewGroupV2.vue')
+    redirect: () => ({ name: 'Welcome', query: { group: 'create' } })
   },
-  // Joining a group with its code, for a signed-in player. An invite link
-  // (/signup?invite=CODE) opened while signed in lands here, code filled in.
   {
     path: '/join',
     name: 'JoinGroup',
-    component: () => import('@/components/v2/JoinGroupV2.vue')
+    redirect: (to) => ({
+      name: 'Welcome',
+      query: typeof to.query.invite === 'string' && to.query.invite
+        ? { group: 'join', code: to.query.invite }
+        : { group: 'join' },
+    })
   },
   {
     path: '/forgot-password',
@@ -233,7 +240,7 @@ const router = createRouter({
   routes,
 });
 
-// Where a navigation may go: the login page without a token, the join page
+// Where a navigation may go: the login page without a token, the join pop-up
 // for an invite link opened while signed in, the welcome page for a group
 // page while in no group. Exported for its unit test.
 export async function guardRoute(to) {
@@ -248,6 +255,14 @@ export async function guardRoute(to) {
   if (to.name === 'Signup' && getToken()) {
     const invite = typeof to.query.invite === 'string' ? to.query.invite : '';
     return invite ? { name: 'JoinGroup', query: { invite } } : { path: '/' };
+  }
+  // The create/join pop-up opens over Profile for a player who has a group:
+  // the welcome page is for a player in none.
+  if (to.name === 'Welcome' && to.query.group) {
+    const groups = await loadMyGroups().catch(() => null);
+    if (groups && groups.length > 0) {
+      return { name: 'Profile', query: to.query };
+    }
   }
   if (GROUP_PAGES.includes(to.name)) {
     // A failure lets the page through: it degrades the way it always has.

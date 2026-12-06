@@ -49,7 +49,7 @@ vi.mock('@/services/pwaInstall', async (importOriginal) => ({
 const GROUP_ID = 'group-uuid';
 
 async function mountProfile({
-  routeName = 'Profile', features = [], installState = 'unavailable', members = [], groupRole = 'admin', groupDetails = {}, perGroup = { Played: 3, Points: 6 },
+  routeName = 'Profile', query = {}, features = [], installState = 'unavailable', members = [], groupRole = 'admin', groupDetails = {}, perGroup = { Played: 3, Points: 6 },
 } = {}) {
   getPlayerProfile.mockResolvedValue({
     Overall: { Name: 'Me' },
@@ -68,7 +68,7 @@ async function mountProfile({
   const wrapper = mount(ProfileV2, {
     global: {
       provide: { v2Context: context },
-      mocks: { $route: { name: routeName, params: { id: GROUP_ID }, fullPath: '/profile' }, $router: router },
+      mocks: { $route: { name: routeName, params: { id: GROUP_ID }, query, fullPath: '/profile' }, $router: router },
       stubs: { 'router-link': { template: '<a :data-to="to"><slot /></a>', props: ['to'] } }
     }
   });
@@ -77,6 +77,50 @@ async function mountProfile({
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+afterEach(() => {
+  document.documentElement.style.overflow = '';
+});
+
+describe('ProfileV2.vue groups pop-up', () => {
+  it('opens creating or joining a group through the URL', async () => {
+    const { wrapper, router } = await mountProfile();
+    const [create, join] = wrapper.findAll('.group-actions button');
+    await create.trigger('click');
+    expect(router.replace).toHaveBeenCalledWith({ query: { group: 'create' } });
+    await join.trigger('click');
+    expect(router.replace).toHaveBeenLastCalledWith({ query: { group: 'join' } });
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it('shows the pop-up the URL asks for, and closes it by dropping it from the URL', async () => {
+    const { wrapper, router } = await mountProfile({ query: { group: 'join', code: 'A7FFYDMN' } });
+    expect(wrapper.find('.dialog-v2-title').text()).toBe('Join a group');
+    expect(wrapper.find('#join-code').element.value).toBe('A7FFYDMN');
+    await wrapper.find('.dialog-v2-close').trigger('click');
+    expect(router.replace).toHaveBeenCalledWith({ query: {} });
+  });
+});
+
+describe('ProfileV2.vue account deletion', () => {
+  it('asks for the password in a pop-up, and keeps it open with the refusal', async () => {
+    const { deleteMyAccount } = await import('@/services/api');
+    const { wrapper } = await mountProfile({ routeName: 'ProfileAccount' });
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    await wrapper.find('.danger .btn-danger').trigger('click');
+    const dialog = wrapper.find('.delete-dialog [role="dialog"]');
+    expect(dialog.exists()).toBe(true);
+    expect(wrapper.find('.dialog-v2-title').classes()).toContain('is-danger');
+    deleteMyAccount.mockRejectedValue({ response: { status: 400, data: { error: 'invalid credentials', code: 'invalid_credentials' } } });
+    await wrapper.find('#delete-password').setValue('wrong');
+    await dialog.find('form').trigger('submit');
+    await flushPromises();
+    expect(deleteMyAccount).toHaveBeenCalledWith('wrong');
+    expect(wrapper.find('.delete-dialog [role="alert"]').exists()).toBe(true);
+    await wrapper.findAll('.dialog-actions button').find((b) => b.text() === 'Cancel').trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+});
 
 describe('ProfileV2.vue group details', () => {
   const details = {

@@ -1,5 +1,6 @@
 // Players who are in no group, creating a group and joining one, signed in
-// (WelcomeV2, NewGroupV2, JoinGroupV2), and the Profile's two ways in.
+// (WelcomeV2, and GroupDialogV2's pop-up over it or over Profile), and the
+// Profile's two ways in.
 
 const { test, expect } = require('@playwright/test');
 const data = require('./fixtures/data');
@@ -36,10 +37,21 @@ for (const theme of ['light', 'dark']) {
       expectEverythingStubbed(unstubbed);
     });
 
+    // Over Profile: the player has a group.
     test(`new group, filled in ${theme}`, async ({ page }) => {
       const { unstubbed } = await gotoApp(page, '/groups/new', { theme });
+      await expect(page).toHaveURL(/\/profile\?group=create$/);
+      await expect(page.getByRole('dialog', { name: 'New group' })).toBeVisible();
       await fillGroup(page);
-      await expect(page).toHaveScreenshot(`v2-group-new${suffix}.png`, { fullPage: true });
+      await expect(page).toHaveScreenshot(`v2-group-new${suffix}.png`);
+      expectEverythingStubbed(unstubbed);
+    });
+
+    test(`new group, filled in ${theme} @mobile`, async ({ page }) => {
+      const { unstubbed } = await gotoApp(page, '/groups/new', { theme });
+      await fillGroup(page);
+      await expect(page).toHaveScreenshot(`v2-group-new${suffix}-mobile.png`);
+      await expectNoHorizontalOverflow(page);
       expectEverythingStubbed(unstubbed);
     });
 
@@ -47,17 +59,24 @@ for (const theme of ['light', 'dark']) {
       const { unstubbed } = await gotoApp(page, '/groups/new', { theme });
       await fillGroup(page);
       await page.getByRole('button', { name: 'Create the group' }).click();
-      await expect(page.getByRole('heading', { name: 'Your group is ready' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Your group is ready' })).toBeVisible();
       await expect(page.locator('.invite-code')).toHaveText(data.inviteCode);
-      await expect(page).toHaveScreenshot(`v2-group-created${suffix}-mobile.png`, { fullPage: true });
+      await expect(page).toHaveScreenshot(`v2-group-created${suffix}-mobile.png`);
       await expectNoHorizontalOverflow(page);
+      expectEverythingStubbed(unstubbed);
+    });
+
+    test(`join a group, from an invite link ${theme}`, async ({ page }) => {
+      const { unstubbed } = await gotoApp(page, '/join?invite=A7FFYDMN', { theme });
+      await expect(page.locator('#join-code')).toHaveValue('A7FFYDMN');
+      await expect(page).toHaveScreenshot(`v2-group-join${suffix}.png`);
       expectEverythingStubbed(unstubbed);
     });
 
     test(`join a group, from an invite link ${theme} @mobile`, async ({ page }) => {
       const { unstubbed } = await gotoApp(page, '/join?invite=A7FFYDMN', { theme });
       await expect(page.locator('#join-code')).toHaveValue('A7FFYDMN');
-      await expect(page).toHaveScreenshot(`v2-group-join${suffix}-mobile.png`, { fullPage: true });
+      await expect(page).toHaveScreenshot(`v2-group-join${suffix}-mobile.png`);
       await expectNoHorizontalOverflow(page);
       expectEverythingStubbed(unstubbed);
     });
@@ -71,15 +90,37 @@ test.describe('groups, behaviour', () => {
       await page.evaluate((target) => { window.history.pushState({}, '', target); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
       await expect(page).toHaveURL(/\/welcome$/);
     }
-    // From there, the two ways in.
-    await page.getByRole('link', { name: 'Create a group' }).first().click();
-    await expect(page).toHaveURL(/\/groups\/new$/);
+    // From there, the two ways in, as pop-ups over the page.
+    await page.getByRole('button', { name: 'Create a group' }).click();
+    await expect(page).toHaveURL(/\/welcome\?group=create$/);
+    await expect(page.getByRole('dialog', { name: 'New group' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/welcome$/);
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test('the pop-up is whole on a phone, wherever Profile was scrolled to @mobile', async ({ page }) => {
+    const { unstubbed } = await gotoApp(page, '/profile');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Join a group' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Join a group' });
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    const viewport = page.viewportSize();
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+    await expect(page.getByRole('heading', { name: 'Join a group' })).toBeInViewport();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/profile$/);
     expectEverythingStubbed(unstubbed);
   });
 
   test('an invite link opened while signed in joins the group', async ({ page }) => {
     const { unstubbed } = await gotoApp(page, '/signup?invite=A7FFYDMN');
-    await expect(page).toHaveURL(/\/join\?invite=A7FFYDMN$/);
+    await expect(page).toHaveURL(/\/profile\?group=join&code=A7FFYDMN$/);
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
     expect(await page.evaluate(() => localStorage.getItem('calciotto-active-group'))).toBe(data.GROUP_ID);
@@ -93,7 +134,7 @@ test.describe('groups, behaviour', () => {
     await page.fill('#join-code', 'ZZZZZZZZ');
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page.locator('.field-error')).toHaveText('No group matches this invite code.');
-    await expect(page).toHaveScreenshot('v2-group-join-error-mobile.png', { fullPage: true });
+    await expect(page).toHaveScreenshot('v2-group-join-error-mobile.png');
     expectEverythingStubbed(unstubbed);
   });
 

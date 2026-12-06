@@ -72,8 +72,8 @@
           </router-link>
         </div>
         <div class="group-actions">
-          <router-link class="btn btn-ghost" to="/groups/new">{{ $t('profile.createGroup') }}</router-link>
-          <router-link class="btn btn-ghost" to="/join">{{ $t('profile.joinGroup') }}</router-link>
+          <button class="btn btn-ghost" type="button" @click="openGroupDialog('create')">{{ $t('profile.createGroup') }}</button>
+          <button class="btn btn-ghost" type="button" @click="openGroupDialog('join')">{{ $t('profile.joinGroup') }}</button>
         </div>
       </section>
       <section v-if="page === 'home'" class="sec">
@@ -184,37 +184,22 @@
         <p class="label">{{ $t('profile.delete.zone') }}</p>
         <h2 class="h2">{{ $t('profile.delete.title') }}</h2>
         <p>{{ $t('profile.delete.text') }}</p>
-        <span class="withdraw-wrap">
-          <button class="btn btn-danger" type="button" :aria-expanded="deleting.toString()" @click="openDelete">{{ $t('profile.delete.title') }}</button>
-          <div v-if="deleting" class="confirm-pop" role="dialog" aria-labelledby="delete-title">
-            <h3 id="delete-title">{{ $t('profile.delete.confirmTitle') }}</h3>
-            <p class="ref">{{ $t('profile.delete.confirmText') }}</p>
-            <div class="field">
-              <label class="label" for="delete-password-pop">{{ $t('profile.delete.password') }}</label>
-              <input id="delete-password-pop" v-model="deletePassword" type="password" autocomplete="current-password">
-            </div>
-            <p v-if="deleteError" class="scope">{{ showText(deleteError) }}</p>
-            <div class="confirm-actions actions">
-              <button class="btn btn-ghost" type="button" @click="closeDelete">{{ $t('common.cancel') }}</button>
-              <button class="btn btn-danger" type="button" @click="confirmDelete">{{ $t('profile.delete.title') }}</button>
-            </div>
-          </div>
-        </span>
+        <span class="withdraw-wrap"><button class="btn btn-danger" type="button" aria-haspopup="dialog" @click="openDelete">{{ $t('profile.delete.title') }}</button></span>
       </section>
-      <div v-if="deleting" class="confirm-scrim" @click="closeDelete"></div>
-      <div v-if="deleting" class="confirm-sheet" role="dialog" aria-labelledby="delete-sheet-title">
-        <h3 id="delete-sheet-title">{{ $t('profile.delete.confirmTitle') }}</h3>
-        <p class="ref">{{ $t('profile.delete.confirmText') }}</p>
-        <div class="field">
-          <label class="label" for="delete-password">{{ $t('profile.delete.password') }}</label>
-          <input id="delete-password" v-model="deletePassword" type="password" autocomplete="current-password">
-        </div>
-        <p v-if="deleteError" class="scope">{{ showText(deleteError) }}</p>
-        <div class="confirm-actions">
-          <button class="btn btn-danger" type="button" @click="confirmDelete">{{ $t('profile.delete.title') }}</button>
-          <button class="btn btn-ghost" type="button" @click="closeDelete">{{ $t('common.cancel') }}</button>
-        </div>
-      </div>
+      <DialogV2 v-if="deleting" class="delete-dialog" :title="$t('profile.delete.confirmTitle')" danger @close="closeDelete">
+        <form novalidate @submit.prevent="confirmDelete">
+          <p class="ref">{{ $t('profile.delete.confirmText') }}</p>
+          <div class="field">
+            <label class="label" for="delete-password">{{ $t('profile.delete.password') }}</label>
+            <input id="delete-password" v-model="deletePassword" type="password" autocomplete="current-password">
+          </div>
+          <p v-if="deleteError" class="field-error" role="alert">{{ showText(deleteError) }}</p>
+          <div class="dialog-actions">
+            <button class="btn btn-ghost" type="button" @click="closeDelete">{{ $t('common.cancel') }}</button>
+            <button class="btn btn-danger" type="submit">{{ $t('profile.delete.title') }}</button>
+          </div>
+        </form>
+      </DialogV2>
     </template>
 
     <template v-else-if="page === 'settings'">
@@ -284,12 +269,16 @@
         </div>
       </div>
     </template>
+    <GroupDialogV2 v-if="groupDialog" :mode="groupDialog.mode" :invite="groupDialog.invite" @close="openGroupDialog('')" />
     <AppToast ref="toast" />
   </main>
 </template>
 
 <script>
 import PasskeysV2 from './PasskeysV2.vue';
+import DialogV2 from './DialogV2.vue';
+import GroupDialogV2 from './GroupDialogV2.vue';
+import { groupDialogOf, withGroupDialog } from '@/services/v2Groups';
 import { hasPasskeyAccess } from '@/services/passkeyAccess';
 import {
   getPlayerProfile, getMyGroups, getSeasons, setFavoriteGroup, updateMyName,
@@ -351,7 +340,7 @@ function playerIdFromToken() {
 
 export default {
   name: 'ProfileV2',
-  components: { AppToast, GearLink, GroupDetailsForm, InvitationV2, LanguageSelectorV2, PasskeysV2 },
+  components: { AppToast, DialogV2, GearLink, GroupDetailsForm, GroupDialogV2, InvitationV2, LanguageSelectorV2, PasskeysV2 },
   inject: {
     v2Context: { default: () => ({}) },
     openGuide: { default: () => {} },
@@ -400,6 +389,10 @@ export default {
     };
   },
   computed: {
+    // The create/join pop-up, opened through the URL (?group=...).
+    groupDialog() {
+      return groupDialogOf(this.$route.query);
+    },
     // The admin notifications are only listed to someone who is an admin of
     // at least one group, the chat ones to someone with the chat feature.
     preferenceGroups() {
@@ -525,9 +518,6 @@ export default {
     removing() {
       this.syncConfirming();
     },
-    deleting() {
-      this.syncConfirming();
-    },
   },
   created() {
     this.playerId = playerIdFromToken();
@@ -554,7 +544,7 @@ export default {
       this.syncConfirming();
     },
     syncConfirming() {
-      if (this.v2Context) this.v2Context.confirming = Boolean(this.demoting || this.removing || this.deleting || this.childConfirming);
+      if (this.v2Context) this.v2Context.confirming = Boolean(this.demoting || this.removing || this.childConfirming);
     },
     install() {
       getInstallTracker().prompt();
@@ -763,6 +753,9 @@ export default {
       } finally {
         this.sendingReset = false;
       }
+    },
+    openGroupDialog(mode) {
+      this.$router.replace({ query: withGroupDialog(this.$route.query, mode) });
     },
     openDelete() {
       this.deleting = true;

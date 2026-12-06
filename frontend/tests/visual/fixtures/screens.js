@@ -55,8 +55,9 @@ const SCREENS = [
   { name: 'profile-settings', path: `/profile/groups/${data.GROUP_ID}/settings`, options: PROFILE },
   { name: 'account', path: '/profile/account', options: { ...PROFILE, features: [...PROFILE.features, 'passkeys'], passkeys: PASSKEYS } },
   { name: 'welcome', path: '/welcome?invite=expired', options: { groups: [] } },
-  { name: 'group-new', path: '/groups/new', options: {} },
-  { name: 'group-join', path: '/join?invite=A7FFYDMN', options: {} },
+  // The create/join pop-ups, over the welcome page of a player in no group.
+  { name: 'group-new', path: '/groups/new', options: { groups: [] } },
+  { name: 'group-join', path: '/join?invite=A7FFYDMN', options: { groups: [] } },
 ];
 
 // The public pages, signed out.

@@ -45,3 +45,21 @@ export function fieldOfGroupError(code) {
       return '';
   }
 }
+
+// The create/join pop-up (GroupDialogV2) lives in the URL, so a link can open
+// it: ?group=create, or ?group=join with an optional ?code=CODE. Not
+// ?invite=: the welcome page already reads ?invite=expired.
+export function groupDialogOf(query = {}) {
+  const mode = query.group === 'create' || query.group === 'join' ? query.group : '';
+  if (!mode) return null;
+  const invite = mode === 'join' && typeof query.code === 'string' ? query.code : '';
+  return { mode, invite };
+}
+
+// The query with the pop-up open in `mode`, or closed (mode '').
+export function withGroupDialog(query = {}, mode = '') {
+  const rest = { ...query };
+  delete rest.group;
+  if (mode !== 'join') delete rest.code;
+  return mode ? { ...rest, group: mode } : rest;
+}
