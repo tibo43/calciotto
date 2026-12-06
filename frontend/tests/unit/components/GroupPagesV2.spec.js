@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
-import JoinGroupV2 from '@/components/v2/JoinGroupV2.vue';
-import NewGroupV2 from '@/components/v2/NewGroupV2.vue';
+import GroupDialogV2 from '@/components/v2/GroupDialogV2.vue';
 import WelcomeV2 from '@/components/v2/WelcomeV2.vue';
+import { groupDialogOf, withGroupDialog } from '@/services/v2Groups';
 import { createGroup, getInviteCode, joinGroup } from '@/services/api';
 import { clearMyGroupsCache, loadMyGroups, setActiveGroupId } from '@/services/activeGroup';
 
@@ -10,10 +10,12 @@ vi.mock('@/services/activeGroup', () => ({ clearMyGroupsCache: vi.fn(), loadMyGr
 
 let assign;
 
-function mountPage(component, query = {}) {
+function mountPage(component, query = {}, props = {}) {
   const replace = vi.fn();
   const v2Context = { hide: false, pageTitle: '', backTo: '' };
   const wrapper = mount(component, {
+    props,
+    attachTo: document.body,
     global: {
       provide: { v2Context },
       mocks: { $route: { query }, $router: { replace } },
@@ -26,6 +28,9 @@ function mountPage(component, query = {}) {
   return { wrapper, replace, v2Context };
 }
 
+const joinDialog = (invite = '') => mountPage(GroupDialogV2, {}, { mode: 'join', invite });
+const createDialog = () => mountPage(GroupDialogV2, {}, { mode: 'create' });
+
 beforeEach(() => {
   vi.clearAllMocks();
   loadMyGroups.mockResolvedValue([{ id: 'g0' }]);
@@ -35,6 +40,25 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  document.body.innerHTML = '';
+  document.documentElement.style.overflow = '';
+});
+
+describe('the pop-up in the URL', () => {
+  it('reads ?group=create or ?group=join with its code', () => {
+    expect(groupDialogOf({})).toBeNull();
+    expect(groupDialogOf({ group: 'other' })).toBeNull();
+    expect(groupDialogOf({ group: 'create', code: 'X' })).toEqual({ mode: 'create', invite: '' });
+    expect(groupDialogOf({ group: 'join', code: 'A7FFYDMN' })).toEqual({ mode: 'join', invite: 'A7FFYDMN' });
+    // The welcome page's own ?invite=expired is not a code.
+    expect(groupDialogOf({ group: 'join', invite: 'expired' })).toEqual({ mode: 'join', invite: '' });
+  });
+
+  it('opens and closes it, keeping the rest of the query', () => {
+    expect(withGroupDialog({ invite: 'expired' }, 'create')).toEqual({ invite: 'expired', group: 'create' });
+    expect(withGroupDialog({ group: 'join', code: 'A', invite: 'expired' }, '')).toEqual({ invite: 'expired' });
+    expect(withGroupDialog({ group: 'join', code: 'A' }, 'join')).toEqual({ code: 'A', group: 'join' });
+  });
 });
 
 describe('WelcomeV2.vue', () => {
@@ -43,10 +67,10 @@ describe('WelcomeV2.vue', () => {
     const { wrapper, replace } = mountPage(WelcomeV2);
     await flushPromises();
     expect(wrapper.find('h1').text()).toBe('Welcome to Agoran');
-    expect(wrapper.findAll('.welcome-actions a').map((a) => [a.text(), a.attributes('href')])).toEqual([
-      ['Create a group', '/groups/new'],
-      ['Join with a code', '/join'],
-    ]);
+    expect(wrapper.findAll('.welcome-actions button').map((b) => b.text())).toEqual(['Create a group', 'Join with a code']);
+    await wrapper.findAll('.welcome-actions button')[0].trigger('click');
+    expect(replace).toHaveBeenCalledWith({ query: { group: 'create' } });
+    replace.mockClear();
     expect(wrapper.find('.welcome-notice').exists()).toBe(false);
     expect(replace).not.toHaveBeenCalled();
     expect(loadMyGroups).toHaveBeenCalledWith({ force: true });
@@ -68,6 +92,16 @@ describe('WelcomeV2.vue', () => {
     expect(wrapper.find('.welcome-notice').text()).toContain('no longer works');
   });
 
+  it('shows the pop-up the URL asks for, and closes it by dropping it from the URL', async () => {
+    loadMyGroups.mockResolvedValue([]);
+    const { wrapper, replace } = mountPage(WelcomeV2, { invite: 'expired', group: 'join', code: 'A7FFYDMN' });
+    await flushPromises();
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true);
+    expect(wrapper.find('#join-code').element.value).toBe('A7FFYDMN');
+    await wrapper.find('.dialog-v2-close').trigger('click');
+    expect(replace).toHaveBeenCalledWith({ query: { invite: 'expired' } });
+  });
+
   it('sends a player who has a group by now home', async () => {
     const { replace } = mountPage(WelcomeV2);
     await flushPromises();
@@ -75,21 +109,29 @@ describe('WelcomeV2.vue', () => {
   });
 });
 
-describe('JoinGroupV2.vue', () => {
-  it('titles the page, and goes back to the welcome page for a player in no group', async () => {
-    loadMyGroups.mockResolvedValue([]);
-    const { v2Context } = mountPage(JoinGroupV2);
-    await flushPromises();
-    expect(v2Context.pageTitle).toBe('Join a group');
-    expect(v2Context.hide).toBe(true);
-    expect(v2Context.backTo).toBe('/welcome');
+describe('GroupDialogV2.vue, joining', () => {
+  it('is a titled pop-up that closes on its button, on Escape and on the dimmed page', async () => {
+    const { wrapper } = joinDialog();
+    const dialog = wrapper.find('[role="dialog"]');
+    expect(dialog.attributes('aria-modal')).toBe('true');
+    expect(wrapper.find(`#${dialog.attributes('aria-labelledby')}`).text()).toBe('Join a group');
+    // The page behind does not scroll, and the field has the focus.
+    expect(document.documentElement.style.overflow).toBe('hidden');
+    expect(document.activeElement.id).toBe('join-code');
+    await wrapper.find('.dialog-v2-close').trigger('click');
+    await dialog.trigger('keydown', { key: 'Escape' });
+    await wrapper.find('.dialog-v2-scrim').trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(3);
+    // A click inside the card is not a click on the dimmed page.
+    await dialog.trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(3);
+    wrapper.unmount();
+    expect(document.documentElement.style.overflow).toBe('');
   });
 
   it('fills the code in from an invite link, joins, makes the group active and reloads into it', async () => {
     joinGroup.mockResolvedValue({ group: { id: 'g1' }, already_member: false });
-    const { wrapper, v2Context } = mountPage(JoinGroupV2, { invite: 'A7FFYDMN' });
-    await flushPromises();
-    expect(v2Context.backTo).toBe('/profile');
+    const { wrapper } = joinDialog('A7FFYDMN');
     expect(wrapper.find('#join-code').element.value).toBe('A7FFYDMN');
     expect(wrapper.find('#join-code-hint').text()).toBe('Filled in from your invite link.');
     await wrapper.find('form').trigger('submit');
@@ -102,7 +144,7 @@ describe('JoinGroupV2.vue', () => {
 
   it('takes a player already in the group there too', async () => {
     joinGroup.mockResolvedValue({ group: { id: 'g2' }, already_member: true });
-    const { wrapper } = mountPage(JoinGroupV2, { invite: 'A7FFYDMN' });
+    const { wrapper } = joinDialog('A7FFYDMN');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(setActiveGroupId).toHaveBeenCalledWith('g2');
@@ -110,7 +152,7 @@ describe('JoinGroupV2.vue', () => {
   });
 
   it('asks for a code, and shows a refusal under the field', async () => {
-    const { wrapper } = mountPage(JoinGroupV2);
+    const { wrapper } = joinDialog();
     await wrapper.find('form').trigger('submit');
     expect(joinGroup).not.toHaveBeenCalled();
     expect(wrapper.find('.field-error').text()).toBe('Invite code is required.');
@@ -126,7 +168,7 @@ describe('JoinGroupV2.vue', () => {
   });
 });
 
-describe('NewGroupV2.vue', () => {
+describe('GroupDialogV2.vue, creating', () => {
   async function fill(wrapper, { name = 'Thursday Five', first = 'Reds', second = 'Blues' } = {}) {
     await wrapper.find('#new-group-name').setValue(name);
     await wrapper.find('#new-group-first').setValue(first);
@@ -136,35 +178,34 @@ describe('NewGroupV2.vue', () => {
   it('creates the group, then shows its invite code to share', async () => {
     createGroup.mockResolvedValue({ id: 'g9', name: 'Thursday Five' });
     getInviteCode.mockResolvedValue({ invite_code: 'K7PQ2MXA' });
-    const { wrapper, v2Context } = mountPage(NewGroupV2);
-    await flushPromises();
-    expect(v2Context.pageTitle).toBe('New group');
+    const { wrapper } = createDialog();
+    expect(wrapper.find('.dialog-v2-title').text()).toBe('New group');
     await fill(wrapper, { name: ' Thursday Five ' });
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(createGroup).toHaveBeenCalledWith('Thursday Five', ['Reds', 'Blues']);
     expect(setActiveGroupId).toHaveBeenCalledWith('g9');
     expect(clearMyGroupsCache).toHaveBeenCalled();
-    expect(wrapper.find('.created-title').text()).toBe('Your group is ready');
+    expect(wrapper.find('.dialog-v2-title').text()).toBe('Your group is ready');
     expect(wrapper.find('.invite-code').text()).toBe('K7PQ2MXA');
     expect(wrapper.find('.share-stub').attributes('data-text')).toContain('https://club.example.test/signup?invite=K7PQ2MXA');
-    await wrapper.find('.created-actions .btn:not(.share-stub)').trigger('click');
+    await wrapper.find('.created-open').trigger('click');
     expect(assign).toHaveBeenCalledWith('/');
   });
 
   it('still opens the group when its code cannot be read', async () => {
     createGroup.mockResolvedValue({ id: 'g9' });
     getInviteCode.mockRejectedValue(new Error('offline'));
-    const { wrapper } = mountPage(NewGroupV2);
+    const { wrapper } = createDialog();
     await fill(wrapper);
     await wrapper.find('form').trigger('submit');
     await flushPromises();
     expect(wrapper.find('.invite-code').exists()).toBe(false);
-    expect(wrapper.find('.created-title').exists()).toBe(true);
+    expect(wrapper.find('.created-open').exists()).toBe(true);
   });
 
   it('checks the names before any request', async () => {
-    const { wrapper } = mountPage(NewGroupV2);
+    const { wrapper } = createDialog();
     await fill(wrapper, { second: 'reds' });
     await wrapper.find('form').trigger('submit');
     expect(createGroup).not.toHaveBeenCalled();
@@ -173,7 +214,7 @@ describe('NewGroupV2.vue', () => {
 
   it('shows the limit, and other refusals, above the button', async () => {
     createGroup.mockRejectedValue({ response: { status: 409, data: { error: 'you can create at most 5 groups', code: 'group_limit_reached', params: { max: 5 } } } });
-    const { wrapper } = mountPage(NewGroupV2);
+    const { wrapper } = createDialog();
     await fill(wrapper);
     await wrapper.find('form').trigger('submit');
     await flushPromises();
