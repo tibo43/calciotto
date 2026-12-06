@@ -6,7 +6,6 @@ const { test, expect } = require('@playwright/test');
 const { gotoApp, expectEverythingStubbed } = require('./fixtures/app');
 const { expectNoOverflow, fitViewportToPage } = require('./fixtures/screens');
 
-const V2 = { features: ['design-v2'] };
 const ACCOUNT = '/profile/account';
 const PHONE = { width: 360, height: 800 };
 
@@ -17,7 +16,7 @@ async function openList(page) {
 
 test.describe('account language selector', () => {
   test('list open', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, ACCOUNT, V2);
+    const { unstubbed } = await gotoApp(page, ACCOUNT);
     await openList(page);
     await expect(page.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
     await expect(page).toHaveScreenshot('v2-language-open.png', { fullPage: true });
@@ -25,7 +24,7 @@ test.describe('account language selector', () => {
   });
 
   test('list open, dark', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, ACCOUNT, { ...V2, theme: 'dark' });
+    const { unstubbed } = await gotoApp(page, ACCOUNT, { theme: 'dark' });
     await openList(page);
     await expect(page).toHaveScreenshot('v2-language-open-dark.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
@@ -33,7 +32,7 @@ test.describe('account language selector', () => {
 
   test('picking a language applies it at once and saves it; the first line goes back to the phone', async ({ page }) => {
     const localeWrites = [];
-    const { unstubbed } = await gotoApp(page, ACCOUNT, { ...V2, localeWrites });
+    const { unstubbed } = await gotoApp(page, ACCOUNT, { localeWrites });
     await openList(page);
 
     await page.getByRole('radio', { name: 'Français' }).click();
@@ -51,7 +50,7 @@ test.describe('account language selector', () => {
 
   test('a failed save puts the previous language back and says so, in that language', async ({ page }) => {
     const localeWrites = [];
-    const { unstubbed } = await gotoApp(page, ACCOUNT, { ...V2, localeWrites, localeSaveError: true });
+    const { unstubbed } = await gotoApp(page, ACCOUNT, { localeWrites, localeSaveError: true });
     await openList(page);
 
     await page.getByRole('radio', { name: 'Français' }).click();
@@ -68,7 +67,7 @@ test.describe('account language selector', () => {
   });
 
   test('a saved language wins over the phone\'s at start-up', async ({ page }) => {
-    const { unstubbed } = await gotoApp(page, ACCOUNT, { ...V2, locale: 'it' });
+    const { unstubbed } = await gotoApp(page, ACCOUNT, { locale: 'it' });
     await expect(page.locator('html')).toHaveAttribute('lang', 'it');
     await expect(page.getByRole('button', { name: /^Lingua/ })).toBeVisible();
     await openList(page);
@@ -79,7 +78,7 @@ test.describe('account language selector', () => {
   });
 
   test('keeps nothing in localStorage', async ({ page }) => {
-    await gotoApp(page, ACCOUNT, V2);
+    await gotoApp(page, ACCOUNT);
     await openList(page);
     await page.getByRole('radio', { name: 'Deutsch' }).click();
     const keys = await page.evaluate(() => Object.keys(localStorage).sort());
@@ -92,7 +91,7 @@ test.describe('account language selector on a german phone', () => {
 
   for (const theme of ['light', 'dark']) {
     test(`german phone, list open, ${theme} @mobile`, async ({ page }) => {
-      const { unstubbed } = await gotoApp(page, ACCOUNT, { ...V2, theme });
+      const { unstubbed } = await gotoApp(page, ACCOUNT, { theme });
       await openList(page);
       await expect(page.getByRole('radio').first()).toHaveText('Deutsch');
       await expectNoOverflow(page, `de account ${theme}`);
@@ -103,7 +102,7 @@ test.describe('account language selector on a german phone', () => {
 
     // The save fails: German is put back, and the toast says so in German.
     test(`german phone, save error toast, ${theme} @mobile`, async ({ page }) => {
-      const { unstubbed } = await gotoApp(page, ACCOUNT, { ...V2, theme, localeSaveError: true });
+      const { unstubbed } = await gotoApp(page, ACCOUNT, { theme, localeSaveError: true });
       await openList(page);
       await page.getByRole('radio', { name: 'English' }).click();
       await expect(page.locator('.toast-message')).toContainText('Sprache konnte nicht gespeichert werden. Versuch es noch mal.');

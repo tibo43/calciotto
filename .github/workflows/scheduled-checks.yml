@@ -11,6 +11,9 @@ name: Scheduled checks
 #     advisory published on a Tuesday would turn an unrelated Wednesday PR red
 #     through no fault of its author. What actually matters is noticing within
 #     a week, which is exactly what this does.
+#   - The visual suite run five times over (`--repeat-each=5`) catches a flaky
+#     screenshot before it turns an unrelated PR red, which is how every flake
+#     so far surfaced. Five full runs are too slow for every PR.
 #
 # `schedule` only ever runs on the default branch, so "on master" is true by
 # construction rather than by an `if:` someone has to maintain.
@@ -206,10 +209,94 @@ jobs:
           path: reports/audit.txt
           retention-days: 30
 
+  visual-flakes:
+    name: Visual suite, five runs (flakes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # The same image and the same build as ci.yml's visual job: a flake only
+    # counts if it happens where the baselines are checked.
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble
+      options: --ipc=host
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Prepare report directory
+        run: mkdir -p reports
+
+      # retries stays 0 (playwright.config.js): a test that passes only some
+      # of the five times is exactly what this looks for. The JSON report is
+      # turned into one line per test that failed at least once, with how
+      # often, which is what the issue needs; the HTML report (diffs, traces,
+      # videos of the failures) is uploaded below.
+      - name: Run the visual suite five times
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-flakes.json
+        run: |
+          status=0
+          npx playwright test --repeat-each=5 --reporter=line,json,html || status=$?
+          if [ -f playwright-flakes.json ]; then
+            node -e '
+              const report = require("./playwright-flakes.json");
+              const counts = new Map();
+              const walk = (suite) => {
+                for (const spec of suite.specs || []) {
+                  for (const test of spec.tests || []) {
+                    const key = `${spec.file} › ${spec.title} [${test.projectName}]`;
+                    const entry = counts.get(key) || { runs: 0, failed: 0 };
+                    for (const result of test.results || []) {
+                      entry.runs += 1;
+                      if (result.status !== "passed" && result.status !== "skipped") entry.failed += 1;
+                    }
+                    counts.set(key, entry);
+                  }
+                }
+                (suite.suites || []).forEach(walk);
+              };
+              (report.suites || []).forEach(walk);
+              const lines = [...counts].filter(([, c]) => c.failed > 0)
+                .sort((a, b) => b[1].failed - a[1].failed)
+                .map(([key, c]) => `${c.failed}/${c.runs} failed  ${key}`);
+              process.stdout.write(lines.join("\n") + (lines.length ? "\n" : ""));
+            ' > "$GITHUB_WORKSPACE/reports/visual-flakes.txt"
+          fi
+          if [ -s "$GITHUB_WORKSPACE/reports/visual-flakes.txt" ]; then
+            echo "Tests that failed at least once out of five:"
+            cat "$GITHUB_WORKSPACE/reports/visual-flakes.txt"
+          fi
+          exit $status
+
+      - name: Upload summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: report-visual-flakes
+          path: reports/visual-flakes.txt
+          retention-days: 30
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-flakes
+          path: frontend/playwright-report
+          retention-days: 30
+
   report:
     name: Open an issue on failure
     runs-on: ubuntu-latest
-    needs: [race, govulncheck, audit]
+    needs: [race, govulncheck, audit, visual-flakes]
     # `always()` so this is reached even though the jobs it needs have failed —
     # which is the only case it does anything at all.
     if: always() && contains(needs.*.result, 'failure')
@@ -234,6 +321,7 @@ jobs:
               { id: 'race',         title: 'Race detector (`go test -race`)',        file: 'reports/report-race/race.txt' },
               { id: 'govulncheck',  title: 'govulncheck (Go dependencies)',          file: 'reports/report-govulncheck/govulncheck.txt' },
               { id: 'audit',        title: 'npm audit (runtime dependencies)',       file: 'reports/report-audit/audit.txt' },
+              { id: 'visual-flakes', title: 'Visual suite, five runs (flaky screenshots)', file: 'reports/report-visual-flakes/visual-flakes.txt' },
             ];
             const failed = checks.filter(c => needs[c.id] && needs[c.id].result === 'failure');
             if (failed.length === 0) return;
@@ -254,7 +342,7 @@ jobs:
             const body = [
               `The weekly scheduled checks failed on \`master\`.`,
               ``,
-              `These run outside the PR pipeline deliberately: the race detector is ~10x the cost of a normal test run, and the two dependency checks fail on advisories published outside this repo, which would otherwise turn unrelated PRs red. Weekly is fast enough to act on, without taxing every push.`,
+              `These run outside the PR pipeline deliberately: the race detector is ~10x the cost of a normal test run, the visual flake check runs the suite five times, and the two dependency checks fail on advisories published outside this repo, which would otherwise turn unrelated PRs red. Weekly is fast enough to act on, without taxing every push.`,
               ``,
               `Run: ${runUrl}`,
               ``,

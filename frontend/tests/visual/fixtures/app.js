@@ -153,7 +153,7 @@ async function stubApi(page, overrides = {}) {
     return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"unexpected write"}' });
   });
   // GET /players/me/passkeys — the v2 Account page lists them on display
-  // (design-v2 + passkeys only). Writes are never expected here.
+  // (passkeys feature only). Writes are never expected here.
   await page.route(`${API}/players/me/passkeys`, (route) => {
     if (route.request().method() !== 'GET') {
       unstubbed.push(`${route.request().method()} ${route.request().url()}`);
