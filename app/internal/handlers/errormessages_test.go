@@ -33,6 +33,7 @@ var uncodedMessages = map[string]bool{
 	"invalid message id":                             true,
 	"use at most one of before, after and around":    true,
 	"muted (true or false) is required":              true,
+	"invalid unread markers":                         true,
 	"group_id does not match the authorized group":   true,
 	"PreferredPositions is required":                 true,
 	"PreferredPositions must be a list of positions": true,

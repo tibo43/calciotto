@@ -263,6 +263,10 @@ func main() {
 	r.GET("/groups/:id/chat/mute", chatRoute(nil, chatHandler.Mute)...)
 	r.PUT("/groups/:id/chat/mute", chatRoute(chatChangeLimit, chatHandler.SetMute)...)
 	r.GET("/groups/:id/chat/stream", chatRoute(nil, chatHandler.Stream)...)
+	// Unread counts for every group at once (the header bubble and the
+	// Agora's group picker): one query, asked at most every 2 minutes by
+	// the client.
+	r.POST("/players/me/chat/unread", authRequired, handlers.PlayerRateLimit(rate.Every(10*time.Second), 6), requireChat, chatHandler.Unread)
 
 	// Matches
 	// Creating a match and editing its scores are admin-only; reading them

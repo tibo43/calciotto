@@ -108,6 +108,24 @@ async function stubApi(page, overrides = {}) {
   await page.route(`${API}/groups/*/chat/stream*`, async (route) => {
     if (overrides.chatStream === 'fail') await route.abort('connectionreset');
   });
+  // Every group's unread count (POST /players/me/chat/unread), worked out
+  // like the backend from the markers the app sends: the active group's from
+  // `chatMessages`, the other group's from `chatOtherUnread` ({ count,
+  // latest_id }, nothing by default). A group without a marker counts 0.
+  await page.route(`${API}/players/me/chat/unread`, (route) => {
+    const markers = route.request().postDataJSON()?.markers || {};
+    const messages = overrides.chatMessages ?? data.chatMessages;
+    const latest = messages.reduce((max, message) => Math.max(max, message.id), 0);
+    const marker = markers[data.GROUP_ID] || 0;
+    const unread = marker ? messages.filter((message) => message.id > marker && message.author_id !== data.CURRENT_PLAYER_ID && !message.deleted_at).length : 0;
+    const other = overrides.chatOtherUnread || { count: 0, latest_id: 0 };
+    return json(route, {
+      groups: {
+        [data.GROUP_ID]: { count: Math.min(unread, 50), capped: unread > 50, latest_id: latest },
+        [data.OTHER_GROUP_ID]: { count: markers[data.OTHER_GROUP_ID] ? other.count : 0, capped: false, latest_id: other.latest_id },
+      },
+    });
+  });
   // Profile.vue's own cross-group stats call. Deliberately carries no
   // group_id — GET /players/me/stats is cross-group by design.
   await page.route(`${API}/players/me/stats*`, (route) => json(route, overrides.playerStats ?? data.playerStats));
@@ -310,6 +328,8 @@ async function gotoApp(page, path, options = {}) {
     // The chat's local read marker (services/chatUnread.js), set before the
     // app loads; null leaves none (first run).
     chatReadMarker = null,
+    // Markers for other groups: { [groupId]: id }.
+    chatReadMarkers = {},
     ...overrides
   } = options;
 
@@ -347,11 +367,12 @@ async function gotoApp(page, path, options = {}) {
     themeValue: theme,
   });
 
-  if (chatReadMarker !== null) {
-    await page.addInitScript(({ key, value }) => localStorage.setItem(key, String(value)), {
-      key: `calciotto-chat-read:${playerID}:${activeGroupID}`,
-      value: chatReadMarker,
-    });
+  const markers = { ...chatReadMarkers };
+  if (chatReadMarker !== null) markers[activeGroupID] = chatReadMarker;
+  if (Object.keys(markers).length) {
+    await page.addInitScript(({ prefix, values }) => {
+      for (const [groupId, id] of Object.entries(values)) localStorage.setItem(prefix + groupId, String(id));
+    }, { prefix: `calciotto-chat-read:${playerID}:`, values: markers });
   }
 
   await page.goto(path);

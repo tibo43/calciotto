@@ -67,6 +67,40 @@ test.describe('design v2 chat', () => {
     });
   }
 
+  // The Agora's group picker: each group's unread count, and a switch that
+  // makes the picked group the active one without reloading the page.
+  const OTHER_UNREAD = { chatReadMarkers: { [data.OTHER_GROUP_ID]: 5 }, chatOtherUnread: { count: 2, latest_id: 9 } };
+
+  test('home, the bubble adds every group up', async ({ page }) => {
+    const { unstubbed } = await gotoApp(page, '/', { ...CHAT, ...OTHER_UNREAD, chatReadMarker: data.chatReadMarker });
+    await expect(page.locator('.chat-link .chat-badge')).toHaveText('5');
+    expectEverythingStubbed(unstubbed);
+  });
+
+  for (const project of ['', ' @mobile']) {
+    test(`group picker${project}`, async ({ page }) => {
+      if (project) await page.setViewportSize({ width: 360, height: 740 });
+      const { unstubbed } = await openChat(page, { ...OTHER_UNREAD, chatReadMarker: data.chatReadMarker });
+      // No group or season select in the top bar: the Agora has its own.
+      await expect(page.locator('.ctx-pair')).toHaveCount(0);
+      const toggle = page.locator('.cgp-toggle').filter({ visible: true });
+      await expect(toggle).toHaveText('Calciotto Milano');
+      await expect(toggle.locator('.cgp-dot')).toBeVisible();
+      await toggle.click();
+      const list = page.locator('.cgp-list').filter({ visible: true });
+      await expect(list.getByRole('button', { name: 'Sunday League, 2 unread messages' })).toBeVisible();
+      await expect(page).toHaveScreenshot(`v2-chat-group-picker${project ? '-mobile' : ''}.png`);
+
+      await page.evaluate(() => { window.notReloaded = true; });
+      await list.getByRole('button', { name: /Sunday League/ }).click();
+      await expect(page.locator('.cgp-toggle').filter({ visible: true })).toHaveText('Sunday League');
+      await expect(page.locator('.chat-bubble').first()).toBeVisible();
+      expect(await page.evaluate(() => window.notReloaded)).toBe(true);
+      expect(await page.evaluate(() => localStorage.getItem('calciotto-active-group'))).toBe(data.OTHER_GROUP_ID);
+      expectEverythingStubbed(unstubbed);
+    });
+  }
+
   test('empty @mobile', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     const { unstubbed } = await openChat(page, { chatMessages: [] });

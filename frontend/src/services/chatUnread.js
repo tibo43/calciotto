@@ -1,30 +1,34 @@
-// The header bubble's unread count, worked out on the device: the API has no
-// unread counter and no read marker (PR #98). Kept on its own so that it can
-// be switched off (CHAT_UNREAD_BADGE = false: a bubble with no badge, no
-// extra request) without touching the rest of the chat.
+// The unread counts of the Agora, for every group at once: the header
+// bubble shows their total, the Agora's group picker each group's.
+// Kept on its own so that it can be switched off (CHAT_UNREAD_BADGE =
+// false: no badge, no extra request) without touching the rest of the chat.
 //
 // - The read marker is the last message id seen on the chat page, per
 //   device, per player and per group (localStorage), so it is not shared
-//   between devices.
-// - Only the active group is counted, from its latest history page (50
-//   messages): past that the badge reads « 50+ ».
+//   between devices. The server keeps none.
+// - One request (POST /players/me/chat/unread) sends every marker this
+//   device holds and gets back every group of the player: messages from
+//   others after the marker, stopping at 50 (« 50+ »).
 // - At most one request every 2 minutes, and only while the page is visible
 //   (each one can wake Neon).
-// - First run with no marker: the newest id becomes the marker, no badge.
+// - A group with no marker yet (first visit on this device, a group just
+//   joined): its newest message becomes the marker, no badge.
 import { reactive } from 'vue';
-import { getChatMessages } from '@/services/api';
+import { getChatUnread } from '@/services/api';
 import { currentPlayerId } from '@/services/chatThread';
 
 export const CHAT_UNREAD_BADGE = true;
 export const UNREAD_CAP = 50;
 export const UNREAD_INTERVAL_MS = 2 * 60 * 1000;
 
-export const chatUnread = reactive({ groupId: '', count: 0, capped: false });
+// groups: { [groupId]: { count, capped } }.
+export const chatUnread = reactive({ groups: {} });
 
-const lastCheck = new Map();
+let lastCheck;
 let inFlight = null;
 
-const markerKey = (playerId, groupId) => `calciotto-chat-read:${playerId}:${groupId}`;
+const MARKER_PREFIX = 'calciotto-chat-read:';
+const markerKey = (playerId, groupId) => `${MARKER_PREFIX}${playerId}:${groupId}`;
 
 export function readMarker(groupId, playerId = currentPlayerId()) {
   if (!groupId || !playerId) return 0;
@@ -33,6 +37,24 @@ export function readMarker(groupId, playerId = currentPlayerId()) {
   } catch {
     return 0;
   }
+}
+
+// Every marker this device holds for the player: { [groupId]: id }.
+export function readMarkers(playerId = currentPlayerId()) {
+  const markers = {};
+  if (!playerId) return markers;
+  const prefix = `${MARKER_PREFIX}${playerId}:`;
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix)) continue;
+      const id = Number(localStorage.getItem(key)) || 0;
+      if (id > 0) markers[key.slice(prefix.length)] = id;
+    }
+  } catch {
+    // No storage: no markers, every group starts again from its newest.
+  }
+  return markers;
 }
 
 // Called by the chat page when the bottom of the thread is on screen. Never
@@ -46,17 +68,24 @@ export function markChatRead(groupId, id, playerId = currentPlayerId()) {
       // Private mode with no storage: the badge just stays at 0.
     }
   }
-  if (chatUnread.groupId === groupId) {
-    chatUnread.count = 0;
-    chatUnread.capped = false;
-  }
+  if (chatUnread.groups[groupId]) chatUnread.groups[groupId] = { count: 0, capped: false };
 }
 
-// The count for one history page and a marker: my own messages never
-// count, and the badge stops at « 50+ » (a page holds 50 messages).
-export function countUnread(messages, lastReadId, myId) {
-  const unread = (messages || []).filter((message) => message.id > lastReadId && message.author_id !== myId).length;
-  return { count: Math.min(unread, UNREAD_CAP), capped: unread >= UNREAD_CAP };
+// One group's count, { count: 0, capped: false } when unknown.
+export const unreadOf = (groupId) => chatUnread.groups[groupId] || { count: 0, capped: false };
+
+// The sum over the groups, except `exceptGroupId` (the one on screen),
+// stopping at the cap like each group's.
+export function unreadTotal(groups, exceptGroupId = '') {
+  let count = 0;
+  let capped = false;
+  for (const [groupId, unread] of Object.entries(groups || {})) {
+    if (groupId === exceptGroupId) continue;
+    count += unread.count;
+    capped = capped || unread.capped;
+  }
+  if (count >= UNREAD_CAP && (capped || count > UNREAD_CAP)) return { count: UNREAD_CAP, capped: true };
+  return { count: Math.min(count, UNREAD_CAP), capped };
 }
 
 // « 3 », « 50+ », '' at 0.
@@ -65,33 +94,38 @@ export const unreadBadgeText = ({ count, capped }) => {
   return capped ? `${UNREAD_CAP}+` : String(count);
 };
 
-// Refreshes the badge for the active group. `now` is injectable for tests.
-export async function refreshChatUnread(groupId, { force = false, now = Date.now() } = {}) {
-  if (!CHAT_UNREAD_BADGE || !groupId) return chatUnread;
+// Refreshes every group's count. `now` is injectable for tests.
+export async function refreshChatUnread({ force = false, now = Date.now() } = {}) {
+  if (!CHAT_UNREAD_BADGE) return chatUnread;
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return chatUnread;
   const playerId = currentPlayerId();
   if (!playerId) return chatUnread;
-  if (chatUnread.groupId !== groupId) {
-    Object.assign(chatUnread, { groupId, count: 0, capped: false });
-  }
-  const previous = lastCheck.get(groupId);
-  if (!force && previous !== undefined && now - previous < UNREAD_INTERVAL_MS) return chatUnread;
+  if (!force && lastCheck !== undefined && now - lastCheck < UNREAD_INTERVAL_MS) return chatUnread;
   if (inFlight) return inFlight;
-  lastCheck.set(groupId, now);
+  lastCheck = now;
   inFlight = (async () => {
     try {
-      const { messages } = await getChatMessages(groupId);
-      if (chatUnread.groupId !== groupId) return chatUnread;
-      const marker = readMarker(groupId, playerId);
-      if (!marker) {
-        const newest = messages.length ? messages[messages.length - 1].id : 0;
-        if (newest) markChatRead(groupId, newest, playerId);
-        Object.assign(chatUnread, { count: 0, capped: false });
-        return chatUnread;
+      const sent = readMarkers(playerId);
+      const answer = await getChatUnread(sent);
+      if (currentPlayerId() !== playerId) return chatUnread;
+      const markers = readMarkers(playerId);
+      const groups = {};
+      for (const [groupId, unread] of Object.entries(answer)) {
+        if (!markers[groupId]) {
+          // No marker yet: what is there now counts as read.
+          if (unread.latest_id) markChatRead(groupId, unread.latest_id, playerId);
+          groups[groupId] = { count: 0, capped: false };
+        } else if (markers[groupId] !== sent[groupId]) {
+          // Read on the chat page while the request was out: the count
+          // is about an older marker.
+          groups[groupId] = { count: 0, capped: false };
+        } else {
+          groups[groupId] = { count: unread.count || 0, capped: Boolean(unread.capped) };
+        }
       }
-      Object.assign(chatUnread, countUnread(messages, marker, playerId));
+      chatUnread.groups = groups;
     } catch {
-      // A failed check keeps the last count; the next trigger tries again.
+      // A failed check keeps the last counts; the next trigger tries again.
     } finally {
       inFlight = null;
     }
@@ -101,7 +135,7 @@ export async function refreshChatUnread(groupId, { force = false, now = Date.now
 }
 
 export function resetChatUnread() {
-  lastCheck.clear();
+  lastCheck = undefined;
   inFlight = null;
-  Object.assign(chatUnread, { groupId: '', count: 0, capped: false });
+  chatUnread.groups = {};
 }

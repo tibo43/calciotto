@@ -452,6 +452,7 @@ module.exports = {
   notificationPreferences,
   FIXED_NOW,
   GROUP_ID,
+  OTHER_GROUP_ID,
   CURRENT_PLAYER_ID,
   groups,
   seasons,

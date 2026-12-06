@@ -14,7 +14,7 @@
     <header class="chat-head">
       <div class="chat-head-text">
         <p class="label">{{ $t('chat.label') }}</p>
-        <h1>{{ groupName }}</h1>
+        <ChatGroupPicker :groups="groups" :group-id="groupId" :unread="chatUnread.groups" @pick="switchGroup" />
         <p class="chat-intro">{{ $t('chat.webIntro') }}</p>
         <p v-if="presenceLabel" class="chat-presence"><i class="chat-dot" aria-hidden="true"></i>{{ presenceLabel }}</p>
       </div>
@@ -125,9 +125,10 @@ import {
   myReaction, applyStreamMessage, latestRevision,
 } from '@/services/chatThread';
 import { createChatStream } from '@/services/chatStream';
-import { markChatRead, readMarker } from '@/services/chatUnread';
+import { chatUnread, markChatRead, readMarker } from '@/services/chatUnread';
 import { apiErrorText } from '@/services/chatErrors';
 import ChatComposer from './ChatComposer.vue';
+import ChatGroupPicker from './ChatGroupPicker.vue';
 import ChatHeaderTools from './ChatHeaderTools.vue';
 import ChatMessage from './ChatMessage.vue';
 import ChatMessageMenu from './ChatMessageMenu.vue';
@@ -147,12 +148,16 @@ let nextLocalId = 1;
 
 export default {
   name: 'ChatV2',
-  components: { ChatComposer, ChatHeaderTools, ChatMessage, ChatMessageMenu, ChatReactorsSheet, ChatSearch },
+  components: { ChatComposer, ChatGroupPicker, ChatHeaderTools, ChatMessage, ChatMessageMenu, ChatReactorsSheet, ChatSearch },
   inject: {
     v2Context: { default: () => ({}) },
+    // ChatHost's: a fresh chat page on another group, without a reload.
+    switchChatGroup: { default: null },
   },
   data() {
     return {
+      chatUnread,
+      groups: [],
       loading: true,
       failed: false,
       groupId: '',
@@ -275,6 +280,7 @@ export default {
     },
   },
   created() {
+    if (this.v2Context) this.v2Context.hide = true;
     this.myId = currentPlayerId();
     this.sendQueue = Promise.resolve();
     this.typingTimers = {};
@@ -317,9 +323,21 @@ export default {
     this.v2Context.chatTitle = '';
     this.v2Context.chatSub = '';
     this.v2Context.chatTools = null;
+    this.v2Context.hide = false;
   },
   methods: {
     formatNumber,
+    // Another group in the Agora: it becomes the active group, for the
+    // whole app (see ChatHost).
+    switchGroup(id) {
+      if (!id || id === this.groupId) return;
+      if (this.switchChatGroup) {
+        this.switchChatGroup(id);
+        return;
+      }
+      setActiveGroupId(id);
+      window.location.reload();
+    },
     dayLabel(date) {
       return formatDayLabel(date);
     },
@@ -378,6 +396,7 @@ export default {
           return;
         }
         this.groupId = groupId;
+        this.groups = groups;
         const group = groups.find((item) => item.id === groupId);
         this.groupName = group ? group.name : '';
         this.isAdmin = Boolean(group && group.role === 'admin');
@@ -390,7 +409,9 @@ export default {
           this.v2Context.seasons = seasonList;
           this.v2Context.groupId = groupId;
           this.v2Context.season = season;
-          this.v2Context.hide = false;
+          // The Agora has its own group picker: no group or season select
+          // in the top bar.
+          this.v2Context.hide = true;
           this.v2Context.chatTitle = this.groupName;
           this.v2Context.chatSub = this.$t('chat.label');
           this.v2Context.chatTools = {
@@ -399,10 +420,7 @@ export default {
             onSearch: () => { this.searchOpen = true; },
             onMute: () => this.toggleMute(),
           };
-          this.v2Context.onGroup = (id) => {
-            setActiveGroupId(id);
-            window.location.reload();
-          };
+          this.v2Context.onGroup = (id) => this.switchGroup(id);
           this.v2Context.onSeason = (next) => {
             sessionStorage.setItem('calciotto-v2-season', next);
             this.v2Context.season = next;
