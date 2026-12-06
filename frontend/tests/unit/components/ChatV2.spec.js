@@ -27,7 +27,12 @@ vi.mock('@/services/api', () => ({
 }));
 vi.mock('@/services/activeGroup', () => ({ resolveActiveGroup: vi.fn(), setActiveGroupId: vi.fn() }));
 vi.mock('@/services/chatStream', () => ({ createChatStream: vi.fn() }));
-vi.mock('@/services/chatUnread', () => ({ markChatRead: vi.fn(), readMarker: vi.fn(() => 0) }));
+vi.mock('@/services/chatUnread', async (original) => ({
+  ...(await original()),
+  chatUnread: { groups: { g2: { count: 3, capped: false } } },
+  markChatRead: vi.fn(),
+  readMarker: vi.fn(() => 0),
+}));
 vi.mock('@/services/chatThread', async (original) => ({ ...(await original()), currentPlayerId: () => 'me' }));
 
 const iso = (min) => new Date(2026, 11, 4, 10, min).toISOString();
@@ -37,8 +42,8 @@ const entry = (id, author, text, min = id) => ({
 
 let streamOptions;
 let replace;
-function mountChat(messages = [], { role = 'member', query = {}, pinned = [] } = {}) {
-  resolveActiveGroup.mockResolvedValue({ groups: [{ id: 'g1', name: 'Giovedì Calciotto', role }], activeGroupId: 'g1' });
+function mountChat(messages = [], { role = 'member', query = {}, pinned = [], groups = [], switchChatGroup = null } = {}) {
+  resolveActiveGroup.mockResolvedValue({ groups: [{ id: 'g1', name: 'Giovedì Calciotto', role }, ...groups], activeGroupId: 'g1' });
   getSeasons.mockResolvedValue(['2026-2027']);
   getChatMessages.mockResolvedValue({ messages, hasMore: false, hasNewer: false });
   getGroupMembers.mockResolvedValue([{ id: 'me', name: 'Me' }, { id: 'marco', name: 'Marco' }, { id: 'luca', name: 'Luca Rossi' }]);
@@ -54,7 +59,7 @@ function mountChat(messages = [], { role = 'member', query = {}, pinned = [] } =
   const wrapper = mount(ChatV2, {
     attachTo: document.body,
     global: {
-      provide: { v2Context },
+      provide: { v2Context, switchChatGroup },
       mocks: { $route: { query }, $router: { replace } },
     },
   });
@@ -98,6 +103,27 @@ describe('ChatV2', () => {
     expect(v2Context.groupId).toBe('g1');
     expect(wrapper.get('.chat-empty h2').text()).toBe('Say hi to the group');
     expect(wrapper.get('.chat-send').attributes('aria-disabled')).toBe('true');
+  });
+
+  it('hides the top bar selects, and switches group through its own picker', async () => {
+    const switchChatGroup = vi.fn();
+    let v2Context;
+    ({ wrapper, v2Context } = mountChat([], { groups: [{ id: 'g2', name: 'Sunday League', role: 'member' }], switchChatGroup }));
+    await flushPromises();
+    expect(v2Context.hide).toBe(true);
+    expect(wrapper.find('.cgp-dot').exists()).toBe(true);
+    await wrapper.get('.cgp-toggle').trigger('click');
+    expect(wrapper.findAll('.cgp-badge').map((badge) => badge.text())).toEqual(['3']);
+    await wrapper.findAll('.cgp-item')[1].trigger('click');
+    expect(switchChatGroup).toHaveBeenCalledWith('g2');
+    // The phone header's picker goes through the same path.
+    v2Context.onGroup('g2');
+    expect(switchChatGroup).toHaveBeenCalledTimes(2);
+    v2Context.onGroup('g1');
+    expect(switchChatGroup).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+    wrapper = null;
+    expect(v2Context.hide).toBe(false);
   });
 
   it('loads the history, then opens the stream resuming after its highest revision', async () => {

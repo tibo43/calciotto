@@ -292,6 +292,52 @@ func (h *ChatHandler) SetMute(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"muted": *req.Muted})
 }
 
+// chatUnreadMaxMarkers bounds the body of POST /players/me/chat/unread: a
+// player has a handful of groups, never hundreds.
+const chatUnreadMaxMarkers = 200
+
+type chatUnreadRequest struct {
+	Markers map[string]int64 `json:"markers"`
+}
+
+// Unread answers POST /players/me/chat/unread. The body carries the last
+// message id the device has seen in each group ({"markers": {"<group id>":
+// 123}}); the answer is {"groups": {"<group id>": {count, capped,
+// latest_id}}} for every group the caller belongs to (see
+// ChatService.UnreadCounts). A POST because the markers are the device's,
+// sent each time, rather than state the server keeps.
+func (h *ChatHandler) Unread(c *gin.Context) {
+	playerID, ok := playerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
+		return
+	}
+	var req chatUnreadRequest
+	if err := c.ShouldBindJSON(&req); err != nil || len(req.Markers) > chatUnreadMaxMarkers {
+		c.JSON(http.StatusBadRequest, messageBody("invalid unread markers"))
+		return
+	}
+	markers := make(map[uuid.UUID]int64, len(req.Markers))
+	for raw, marker := range req.Markers {
+		groupID, err := uuid.Parse(raw)
+		if err != nil || marker < 0 {
+			c.JSON(http.StatusBadRequest, messageBody("invalid unread markers"))
+			return
+		}
+		markers[groupID] = marker
+	}
+	counts, err := h.Service.UnreadCounts(playerID, markers)
+	if err != nil {
+		h.respondError(c, err)
+		return
+	}
+	groups := make(map[string]services.ChatUnread, len(counts))
+	for groupID, unread := range counts {
+		groups[groupID.String()] = unread
+	}
+	c.JSON(http.StatusOK, gin.H{"groups": groups})
+}
+
 // respondError maps the chat service's errors to a status. Anything
 // unexpected (a lost database) is a 500.
 func (h *ChatHandler) respondError(c *gin.Context, err error) {

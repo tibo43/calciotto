@@ -173,7 +173,7 @@ const routes = [
   {
     path: '/chat',
     name: 'Chat',
-    component: () => import('@/components/v2/ChatV2.vue'),
+    component: () => import('@/components/v2/ChatHost.vue'),
     beforeEnter: async () => {
       const status = await loadFeatureStatus();
       return hasChatFeature(status?.features) ? true : { path: '/' };

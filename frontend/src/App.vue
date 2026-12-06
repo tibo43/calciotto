@@ -19,7 +19,8 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>
               </a>
               <div class="chat-page-title">
-                <h1>{{ v2Context.chatTitle }}</h1>
+                <ChatGroupPicker :groups="v2Context.groups || []" :group-id="v2Context.groupId || ''"
+                  :unread="chatUnread.groups" @pick="onChatGroup" />
                 <p>{{ v2Context.chatSub }}</p>
               </div>
               <ChatHeaderTools v-if="v2Context.chatTools" :muted="v2Context.chatTools.muted"
@@ -62,7 +63,7 @@
           </nav>
           <template v-if="showChatLink">
             <span class="chat-sep" aria-hidden="true"></span>
-            <ChatLink :class="{ 'chat-web-only': isChatRoute }" :count="chatUnread.count" :capped="chatUnread.capped" :active="isChatRoute" />
+            <ChatLink :class="{ 'chat-web-only': isChatRoute }" :count="chatUnreadTotal.count" :capped="chatUnreadTotal.capped" :active="isChatRoute" />
           </template>
           <!-- No theme toggle here: in v2 the theme is a setting, on the
                Account page (ProfileV2), not a control on every page. -->
@@ -91,9 +92,10 @@ import PlayerGuide from '@/components/PlayerGuide.vue';
 import { messageKey, showText } from '@/i18n';
 import GearLink from '@/components/v2/GearLink.vue';
 import ChatLink from '@/components/v2/ChatLink.vue';
+import ChatGroupPicker from '@/components/v2/ChatGroupPicker.vue';
 import ChatHeaderTools from '@/components/v2/ChatHeaderTools.vue';
 import { hasChatFeature, shortSeason } from '@/services/chatThread';
-import { chatUnread, refreshChatUnread, resetChatUnread } from '@/services/chatUnread';
+import { chatUnread, refreshChatUnread, resetChatUnread, unreadTotal } from '@/services/chatUnread';
 import LocaleSaveErrorToast from '@/components/LocaleSaveErrorToast.vue';
 import { clearToken, completeGuide, getSessionKey, getToken, logoutSession } from '@/services/api';
 import { clearActiveGroupId, clearMyGroupsCache } from '@/services/activeGroup';
@@ -110,7 +112,7 @@ const PUBLIC_ROUTE_NAMES = PUBLIC_PAGES;
 
 export default {
   name: 'App',
-  components: { ChatHeaderTools, ChatLink, GearLink, LocaleSaveErrorToast, PlayerGuide },
+  components: { ChatGroupPicker, ChatHeaderTools, ChatLink, GearLink, LocaleSaveErrorToast, PlayerGuide },
   provide() {
     return {
       v2Context: this.v2Context,
@@ -153,6 +155,10 @@ export default {
     isChatRoute() {
       return this.$route.name === 'Chat';
     },
+    // The bubble's badge: every group's unread messages together.
+    chatUnreadTotal() {
+      return unreadTotal(this.chatUnread.groups);
+    },
     showChatLink() {
       return this.chatEnabled && this.isAuthenticatedRoute && !this.v2Context.pageTitle;
     },
@@ -193,9 +199,6 @@ export default {
       // Signed in without a reload (from the login page): put back the
       // notifications a session that expired had to drop (once per player).
       if (this.isAuthenticatedRoute && getToken()) checkPushOnLoad(true);
-    },
-    'v2Context.groupId'() {
-      this.refreshChatUnread();
     }
   },
   created() {
@@ -223,6 +226,9 @@ export default {
     },
     onV2Group(event) {
       if (this.v2Context.onGroup) this.v2Context.onGroup(event.target.value);
+    },
+    onChatGroup(groupId) {
+      if (this.v2Context.onGroup) this.v2Context.onGroup(groupId);
     },
     onV2Season(event) {
       if (this.v2Context.onSeason) this.v2Context.onSeason(event.target.value);
@@ -268,12 +274,13 @@ export default {
       this.guideMode = null;
       this.guideError = '';
     },
-    // The bubble's badge (services/chatUnread.js): on the first page, on
-    // each page change and when the app comes back to the foreground, at
-    // most once every 2 minutes, never on the chat page itself.
+    // Every group's unread count (services/chatUnread.js), for the
+    // bubble and the Agora's group picker: on the first page, on each page
+    // change and when the app comes back to the foreground, at most once
+    // every 2 minutes.
     refreshChatUnread() {
-      if (!this.chatEnabled || !this.isAuthenticatedRoute || this.isChatRoute || !this.v2Context.groupId) return;
-      refreshChatUnread(this.v2Context.groupId);
+      if (!this.chatEnabled || !this.isAuthenticatedRoute) return;
+      refreshChatUnread();
     },
     onVisibilityChange() {
       if (document.visibilityState === 'visible') this.refreshChatUnread();

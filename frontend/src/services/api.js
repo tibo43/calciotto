@@ -1079,6 +1079,15 @@ export const setChatMute = async (groupId, muted) => {
   return Boolean(response.data?.muted);
 };
 
+// POST /players/me/chat/unread: every group's unread count in one request.
+// `markers` maps a group id to the last message id this device has seen
+// there; the answer maps each of the caller's groups to { count, capped,
+// latest_id }.
+export const getChatUnread = async (markers) => {
+  const response = await api.post('/players/me/chat/unread', { markers: markers || {} });
+  return response.data?.groups || {};
+};
+
 // The chat stream is read with fetch (EventSource cannot send
 // Authorization), on the API's own origin: never through a Vercel rewrite,
 // which would buffer it.

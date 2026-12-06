@@ -75,6 +75,7 @@ func newChatFixture(t *testing.T) *chatFixture {
 	router.GET("/groups/:id/chat/mute", auth, member, chat, handler.Mute)
 	router.PUT("/groups/:id/chat/mute", auth, member, chat, handler.SetMute)
 	router.GET("/groups/:id/chat/stream", auth, member, chat, handler.Stream)
+	router.POST("/players/me/chat/unread", auth, chat, handler.Unread)
 
 	group, err := groupService.CreateGroup("Zzz Integration Chat Group", services.DefaultTeamSpecs)
 	if err != nil {
