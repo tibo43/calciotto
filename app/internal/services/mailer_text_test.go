@@ -106,3 +106,28 @@ func TestEmailLocale(t *testing.T) {
 		}
 	}
 }
+
+func TestSignupEmail_EverySupportedLanguageHasItsOwnText(t *testing.T) {
+	const link = "https://club.example/verify-email?token=abc"
+	english, englishBody := services.SignupEmailContent(services.SignupEmail{Link: link, Locale: "en"})
+	seen := map[string]string{}
+	for _, locale := range append(models.SupportedLocales, "pt") {
+		subject, body := services.SignupEmailContent(services.SignupEmail{Link: link, Locale: locale})
+		if strings.Count(body, link) != 2 || !strings.Contains(subject, "Agoran") || strings.Contains(body, "%!") {
+			t.Errorf("%s: subject %q body %q", locale, subject, body)
+		}
+		if locale == "pt" {
+			if subject != english {
+				t.Error("an unknown language must fall back to English")
+			}
+			continue
+		}
+		if locale != "en" && (subject == english || body == englishBody) {
+			t.Errorf("%s: still English", locale)
+		}
+		if other, dup := seen[subject]; dup {
+			t.Errorf("%s and %s share the subject %q", locale, other, subject)
+		}
+		seen[subject] = locale
+	}
+}

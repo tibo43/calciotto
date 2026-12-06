@@ -97,6 +97,7 @@ func main() {
 	// suspend (services/notifications_schedule.go).
 	matchService.ScheduleChanged = notificationService.InvalidateSchedule
 	authService.Notifier = notificationService
+	groupHandler.Notifier = notificationService
 	chatService.Notifier = notificationService
 	notificationHandler := handlers.NewNotificationHandler(notificationService, vapidPublicKey, os.Getenv("NOTIFICATIONS_TICK_SECRET"))
 	matchHandler := handlers.NewMatchHandler(matchService, groupMembershipService)
@@ -109,6 +110,16 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authService)
 	authHandler.SessionOrigins = origins
 	authHandler.SecureCookies = gin.Mode() == gin.ReleaseMode
+	// Production never opens an account without confirming its address: with
+	// no mailer, signup answers 503 there rather than skipping the email.
+	authHandler.RequireEmailVerification = gin.Mode() == gin.ReleaseMode
+	if authService.SignupMailer == nil {
+		if authHandler.RequireEmailVerification {
+			log.Println("BREVO_API_KEY/BREVO_SENDER_EMAIL not set: signup is unavailable")
+		} else {
+			log.Println("no mailer configured: signup creates accounts without confirming the email address (development only)")
+		}
+	}
 	passkeyService, err := services.NewPasskeyService(authService, origins)
 	if err != nil {
 		log.Fatal(err)
@@ -181,15 +192,10 @@ func main() {
 	r.DELETE("/players/me/passkeys/:id", authRequired, passkeyHandler.Remove)
 
 	// Groups
-	// POST /groups and POST /groups/join are temporarily disabled (both
-	// handlers always answer 403 — see GroupHandler.CreateGroup/JoinGroup): a
-	// player can no longer self-service creating or joining a group.
-	// authRequired stays so an unauthenticated caller still gets 401 before
-	// reaching that 403. The only way into a group now is an admin sharing the
-	// invite-code link (GroupSettingsModal.vue) that pre-fills the mandatory
-	// invite code on POST /auth/signup — see CLAUDE.md.
-	r.POST("/groups", authRequired, groupHandler.CreateGroup)
-	r.POST("/groups/join", authRequired, groupHandler.JoinGroup)
+	// Any signed-in player can create a group (becoming its admin, at most
+	// services.MaxGroupsCreatedPerPlayer) or join one with its invite code.
+	r.POST("/groups", authRequired, handlers.PlayerRateLimit(rate.Every(time.Minute), 3), groupHandler.CreateGroup)
+	r.POST("/groups/join", authRequired, handlers.PlayerRateLimit(rate.Every(10*time.Second), 5), groupHandler.JoinGroup)
 	r.GET("/groups", authRequired, groupHandler.GetGroups)
 	r.GET("/groups/me", authRequired, groupHandler.GetMyGroups)
 	r.GET("/groups/:id", authRequired, requireGroupMemberByPathID, groupHandler.GetGroupByID)
@@ -205,9 +211,8 @@ func main() {
 	// Adding another player to a group is **admin-only**: the body names an
 	// arbitrary player id, so under plain membership any member could enrol
 	// anyone they knew the id of, with no invite code and no admin rights —
-	// which contradicts the invite-only model the rest of this file enforces
-	// (POST /groups and POST /groups/join are disabled precisely so that the
-	// only way in is an admin's invite link). No frontend code calls this
+	// which contradicts the invite-only model of every group (the way in is
+	// its invite code). No frontend code calls this
 	// route today; it is kept, gated, rather than removed, since it is the
 	// only server-side way an admin can enrol an existing player directly.
 	r.POST("/groups/:id/players", authRequired, requireGroupAdminByPathID, groupHandler.AddPlayerToGroup)
@@ -360,6 +365,9 @@ func main() {
 	resetPasswordRateLimit := handlers.ProxiedRateLimit(rate.Every(3*time.Minute), 20)  // ~20/hour, burst 20 — tokens are unguessable 32-byte values, this is a courtesy cap, not the real defense
 
 	r.POST("/auth/signup", signupRateLimit, authHandler.Signup)
+	// The page the confirmation email opens; the token is an unguessable
+	// 32-byte value, so this is a courtesy cap like reset-password's.
+	r.POST("/auth/signup/verify", handlers.ProxiedRateLimit(rate.Every(time.Minute), 20), authHandler.VerifySignup)
 	r.POST("/auth/login", loginRateLimit, authHandler.Login)
 	r.POST("/auth/passkeys/options", handlers.ProxiedRateLimit(rate.Every(6*time.Second), 10), passkeyHandler.LoginOptions)
 	r.POST("/auth/passkeys/login", handlers.ProxiedRateLimit(rate.Every(6*time.Second), 10), passkeyHandler.Login)

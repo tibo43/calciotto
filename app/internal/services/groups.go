@@ -3,6 +3,7 @@ package services
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -34,6 +35,11 @@ var (
 	ErrInviteCodeNotFound       = errors.New("no group matches this invite code")
 	ErrAlreadyMember            = errors.New("player is already a member of this group")
 	ErrTeamNameRequired         = errors.New("team name must not be empty")
+	ErrTeamNameTooLong          = fmt.Errorf("team name must be at most %d characters", MaxTeamNameLength)
+	ErrTeamNamesIdentical       = errors.New("the two teams need different names")
+	ErrGroupNameRequired        = errors.New("group name must not be empty")
+	ErrGroupNameTooLong         = fmt.Errorf("group name must be at most %d characters", MaxGroupNameLength)
+	ErrGroupLimitReached        = fmt.Errorf("you can create at most %d groups", MaxGroupsCreatedPerPlayer)
 	ErrGroupDescriptionTooLong  = errors.New("description must be at most 1000 characters")
 	ErrGroupWebsiteLabelTooLong = errors.New("link label must be at most 100 characters")
 	ErrInvalidGroupWebsite      = errors.New("enter a valid HTTP or HTTPS address up to 2048 characters")
@@ -51,6 +57,59 @@ const (
 	inviteCodeMaxAttempts = 5
 )
 
+const (
+	// MaxGroupNameLength and MaxTeamNameLength bound what a player types when
+	// creating a group (and renaming a team), in runes: enough for any real
+	// name, short enough for the top bar's select and the match cards.
+	MaxGroupNameLength = 60
+	MaxTeamNameLength  = 40
+	// MaxGroupsCreatedPerPlayer caps how many groups one player can create
+	// through the app (Group.CreatedByID), counting every group they ever
+	// created, so creating, leaving and creating again does not get around
+	// it. A product choice for the opening of self-service groups.
+	MaxGroupsCreatedPerPlayer = 5
+)
+
+// NewGroupSpec is a group to create: its name and its two teams, in the
+// order they are shown.
+type NewGroupSpec struct {
+	Name  string
+	Teams [2]TeamSpec
+}
+
+// normalize trims every name and checks it, returning the first problem.
+func (spec NewGroupSpec) normalize() (NewGroupSpec, error) {
+	spec.Name = strings.TrimSpace(spec.Name)
+	if spec.Name == "" {
+		return spec, ErrGroupNameRequired
+	}
+	if utf8.RuneCountInString(spec.Name) > MaxGroupNameLength {
+		return spec, ErrGroupNameTooLong
+	}
+	for i := range spec.Teams {
+		name, err := normalizeTeamName(spec.Teams[i].Name)
+		if err != nil {
+			return spec, err
+		}
+		spec.Teams[i].Name = name
+	}
+	if strings.EqualFold(spec.Teams[0].Name, spec.Teams[1].Name) {
+		return spec, ErrTeamNamesIdentical
+	}
+	return spec, nil
+}
+
+func normalizeTeamName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", ErrTeamNameRequired
+	}
+	if utf8.RuneCountInString(name) > MaxTeamNameLength {
+		return "", ErrTeamNameTooLong
+	}
+	return name, nil
+}
+
 type GroupService struct {
 	DB *gorm.DB
 }
@@ -64,39 +123,91 @@ func NewGroupService(db *gorm.DB) *GroupService {
 // reasonable default name to invent on its behalf — plus the invite code
 // other players will use to join it.
 //
-// It deliberately says nothing about who is creating the group: the creator's
-// membership is added by GroupHandler.CreateGroup from the JWT, the same way
-// PlayerHandler.CreatePlayer attaches a new player to a group.
+// It says nothing about who is creating the group and adds no member: it is
+// what cmd/seed and the tests use. A player creating a group through the app
+// goes through CreateGroupBy, which also makes them its admin and counts it
+// against their limit.
 func (s *GroupService) CreateGroup(name string, teams [2]TeamSpec) (*models.Group, error) {
-	inviteCode, err := s.uniqueInviteCode()
-	if err != nil {
-		return nil, err
-	}
-
-	group := &models.Group{Name: name, InviteCode: inviteCode, InviteExpiresAt: models.InviteNeverExpires}
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
-		trimmed := make([]TeamSpec, len(teams))
-		for i, spec := range teams {
-			trimmed[i] = TeamSpec{Name: strings.TrimSpace(spec.Name)}
-			if trimmed[i].Name == "" {
-				return ErrTeamNameRequired
-			}
-		}
-
-		if result := tx.Create(group); result.Error != nil {
-			return result.Error
-		}
-		teamService := NewTeamService(tx)
-		for position, spec := range trimmed {
-			team := &models.Team{GroupID: group.ID, Name: spec.Name, Position: position}
-			if err := teamService.CreateTeam(team); err != nil {
-				return err
-			}
-		}
-		return nil
+	var group *models.Group
+	err := s.DB.Transaction(func(tx *gorm.DB) error {
+		var err error
+		group, err = createGroup(tx, NewGroupSpec{Name: name, Teams: teams}, nil)
+		return err
 	})
 	if err != nil {
 		return nil, err
+	}
+	return group, nil
+}
+
+// CreateGroupBy is POST /groups: creatorID creates a group and becomes its
+// first member and admin, in one transaction. A group whose only member were
+// a plain member could never gain an admin (promoting is admin-only), and a
+// group with no member could never gain one at all.
+//
+// It refuses with ErrGroupLimitReached once the player has created
+// MaxGroupsCreatedPerPlayer groups. The player row is locked first, so two
+// requests sent at once cannot both pass the count.
+func (s *GroupService) CreateGroupBy(creatorID uuid.UUID, spec NewGroupSpec) (*models.Group, error) {
+	spec, err := spec.normalize()
+	if err != nil {
+		return nil, err
+	}
+	var group *models.Group
+	err = s.DB.Transaction(func(tx *gorm.DB) error {
+		if _, err := lockPlayer(tx, creatorID); err != nil {
+			return err
+		}
+		var created int64
+		if err := tx.Model(&models.Group{}).Where("created_by_id = ?", creatorID).Count(&created).Error; err != nil {
+			return err
+		}
+		if created >= MaxGroupsCreatedPerPlayer {
+			return ErrGroupLimitReached
+		}
+		group, err = createGroup(tx, spec, &creatorID)
+		if err != nil {
+			return err
+		}
+		return addGroupMembership(tx, group.ID, creatorID, models.RoleAdmin)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return group, nil
+}
+
+// createGroup writes the group, its invite code and its two teams on tx.
+// createdBy is nil for a group no player created (seed, tests).
+func createGroup(tx *gorm.DB, spec NewGroupSpec, createdBy *uuid.UUID) (*models.Group, error) {
+	if createdBy != nil {
+		var err error
+		if spec, err = spec.normalize(); err != nil {
+			return nil, err
+		}
+	} else {
+		// The seed and the tests keep the old, looser rules: only the team
+		// names are required.
+		for i := range spec.Teams {
+			spec.Teams[i].Name = strings.TrimSpace(spec.Teams[i].Name)
+			if spec.Teams[i].Name == "" {
+				return nil, ErrTeamNameRequired
+			}
+		}
+	}
+	inviteCode, err := NewGroupService(tx).uniqueInviteCode()
+	if err != nil {
+		return nil, err
+	}
+	group := &models.Group{Name: spec.Name, InviteCode: inviteCode, InviteExpiresAt: models.InviteNeverExpires, CreatedByID: createdBy}
+	if err := tx.Create(group).Error; err != nil {
+		return nil, err
+	}
+	teamService := NewTeamService(tx)
+	for position, team := range spec.Teams {
+		if err := teamService.CreateTeam(&models.Team{GroupID: group.ID, Name: team.Name, Position: position}); err != nil {
+			return nil, err
+		}
 	}
 	return group, nil
 }
@@ -197,10 +308,10 @@ func groupForActiveInvite(db *gorm.DB, code string) (*models.Group, error) {
 	return &group, nil
 }
 
-// JoinByInviteCode makes playerID a member of the group owning code. It is the
-// only way into a group the caller isn't already in — POST /groups/:id/players
-// requires the caller to be a member of the target group already, so without
-// this a freshly created group could never gain a second member.
+// JoinByInviteCode makes playerID a member of the group owning code
+// (POST /groups/join), for a player who already has an account; a new player
+// joins with the code at signup instead. ErrAlreadyMember comes back with the
+// group, so the caller can still take the player there.
 //
 // The code is matched case-insensitively (stored upper-case, normalized on the
 // way in) for the same reason AuthService normalizes emails: a code that gets
@@ -227,10 +338,15 @@ func (s *GroupService) JoinByInviteCode(playerID uuid.UUID, code string) (*model
 			return err
 		}
 		if isMember {
+			// The group is still returned: joining a group you are already
+			// in just takes you there (see GroupHandler.JoinGroup).
 			return ErrAlreadyMember
 		}
 		return addGroupMembership(tx, group.ID, playerID, models.RoleMember)
 	})
+	if errors.Is(err, ErrAlreadyMember) {
+		return group, err
+	}
 	if err != nil {
 		return nil, err
 	}

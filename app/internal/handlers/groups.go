@@ -16,27 +16,85 @@ import (
 type GroupHandler struct {
 	Service           *services.GroupService
 	MembershipService *services.GroupMembershipService
+	// Notifier tells a group's admins who joined with its code. Nil unless
+	// main.go wires one in.
+	Notifier services.MemberJoinedNotifier
 }
 
 func NewGroupHandler(service *services.GroupService, membershipService *services.GroupMembershipService) *GroupHandler {
 	return &GroupHandler{Service: service, MembershipService: membershipService}
 }
 
-// CreateGroup is temporarily disabled — a deliberate, reversible business
-// decision, not a technical limitation: players must not self-service a new
-// group right now. The underlying logic (create the group, its two teams,
-// and make the caller its first admin) is untouched in GroupService.CreateGroup
-// and GroupMembershipService.AddPlayerToGroupWithRole; re-enabling this route
-// is a matter of restoring this handler's old body, not rebuilding anything.
+// CreateGroup is POST /groups: the caller creates a group and becomes its
+// admin. At most services.MaxGroupsCreatedPerPlayer per player (409
+// group_limit_reached). The answer is the group, without its invite code
+// (json:"-"), which the admin reads from GET /groups/:id/invite-code.
 func (h *GroupHandler) CreateGroup(c *gin.Context) {
-	c.JSON(http.StatusForbidden, messageBody("group creation is not available yet"))
+	playerID, ok := playerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
+		return
+	}
+	var body newGroupRequest
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	}
+	spec, err := body.spec()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	}
+	group, err := h.Service.CreateGroupBy(playerID, *spec)
+	switch {
+	case errors.Is(err, services.ErrGroupLimitReached):
+		c.JSON(http.StatusConflict, errorBody(err))
+	case isAnyOf(err, []error{services.ErrGroupNameRequired, services.ErrGroupNameTooLong,
+		services.ErrTeamNameRequired, services.ErrTeamNameTooLong, services.ErrTeamNamesIdentical}):
+		c.JSON(http.StatusBadRequest, errorBody(err))
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, messageBody("unable to create the group"))
+	default:
+		c.JSON(http.StatusCreated, gin.H{"group": group})
+	}
 }
 
-// JoinGroup is temporarily disabled for the same reason as CreateGroup above
-// — players must not self-service joining a group by invite code right now.
-// GroupService.JoinByInviteCode is untouched.
+// JoinGroup is POST /groups/join: a signed-in player joins the group of an
+// invite code (a new player joins with the code at signup instead). An
+// unknown, revoked or replaced code is a 404. Joining a group the caller is
+// already in is not an error: the answer is that group with
+// already_member true, so the app just takes them there.
 func (h *GroupHandler) JoinGroup(c *gin.Context) {
-	c.JSON(http.StatusForbidden, messageBody("joining a group is not available yet"))
+	playerID, ok := playerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
+		return
+	}
+	var body struct {
+		InviteCode string `json:"invite_code"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	}
+	group, err := h.Service.JoinByInviteCode(playerID, body.InviteCode)
+	switch {
+	case errors.Is(err, services.ErrAlreadyMember):
+		c.JSON(http.StatusOK, gin.H{"group": group, "already_member": true})
+		return
+	case errors.Is(err, services.ErrInviteCodeNotFound):
+		c.JSON(http.StatusNotFound, errorBody(err))
+		return
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, messageBody("unable to join the group"))
+		return
+	}
+	if h.Notifier != nil {
+		if name, err := h.MembershipService.PlayerName(playerID); err == nil {
+			h.Notifier.MemberJoined(group.ID, playerID, name)
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"group": group, "already_member": false})
 }
 
 // GetInviteCode returns the current invitation to a group administrator.

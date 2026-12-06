@@ -212,12 +212,14 @@ jobs:
           sync_secret DATABASE_URL_UNPOOLED "$DATABASE_URL_UNPOOLED"
           sync_secret JWT_SECRET "$JWT_SECRET"
 
-          # Brevo is optional for startup. Password reset needs a configured
-          # mailer and returns 503 when it is unavailable.
+          # Brevo is optional for startup. Signup (its confirmation email) and
+          # password reset need a configured mailer and return 503 without
+          # one: in production no account is opened without confirming its
+          # address.
           if [ -n "$BREVO_API_KEY" ]; then
             sync_secret BREVO_API_KEY "$BREVO_API_KEY"
           else
-            echo "::warning::BREVO_API_KEY is not set — password reset will return HTTP 503"
+            echo "::warning::BREVO_API_KEY is not set — signup and password reset will return HTTP 503"
           fi
 
           # Signup rate-limit override is optional and normally unset: only

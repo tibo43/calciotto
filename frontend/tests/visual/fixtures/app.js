@@ -172,6 +172,20 @@ async function stubApi(page, overrides = {}) {
   // Only an admin viewing a scheduled match fetches this (MatchDetails.vue,
   // for sharing the match) — stubbed unconditionally anyway since every
   // match-details scenario shares this one route.
+  // Creating a group (NewGroupV2) and joining one (JoinGroupV2): `newGroup`
+  // is the created group, `joinGroup` the answer to a join, or a
+  // { status, body } refusal for either.
+  await page.route(`${API}/groups`, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const answer = overrides.newGroup ?? { id: '33333333-3333-4333-8333-333333333333', name: 'Thursday Football' };
+    if (answer.status) return route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ group: answer }) });
+  });
+  await page.route(`${API}/groups/join`, (route) => {
+    const answer = overrides.joinGroup ?? { group: { id: data.GROUP_ID, name: 'Calciotto Milano' }, already_member: false };
+    if (answer.status) return route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
+    return json(route, answer);
+  });
   await page.route(`${API}/groups/*/invite-code`, (route) => json(route, {
     invite_code: overrides.inviteCode ?? data.inviteCode
   }));

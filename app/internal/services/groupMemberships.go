@@ -502,3 +502,12 @@ func (s *GroupMembershipService) GetGroupsWithRoleByPlayerID(playerID uuid.UUID)
 	}
 	return groups, nil
 }
+
+// PlayerName is a player's display name, for a notification about them.
+func (s *GroupMembershipService) PlayerName(playerID uuid.UUID) (string, error) {
+	var player models.Player
+	if err := s.DB.Select("name").Take(&player, "id = ?", playerID).Error; err != nil {
+		return "", err
+	}
+	return player.Name, nil
+}

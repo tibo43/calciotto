@@ -17,10 +17,8 @@ import (
 
 const testAuthJWTSecret = "zzz-integration-test-secret"
 
-// newSignupInviteCode creates a throwaway group (bypassing the disabled
-// POST /groups route — see GroupHandler.CreateGroup) purely to get a valid
-// invite code: signup now requires one on every call, since self-service
-// group creation/joining is disabled and signup is the only way left in.
+// newSignupInviteCode creates a throwaway group purely to get a valid invite
+// code for a signup that joins a group.
 func newSignupInviteCode(t *testing.T, tx *gorm.DB) string {
 	t.Helper()
 	group, err := services.NewGroupService(tx).CreateGroup("Zzz Auth Handler Group", services.DefaultTeamSpecs)

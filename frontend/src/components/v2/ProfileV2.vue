@@ -71,6 +71,10 @@
             <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2l4 4-4 4"/></svg>
           </router-link>
         </div>
+        <div class="group-actions">
+          <router-link class="btn btn-ghost" to="/groups/new">{{ $t('profile.createGroup') }}</router-link>
+          <router-link class="btn btn-ghost" to="/join">{{ $t('profile.joinGroup') }}</router-link>
+        </div>
       </section>
       <section v-if="page === 'home'" class="sec">
         <div class="sec-head"><h2>{{ $t('profile.settings.title') }}</h2></div>
@@ -861,6 +865,17 @@ export default {
 </script>
 
 <style scoped>
+.group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.group-actions .btn {
+  flex: 1 1 160px;
+}
+
 .guide-action {
   width: 100%;
   color: inherit;
