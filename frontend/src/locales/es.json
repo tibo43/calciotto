@@ -254,7 +254,8 @@
       "retry": "Reintentar",
       "login": "Iniciar sesión",
       "signup": "Registrarse de nuevo"
-    }
+    },
+    "passwordHint": "Al menos {min} caracteres."
   },
   "newMatch": {
     "title": "Nuevo partido",
@@ -839,7 +840,8 @@
     "invalid_signup_token": "Enlace de confirmación no válido o caducado.",
     "signup_unavailable": "El registro no está disponible en este momento.",
     "group_creation_failed": "No se pudo crear el grupo.",
-    "join_group_failed": "No se pudo unir al grupo."
+    "join_group_failed": "No se pudo unir al grupo.",
+    "password_too_long": "La contraseña es demasiado larga."
   },
   "groupForm": {
     "name": "Nombre del grupo",

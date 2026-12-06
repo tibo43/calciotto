@@ -254,7 +254,8 @@
       "retry": "Erneut versuchen",
       "login": "Anmelden",
       "signup": "Erneut registrieren"
-    }
+    },
+    "passwordHint": "Mindestens {min} Zeichen."
   },
   "newMatch": {
     "title": "Neues Spiel",
@@ -839,7 +840,8 @@
     "invalid_signup_token": "Ungültiger oder abgelaufener Bestätigungslink.",
     "signup_unavailable": "Die Registrierung ist vorübergehend nicht verfügbar.",
     "group_creation_failed": "Die Gruppe konnte nicht gegründet werden.",
-    "join_group_failed": "Beitritt zur Gruppe fehlgeschlagen."
+    "join_group_failed": "Beitritt zur Gruppe fehlgeschlagen.",
+    "password_too_long": "Das Passwort ist zu lang."
   },
   "groupForm": {
     "name": "Gruppenname",

@@ -38,6 +38,8 @@ describe('ResetPasswordV2.vue', () => {
     const { wrapper } = mountPage();
     expect(wrapper.find('main').classes()).toEqual(expect.arrayContaining(['page', 'is-auth', 'auth-v2', 'has-toast-room']));
     expect(wrapper.find('h1').text()).toBe('New password');
+    expect(wrapper.find('#password').attributes('aria-describedby')).toBe('password-hint');
+    expect(wrapper.find('#password-hint').text()).toBe('At least 8 characters.');
     expect(wrapper.find('.auth-lead').text()).toBe('Choose a new password for your account.');
     expect(wrapper.findAll('input')).toHaveLength(1);
     expect(wrapper.find('label[for="password"]').text()).toBe('New password');
@@ -47,6 +49,13 @@ describe('ResetPasswordV2.vue', () => {
     expect(wrapper.findAll('.auth-links a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Request a new link', '/forgot-password'],
     ]);
+  });
+
+  it('says a password that is too long, from its code', async () => {
+    resetPassword.mockRejectedValue({ response: { status: 400, data: { error: 'password is too long', code: 'password_too_long' } } });
+    const { wrapper } = mountPage();
+    await save(wrapper);
+    expect(toast(wrapper)).toEqual({ message: 'Password is too long.', type: 'error' });
   });
 
   it('sends the token from the link with the new password, then opens the login page with the notice flag', async () => {

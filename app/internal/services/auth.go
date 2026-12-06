@@ -34,7 +34,14 @@ var (
 	// second one has to name the length to be actionable.
 	// The message is built from minPasswordLength rather than restating "8",
 	// so raising the floor can never leave the wording behind.
-	ErrPasswordTooShort     = fmt.Errorf("password must be at least %d characters long", minPasswordLength)
+	ErrPasswordTooShort = fmt.Errorf("password must be at least %d characters long", minPasswordLength)
+	// ErrPasswordTooLong rejects a password bcrypt cannot hash: it refuses
+	// anything over maxPasswordBytes (bcrypt.ErrPasswordTooLong), which would
+	// otherwise surface as a server failure. Bytes, not characters, since
+	// that is bcrypt's limit: about 72 plain letters, fewer with accents or
+	// emoji. The message does not name a number, which would read as
+	// characters.
+	ErrPasswordTooLong      = errors.New("password is too long")
 	ErrPlayerNotFound       = errors.New("player not found")
 	ErrPlayerAlreadyClaimed = errors.New("player already has an account")
 	ErrEmailAlreadyUsed     = errors.New("email already in use")
@@ -61,6 +68,9 @@ const minPasswordLength = 8
 // error that names it.
 const MinPasswordLength = minPasswordLength
 
+// maxPasswordBytes is the longest password bcrypt will hash.
+const maxPasswordBytes = 72
+
 // validateNewPassword is the whole policy, in the one place both paths that
 // let a caller choose a password go through (SignupNewPlayer and
 // ResetPassword). Length is counted in *runes*, not bytes: a passphrase in a
@@ -81,6 +91,9 @@ func validateNewPassword(password string) error {
 	}
 	if utf8.RuneCountInString(password) < minPasswordLength {
 		return ErrPasswordTooShort
+	}
+	if len(password) > maxPasswordBytes {
+		return ErrPasswordTooLong
 	}
 	return nil
 }

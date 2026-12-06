@@ -2,8 +2,11 @@ package services_test
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"app/internal/models"
 	"app/internal/services"
@@ -200,6 +203,27 @@ func TestSignupNewPlayer_Integration_PasswordPolicy(t *testing.T) {
 
 	if _, err := authService.SignupNewPlayer("Zzz Integration Auth Eight", "eight-pass@example.com", "8chars!!", group.InviteCode); err != nil {
 		t.Errorf("SignupNewPlayer with an 8-character password returned error: %v", err)
+	}
+
+	// The upper limit is bcrypt's: 72 bytes, so fewer characters with
+	// accents. Over it is a clear refusal, not a server failure.
+	for _, tc := range []struct {
+		password string
+		want     error
+	}{
+		{strings.Repeat("a", 72), nil},
+		{strings.Repeat("a", 73), services.ErrPasswordTooLong},
+		{strings.Repeat("é", 36), nil},
+		{strings.Repeat("é", 37), services.ErrPasswordTooLong},
+	} {
+		email := fmt.Sprintf("long-%d-%d@example.com", len(tc.password), utf8.RuneCountInString(tc.password))
+		_, err := authService.SignupNewPlayer("Zzz Integration Auth Long", email, tc.password, group.InviteCode)
+		if !errors.Is(err, tc.want) {
+			t.Errorf("%d bytes: error = %v, want %v", len(tc.password), err, tc.want)
+		}
+	}
+	if err := authService.ResetPassword("not-a-token", strings.Repeat("a", 73)); !errors.Is(err, services.ErrPasswordTooLong) {
+		t.Errorf("ResetPassword with 73 bytes error = %v, want ErrPasswordTooLong", err)
 	}
 }
 

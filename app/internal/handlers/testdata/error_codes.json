@@ -65,6 +65,7 @@
   "passkeys_unavailable_origin": "passkeys are unavailable on this origin",
   "password_required": "password must not be empty",
   "password_reset_unavailable": "password reset is temporarily unavailable",
+  "password_too_long": "password is too long",
   "password_too_short": "password must be at least {min} characters long",
   "player_already_claimed": "player already has an account",
   "player_name_required": "player name must not be empty",

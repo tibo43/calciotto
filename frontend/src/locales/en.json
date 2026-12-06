@@ -254,7 +254,8 @@
       "retry": "Try again",
       "login": "Log in",
       "signup": "Sign up again"
-    }
+    },
+    "passwordHint": "At least {min} characters."
   },
   "newMatch": {
     "title": "New match",
@@ -845,7 +846,8 @@
     "invalid_signup_token": "Invalid or expired confirmation link.",
     "signup_unavailable": "Signup is temporarily unavailable.",
     "group_creation_failed": "Unable to create the group.",
-    "join_group_failed": "Unable to join the group."
+    "join_group_failed": "Unable to join the group.",
+    "password_too_long": "Password is too long."
   },
   "groupForm": {
     "name": "Group name",

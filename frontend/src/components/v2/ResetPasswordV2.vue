@@ -6,7 +6,9 @@
     <form @submit.prevent="submit">
       <div class="field">
         <label class="label" for="password">{{ $t('auth.reset.newPassword') }}</label>
-        <input id="password" v-model="newPassword" type="password" required autocomplete="new-password">
+        <input id="password" v-model="newPassword" type="password" required autocomplete="new-password"
+          aria-describedby="password-hint">
+        <p id="password-hint" class="hint">{{ $t('auth.passwordHint', { min: minPasswordLength }) }}</p>
       </div>
       <button class="btn btn-block" type="submit" :disabled="isSubmitting">{{ isSubmitting ? $t('common.saving') : $t('auth.reset.save') }}</button>
     </form>
@@ -21,7 +23,7 @@
 <script>
 import AppToast from '@/components/AppToast.vue';
 import { resetPassword } from '@/services/api';
-import { expiredResetLink, resetErrorMessage } from '@/services/v2Auth';
+import { MIN_PASSWORD_LENGTH, expiredResetLink, resetErrorMessage } from '@/services/v2Auth';
 
 // The page the emailed reset link opens (/reset-password?token=…). One
 // field; a link without a token, or one the backend no longer accepts, says
@@ -31,6 +33,7 @@ export default {
   components: { AppToast },
   data() {
     return {
+      minPasswordLength: MIN_PASSWORD_LENGTH,
       newPassword: '',
       isSubmitting: false,
     };

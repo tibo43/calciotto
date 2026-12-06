@@ -353,6 +353,7 @@ func TestSignupVerification_Integration_Validation(t *testing.T) {
 		{"same teams", map[string]any{"name": "N", "email": "a@example.com", "password": "long-enough", "group": newGroupBody("G", "A", "a")}, "team_names_identical"},
 		{"one team", map[string]any{"name": "N", "email": "a@example.com", "password": "long-enough", "group": map[string]any{"name": "G", "teams": []map[string]string{{"name": "A"}}}}, ""},
 		{"short password", map[string]any{"name": "N", "email": "a@example.com", "password": "short", "group": newGroupBody("G", "A", "B")}, "password_too_short"},
+		{"long password", map[string]any{"name": "N", "email": "a@example.com", "password": strings.Repeat("p", 73), "group": newGroupBody("G", "A", "B")}, "password_too_long"},
 		{"no name", map[string]any{"name": " ", "email": "a@example.com", "password": "long-enough", "group": newGroupBody("G", "A", "B")}, "player_name_required"},
 	}
 	for _, tc := range cases {

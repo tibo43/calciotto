@@ -30,6 +30,7 @@ var sentinelCodes = []errorCode{
 	{services.ErrEmailRequired, "email_required"},
 	{services.ErrPasswordRequired, "password_required"},
 	{services.ErrPasswordTooShort, "password_too_short"},
+	{services.ErrPasswordTooLong, "password_too_long"},
 	{services.ErrPlayerNotFound, "player_not_found"},
 	{services.ErrPlayerAlreadyClaimed, "player_already_claimed"},
 	{services.ErrEmailAlreadyUsed, "email_already_used"},
