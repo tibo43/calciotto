@@ -319,7 +319,26 @@
       "notRanked": "Not ranked yet · {n}",
       "playedShort": "{n} M",
       "record": "{won}W {drawn}D {lost}L · {points}",
-      "rankedLine": "{played} M · {record}"
+      "rankedLine": "{played} M · {record}",
+      "tapHint": "Select a player to see how their rating is calculated.",
+      "detail": {
+        "played": "Matches played",
+        "playedHow": "{won}W {drawn}D {lost}L",
+        "points": "Points won",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} win | {n} wins",
+        "draws": "{n} draw | {n} draws",
+        "added": "“Average” matches added",
+        "needed": "Matches needed to be ranked",
+        "addedHow": "A third of the group's {n} match, rounded up | A third of the group's {n} matches, rounded up",
+        "average": "Group average",
+        "averageHow": "Points per match, all players together",
+        "rating": "Rating",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "The {n} “average” match pulls the rating towards the group average ({average}). The more you play, the more your own results count. | The {n} “average” matches pull the rating towards the group average ({average}). The more you play, the more your own results count.",
+        "toGo": "Come and play to be ranked!",
+        "neededHow": "A third of the group's {n} match, rounded up. It goes up as the group plays. | A third of the group's {n} matches, rounded up. It goes up as the group plays."
+      }
     },
     "you": "YOU",
     "leftGroup": "(left the group)",

@@ -313,7 +313,26 @@
       "notRanked": "Aún sin clasificar · {n}",
       "playedShort": "{n} PJ",
       "record": "{won}G {drawn}E {lost}P · {points}",
-      "rankedLine": "{played} PJ · {record}"
+      "rankedLine": "{played} PJ · {record}",
+      "tapHint": "Elige un jugador para ver cómo se calcula su valoración.",
+      "detail": {
+        "played": "Partidos jugados",
+        "playedHow": "{won}G {drawn}E {lost}P",
+        "points": "Puntos ganados",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} victoria | {n} victorias",
+        "draws": "{n} empate | {n} empates",
+        "added": "Partidos “medios” añadidos",
+        "needed": "Partidos necesarios para clasificar",
+        "addedHow": "Un tercio del {n} partido del grupo, redondeado hacia arriba | Un tercio de los {n} partidos del grupo, redondeado hacia arriba",
+        "average": "Media del grupo",
+        "averageHow": "Puntos por partido, todos los jugadores juntos",
+        "rating": "Valoración",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "El partido “medio” acerca la valoración a la media del grupo ({average}). Cuanto más juegas, más cuentan tus propios resultados. | Los {n} partidos “medios” acercan la valoración a la media del grupo ({average}). Cuanto más juegas, más cuentan tus propios resultados.",
+        "toGo": "¡Ven a jugar para clasificarte!",
+        "neededHow": "Un tercio del {n} partido del grupo, redondeado hacia arriba. Sube con cada partido jugado. | Un tercio de los {n} partidos del grupo, redondeado hacia arriba. Sube con cada partido jugado."
+      }
     },
     "you": "TÚ",
     "leftGroup": "(dejó el grupo)",

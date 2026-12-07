@@ -313,7 +313,26 @@
       "notRanked": "Pas encore classé · {n}",
       "playedShort": "{n} J",
       "record": "{won}V {drawn}N {lost}D · {points}",
-      "rankedLine": "{played} J · {record}"
+      "rankedLine": "{played} J · {record}",
+      "tapHint": "Sélectionne un joueur pour voir le calcul de sa note.",
+      "detail": {
+        "played": "Matchs joués",
+        "playedHow": "{won}V {drawn}N {lost}D",
+        "points": "Points gagnés",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} victoire | {n} victoires",
+        "draws": "{n} nul | {n} nuls",
+        "added": "Matchs « moyens » ajoutés",
+        "needed": "Matchs nécessaires pour être classé",
+        "addedHow": "Un tiers des {n} match du groupe, arrondi au supérieur | Un tiers des {n} matchs du groupe, arrondi au supérieur",
+        "average": "Moyenne du groupe",
+        "averageHow": "Points par match, tous joueurs confondus",
+        "rating": "Note",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "Le match « moyen » rapproche la note de la moyenne du groupe ({average}). Plus tu joues, plus tes propres résultats comptent. | Les {n} matchs « moyens » rapprochent la note de la moyenne du groupe ({average}). Plus tu joues, plus tes propres résultats comptent.",
+        "toGo": "Viens jouer pour être classé !",
+        "neededHow": "Un tiers des {n} match du groupe, arrondi au supérieur. Il augmente à chaque match joué. | Un tiers des {n} matchs du groupe, arrondi au supérieur. Il augmente à chaque match joué."
+      }
     },
     "you": "TOI",
     "leftGroup": "(a quitté le groupe)",

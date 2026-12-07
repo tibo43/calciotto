@@ -313,7 +313,26 @@
       "notRanked": "Noch nicht gewertet · {n}",
       "playedShort": "{n} Sp.",
       "record": "{won}S {drawn}U {lost}N · {points}",
-      "rankedLine": "{played} Sp. · {record}"
+      "rankedLine": "{played} Sp. · {record}",
+      "tapHint": "Wähle einen Spieler, um zu sehen, wie seine Wertung berechnet wird.",
+      "detail": {
+        "played": "Gespielte Spiele",
+        "playedHow": "{won}S {drawn}U {lost}N",
+        "points": "Geholte Punkte",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} Sieg | {n} Siege",
+        "draws": "{n} Unentschieden | {n} Unentschieden",
+        "added": "Hinzugefügte „Durchschnittsspiele“",
+        "needed": "Nötige Spiele für die Wertung",
+        "addedHow": "Ein Drittel des {n} Spiels der Gruppe, aufgerundet | Ein Drittel der {n} Spiele der Gruppe, aufgerundet",
+        "average": "Gruppenschnitt",
+        "averageHow": "Punkte pro Spiel, alle Spieler zusammen",
+        "rating": "Wertung",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "Das „Durchschnittsspiel“ zieht die Wertung zum Gruppenschnitt ({average}). Je mehr du spielst, desto mehr zählen deine eigenen Ergebnisse. | Die {n} „Durchschnittsspiele“ ziehen die Wertung zum Gruppenschnitt ({average}). Je mehr du spielst, desto mehr zählen deine eigenen Ergebnisse.",
+        "toGo": "Komm spielen, um gewertet zu werden!",
+        "neededHow": "Ein Drittel des {n} Spiels der Gruppe, aufgerundet. Steigt mit jedem gespielten Spiel. | Ein Drittel der {n} Spiele der Gruppe, aufgerundet. Steigt mit jedem gespielten Spiel."
+      }
     },
     "you": "DU",
     "leftGroup": "(hat die Gruppe verlassen)",
