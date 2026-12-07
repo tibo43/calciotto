@@ -28,8 +28,8 @@ describe('ChatGroupPicker', () => {
     expect(toggle.attributes('aria-label')).toBe('Giovedì, Change group, unread messages in your other groups');
     await toggle.trigger('click');
     expect(toggle.attributes('aria-expanded')).toBe('true');
-    const items = wrapper.findAll('.cgp-item');
-    expect(items.map((item) => item.find('.cgp-badge').exists() ? item.get('.cgp-badge').text() : '')).toEqual(['', '3', '50+']);
+    const items = wrapper.findAll('.pick-item');
+    expect(items.map((item) => item.find('.pick-badge').exists() ? item.get('.pick-badge').text() : '')).toEqual(['', '3', '50+']);
     expect(items[0].attributes('aria-current')).toBe('true');
     expect(items[1].attributes('aria-label')).toBe('Sunday League, 3 unread messages');
     expect(items[2].attributes('aria-label')).toBe('Venerdì, 50+ unread messages');
@@ -43,20 +43,20 @@ describe('ChatGroupPicker', () => {
   it('picks another group, and closes on Escape or a click outside', async () => {
     const wrapper = mountPicker();
     await wrapper.get('.cgp-toggle').trigger('click');
-    await wrapper.findAll('.cgp-item')[0].trigger('click');
+    await wrapper.findAll('.pick-item')[0].trigger('click');
     expect(wrapper.emitted('pick')).toBeUndefined();
     await wrapper.get('.cgp-toggle').trigger('click');
-    await wrapper.findAll('.cgp-item')[1].trigger('click');
+    await wrapper.findAll('.pick-item')[1].trigger('click');
     expect(wrapper.emitted('pick')).toEqual([['g2']]);
-    expect(wrapper.find('.cgp-list').exists()).toBe(false);
+    expect(wrapper.find('.pick-list').exists()).toBe(false);
 
     await wrapper.get('.cgp-toggle').trigger('click');
     await wrapper.get('.cgp').trigger('keydown', { key: 'Escape' });
-    expect(wrapper.find('.cgp-list').exists()).toBe(false);
+    expect(wrapper.find('.pick-list').exists()).toBe(false);
     await wrapper.get('.cgp-toggle').trigger('click');
     document.body.click();
     await wrapper.vm.$nextTick();
-    expect(wrapper.find('.cgp-list').exists()).toBe(false);
+    expect(wrapper.find('.pick-list').exists()).toBe(false);
   });
 });
 

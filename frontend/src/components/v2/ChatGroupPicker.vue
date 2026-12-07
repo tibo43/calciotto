@@ -3,33 +3,27 @@
        the others, each with its unread count. A dot on the name says some
        other group has unread messages. -->
   <h1 v-if="groups.length <= 1" class="cgp-title">{{ name }}</h1>
-  <div v-else ref="root" class="cgp" @keydown.esc="close">
+  <div v-else class="cgp">
     <h1 class="cgp-title">
-      <button class="cgp-toggle" type="button" aria-haspopup="true" :aria-expanded="String(open)"
+      <button ref="toggle" class="cgp-toggle" type="button" aria-haspopup="true" :aria-expanded="String(open)"
         :aria-label="toggleLabel" @click="open = !open">
         <span class="cgp-name">{{ name }}</span>
         <span v-if="othersUnread.count" class="cgp-dot" aria-hidden="true"></span>
         <svg class="cgp-chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
       </button>
     </h1>
-    <ul v-if="open" class="cgp-list" :aria-label="$t('chat.pickGroup')">
-      <li v-for="group in groups" :key="group.id">
-        <button class="cgp-item" type="button" :class="{ 'is-on': group.id === groupId }"
-          :aria-current="group.id === groupId ? 'true' : null" :aria-label="itemLabel(group)" @click="pick(group.id)">
-          <span class="cgp-item-name">{{ group.name }}</span>
-          <span v-if="badgeOf(group)" class="cgp-badge" aria-hidden="true">{{ badgeOf(group) }}</span>
-          <svg v-if="group.id === groupId" class="cgp-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-        </button>
-      </li>
-    </ul>
+    <PickList v-if="open" :items="items" :current="groupId" :label="$t('chat.pickGroup')" :anchor="$refs.toggle"
+      @pick="pick" @close="open = false" />
   </div>
 </template>
 
 <script>
+import PickList from './PickList.vue';
 import { UNREAD_CAP, unreadBadgeText, unreadTotal } from '@/services/chatUnread';
 
 export default {
   name: 'ChatGroupPicker',
+  components: { PickList },
   props: {
     groups: { type: Array, default: () => [] },
     groupId: { type: String, default: '' },
@@ -48,19 +42,13 @@ export default {
     othersUnread() {
       return unreadTotal(this.unread, this.groupId);
     },
+    items() {
+      return this.groups.map((group) => ({ id: group.id, label: group.name, badge: this.badgeOf(group), ariaLabel: this.itemLabel(group) }));
+    },
     toggleLabel() {
       const base = `${this.name}, ${this.$t('chat.pickGroup')}`;
       return this.othersUnread.count ? this.$t('chat.otherGroupsUnread', { name: base }) : base;
     },
-  },
-  watch: {
-    open(value) {
-      if (value) document.addEventListener('click', this.onOutside, true);
-      else document.removeEventListener('click', this.onOutside, true);
-    },
-  },
-  beforeUnmount() {
-    document.removeEventListener('click', this.onOutside, true);
   },
   methods: {
     // The group on screen has no badge: it is being read.
@@ -77,12 +65,6 @@ export default {
     pick(id) {
       this.open = false;
       if (id !== this.groupId) this.$emit('pick', id);
-    },
-    close() {
-      this.open = false;
-    },
-    onOutside(event) {
-      if (this.$refs.root && !this.$refs.root.contains(event.target)) this.open = false;
     },
   },
 };
@@ -139,81 +121,10 @@ export default {
   background: var(--v2-accent);
 }
 
-.design-v2 .cgp-toggle:focus-visible,
-.design-v2 .cgp-item:focus-visible {
+.design-v2 .cgp-toggle:focus-visible {
   outline: 2px solid var(--v2-accent);
   outline-offset: 2px;
 }
 
-.design-v2 .cgp-list {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 8px);
-  z-index: 70;
-  width: max-content;
-  min-width: 220px;
-  max-width: min(340px, calc(100vw - 32px));
-  max-height: 60vh;
-  overflow-y: auto;
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  background: var(--v2-surface);
-  border: 1px solid var(--v2-outline);
-  border-radius: var(--v2-radius-lg);
-  box-shadow: 0 8px 24px rgba(8, 10, 20, 0.25);
-}
 
-.design-v2 .cgp-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 10px;
-  background: transparent;
-  border: 0;
-  border-radius: var(--v2-radius);
-  color: var(--v2-text);
-  font: 500 15px/1.2 var(--v2-font-body);
-  text-transform: none;
-  letter-spacing: normal;
-  text-align: left;
-  cursor: pointer;
-}
-
-.design-v2 .cgp-item:hover {
-  background: var(--v2-rule);
-}
-
-.design-v2 .cgp-item.is-on {
-  font-weight: 700;
-}
-
-.design-v2 .cgp-check {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--v2-text-muted);
-}
-
-.design-v2 .cgp-item-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.design-v2 .cgp-badge {
-  flex: none;
-  min-width: 18px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: var(--v2-accent);
-  color: var(--v2-on-accent);
-  font: 700 11px/20px var(--v2-font-label);
-  text-align: center;
-}
 </style>

@@ -87,7 +87,7 @@ test.describe('design v2 chat', () => {
       await expect(toggle).toHaveText('Calciotto Milano');
       await expect(toggle.locator('.cgp-dot')).toBeVisible();
       await toggle.click();
-      const list = page.locator('.cgp-list').filter({ visible: true });
+      const list = page.locator('.pick-list').filter({ visible: true });
       await expect(list.getByRole('button', { name: 'Sunday League, 2 unread messages' })).toBeVisible();
       await expect(page).toHaveScreenshot(`v2-chat-group-picker${project ? '-mobile' : ''}.png`);
 

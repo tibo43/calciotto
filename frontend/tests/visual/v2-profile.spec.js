@@ -45,7 +45,7 @@ test.describe('design v2 profile', () => {
   test('profile', async ({ page }) => {
     const { unstubbed } = await openProfile(page, '/profile');
     await expect(page.getByRole('heading', { name: 'Thibaut Fabre' })).toBeVisible();
-    await expect(page.locator('label.ctx')).toHaveCount(0);
+    await expect(page.locator('button.ctx')).toHaveCount(0);
     await expect(page.getByText('2 groups combined')).toBeVisible();
     await expect(page).toHaveScreenshot('v2-profile.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
@@ -71,7 +71,7 @@ test.describe('design v2 profile', () => {
     const { unstubbed } = await openProfile(page, GROUP, { groups: groupsWithDetails });
     await expect(page.getByRole('link', { name: 'Group settings' })).toBeVisible();
     await expect(page.getByRole('link', { name: WEBSITE_LABEL })).toHaveAttribute('href', 'https://example.test/football-group');
-    await expect(page.locator('label.ctx')).toHaveCount(0);
+    await expect(page.locator('button.ctx')).toHaveCount(0);
     await expect(page).toHaveScreenshot('v2-profile-group.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
   });

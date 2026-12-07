@@ -32,23 +32,23 @@
               <img class="brand-mark brand-mark-light" src="/icons/v2/header-symbole-clair.png" width="40" height="40" alt="">
             </router-link>
             <div v-if="isAuthenticatedRoute && !v2Context.hide" class="ctx-pair" :class="{ 'chat-web-only': isChatRoute }" :aria-label="$t('context.label')">
-              <label class="ctx">
-                <span class="sr-only">{{ $t('context.group') }}</span>
+              <button ref="ctxGroup" class="ctx" type="button" aria-haspopup="true" :aria-expanded="String(ctxOpen === 'group')"
+                :aria-label="`${$t('context.group')}: ${v2GroupLabel}`" @click="toggleCtx('group')">
                 <span class="ctx-name" aria-hidden="true">{{ v2GroupLabel }}</span>
-                <select :value="v2Context.groupId" @change="onV2Group">
-                  <option v-for="group in v2Context.groups" :key="group.id" :value="group.id">{{ group.name }}</option>
-                </select>
-                <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4l4 4 4-4"/></svg>
-              </label>
-              <label class="ctx" :class="{ 'is-disabled': !v2HasSeasons }">
-                <span class="sr-only">{{ $t('context.season') }}</span>
+                <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
+              </button>
+              <button ref="ctxSeason" class="ctx" :class="{ 'is-disabled': !v2HasSeasons }" type="button" :disabled="!v2HasSeasons"
+                aria-haspopup="true" :aria-expanded="String(ctxOpen === 'season')"
+                :aria-label="`${$t('context.season')}: ${v2SeasonLabel}`" @click="toggleCtx('season')">
                 <span v-if="showChatLink && v2SeasonShort !== v2SeasonLabel" class="ctx-name" aria-hidden="true"><span class="season-full">{{ v2SeasonLabel }}</span><span class="season-short">{{ v2SeasonShort }}</span></span>
                 <span v-else class="ctx-name" aria-hidden="true">{{ v2SeasonLabel }}</span>
-                <select :value="v2Context.season" :disabled="!v2HasSeasons" @change="onV2Season">
-                  <option v-for="season in v2Context.seasons" :key="season" :value="season">{{ season }}</option>
-                </select>
                 <svg v-if="v2HasSeasons" class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
-              </label>
+              </button>
+              <!-- The same drop-down list as the Agora's group picker. -->
+              <PickList v-if="ctxOpen === 'group'" :items="ctxGroupItems" :current="v2Context.groupId" :label="$t('context.group')"
+                :anchor="$refs.ctxGroup" @pick="pickCtx('group', $event)" @close="ctxOpen = ''" />
+              <PickList v-if="ctxOpen === 'season'" :items="ctxSeasonItems" :current="v2Context.season" :label="$t('context.season')"
+                :anchor="$refs.ctxSeason" align="right" @pick="pickCtx('season', $event)" @close="ctxOpen = ''" />
             </div>
             </template>
           </div>
@@ -93,6 +93,7 @@ import { messageKey, showText } from '@/i18n';
 import GearLink from '@/components/v2/GearLink.vue';
 import ChatLink from '@/components/v2/ChatLink.vue';
 import ChatGroupPicker from '@/components/v2/ChatGroupPicker.vue';
+import PickList from '@/components/v2/PickList.vue';
 import ChatHeaderTools from '@/components/v2/ChatHeaderTools.vue';
 import { hasChatFeature, shortSeason } from '@/services/chatThread';
 import { chatUnread, refreshChatUnread, resetChatUnread, unreadTotal } from '@/services/chatUnread';
@@ -112,7 +113,7 @@ const PUBLIC_ROUTE_NAMES = PUBLIC_PAGES;
 
 export default {
   name: 'App',
-  components: { ChatGroupPicker, ChatHeaderTools, ChatLink, GearLink, LocaleSaveErrorToast, PlayerGuide },
+  components: { ChatGroupPicker, ChatHeaderTools, ChatLink, GearLink, LocaleSaveErrorToast, PickList, PlayerGuide },
   provide() {
     return {
       v2Context: this.v2Context,
@@ -129,6 +130,8 @@ export default {
       // The hidden `chat` feature: the header bubble and the /chat page.
       chatEnabled: false,
       chatUnread,
+      // The top bar's open list: '', 'group' or 'season'.
+      ctxOpen: '',
       // Bumped on logout, so a guide answer for the previous session is
       // ignored when it lands.
       guideRequest: 0
@@ -154,6 +157,12 @@ export default {
     },
     isChatRoute() {
       return this.$route.name === 'Chat';
+    },
+    ctxGroupItems() {
+      return (this.v2Context.groups || []).map((group) => ({ id: group.id, label: group.name }));
+    },
+    ctxSeasonItems() {
+      return (this.v2Context.seasons || []).map((season) => ({ id: season, label: season }));
     },
     // The bubble's badge: every group's unread messages together.
     chatUnreadTotal() {
@@ -193,6 +202,9 @@ export default {
     isDarkMode(isDark) {
       syncThemeColorMeta(isDark);
     },
+    '$route.fullPath'() {
+      this.ctxOpen = '';
+    },
     '$route.name'() {
       this.syncGuide();
       this.syncLocale();
@@ -224,14 +236,19 @@ export default {
       this.isDarkMode = !this.isDarkMode;
       localStorage.setItem('calciotto-theme', this.isDarkMode ? 'dark' : 'light');
     },
-    onV2Group(event) {
-      if (this.v2Context.onGroup) this.v2Context.onGroup(event.target.value);
+    toggleCtx(which) {
+      this.ctxOpen = this.ctxOpen === which ? '' : which;
+    },
+    pickCtx(which, value) {
+      this.ctxOpen = '';
+      if (which === 'group') {
+        if (value !== this.v2Context.groupId && this.v2Context.onGroup) this.v2Context.onGroup(value);
+      } else if (value !== this.v2Context.season && this.v2Context.onSeason) {
+        this.v2Context.onSeason(value);
+      }
     },
     onChatGroup(groupId) {
       if (this.v2Context.onGroup) this.v2Context.onGroup(groupId);
-    },
-    onV2Season(event) {
-      if (this.v2Context.onSeason) this.v2Context.onSeason(event.target.value);
     },
     isAuthenticatedRouteName(name) {
       // A missing name is the router's start location, before the real

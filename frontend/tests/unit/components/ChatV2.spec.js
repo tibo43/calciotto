@@ -113,8 +113,8 @@ describe('ChatV2', () => {
     expect(v2Context.hide).toBe(true);
     expect(wrapper.find('.cgp-dot').exists()).toBe(true);
     await wrapper.get('.cgp-toggle').trigger('click');
-    expect(wrapper.findAll('.cgp-badge').map((badge) => badge.text())).toEqual(['3']);
-    await wrapper.findAll('.cgp-item')[1].trigger('click');
+    expect(wrapper.findAll('.pick-badge').map((badge) => badge.text())).toEqual(['3']);
+    await wrapper.findAll('.pick-item')[1].trigger('click');
     expect(switchChatGroup).toHaveBeenCalledWith('g2');
     // The phone header's picker goes through the same path.
     v2Context.onGroup('g2');
