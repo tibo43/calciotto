@@ -4,7 +4,7 @@
     <div v-if="context" class="chat-context" :class="`is-${context.type}`">
       <span class="chat-context-text">
         <b>{{ context.type === 'edit' ? $t('chat.editing') : $t('chat.replyingTo', { name: contextAuthor }) }}</b>
-        <span v-if="context.type === 'reply'">{{ context.message.text }}</span>
+        <span v-if="context.type === 'reply'">{{ context.message.gif ? $t('chat.gif.label') : context.message.text }}</span>
       </span>
       <button class="chat-context-close" type="button" :aria-label="$t('common.cancel')" :title="$t('common.cancel')"
         @click="$emit('cancel-context')">
@@ -18,7 +18,11 @@
         {{ member.name }}
       </li>
     </ul>
+    <ChatGifPicker v-if="gifPicker" ref="gifs" :slash="gifQuery !== null" :query="gifQuery || ''"
+      @pick="pickGif" @close="closeGifs" />
     <div class="chat-composer-in">
+      <button v-if="gifsOn" class="chat-gif-toggle" type="button" :class="{ 'is-on': gifPicker }" :aria-expanded="String(gifPicker)"
+        :aria-label="$t('chat.gif.open')" :title="$t('chat.gif.open')" :disabled="disabled" @click="toggleGifs">{{ $t('chat.gif.label') }}</button>
       <label class="sr-only" for="chat-input">{{ $t('chat.placeholder') }}</label>
       <textarea id="chat-input" ref="input" :value="modelValue" class="chat-input" rows="1"
         :placeholder="$t('chat.placeholder')" :disabled="disabled" role="combobox" aria-autocomplete="list"
@@ -40,7 +44,9 @@
 </template>
 
 <script>
+import ChatGifPicker from './ChatGifPicker.vue';
 import { formatNumber } from '@/services/intl';
+import { gifCommand, gifsEnabled } from '@/services/giphy';
 import { CHAT_COUNTER_FROM, CHAT_MAX_LENGTH, mentionQuery, trimmedRunes, isDeletedAccount } from '@/services/chatThread';
 
 const MAX_SUGGESTIONS = 6;
@@ -49,8 +55,14 @@ const MAX_SUGGESTIONS = 6;
 // banner above it and the "@" autocomplete over the group's members. It
 // holds no message state: the page owns the draft (v-model) and what a
 // submit does.
+//
+// GIFs: the GIF button opens the GIF panel, and so does a draft starting
+// with "/gif" ("/gif cats" searches "cats"; Enter or Send then sends the
+// first GIF). A picked GIF goes out at once (`gif`), as a message of its
+// own; the "/gif" draft is cleared.
 export default {
   name: 'ChatComposer',
+  components: { ChatGifPicker },
   props: {
     modelValue: { type: String, default: '' },
     disabled: { type: Boolean, default: false },
@@ -62,11 +74,22 @@ export default {
     members: { type: Array, default: () => [] },
     myId: { type: String, default: '' },
   },
-  emits: ['update:modelValue', 'submit', 'cancel-context', 'typing'],
+  emits: ['update:modelValue', 'submit', 'cancel-context', 'typing', 'gif'],
   data() {
-    return { caret: 0, activeSuggestion: 0, dismissedAt: -1 };
+    return { caret: 0, activeSuggestion: 0, dismissedAt: -1, gifOpen: false };
   },
   computed: {
+    // Not while editing: an edit changes a text, it cannot become a GIF.
+    gifsOn() {
+      return gifsEnabled() && !(this.context && this.context.type === 'edit');
+    },
+    // The "/gif" shortcut's query ('' for "/gif" alone), null otherwise.
+    gifQuery() {
+      return this.gifsOn ? gifCommand(this.modelValue) : null;
+    },
+    gifPicker() {
+      return this.gifsOn && (this.gifOpen || this.gifQuery !== null);
+    },
     runes() {
       return trimmedRunes(this.modelValue);
     },
@@ -126,7 +149,7 @@ export default {
       this.caret = event.target.selectionStart ?? event.target.value.length;
       this.dismissedAt = -1;
       this.autosize();
-      if (event.target.value.trim()) this.$emit('typing');
+      if (event.target.value.trim() && gifCommand(event.target.value) === null) this.$emit('typing');
     },
     onKeyup(event) {
       if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) this.updateCaret();
@@ -149,6 +172,11 @@ export default {
           this.dismissedAt = this.mention.start;
           return;
         }
+      }
+      if (this.gifQuery !== null && event.key === 'Escape') {
+        event.preventDefault();
+        this.closeGifs();
+        return;
       }
       if (event.key === 'Escape' && this.context) {
         event.preventDefault();
@@ -184,7 +212,27 @@ export default {
         this.autosize();
       });
     },
+    toggleGifs() {
+      if (this.gifPicker) this.closeGifs();
+      else this.gifOpen = true;
+    },
+    // Closing from the "/gif" shortcut clears it, or it would reopen.
+    closeGifs() {
+      this.gifOpen = false;
+      if (this.gifQuery !== null) this.$emit('update:modelValue', '');
+      this.$nextTick(() => this.focus());
+    },
+    pickGif(gif) {
+      this.$emit('gif', gif);
+      this.gifOpen = false;
+      if (this.gifQuery !== null) this.$emit('update:modelValue', '');
+      this.$nextTick(() => this.focus());
+    },
     submit() {
+      if (this.gifQuery !== null) {
+        if (this.$refs.gifs) this.$refs.gifs.pickFirst();
+        return;
+      }
       if (!this.sendable) return;
       this.$emit('submit');
       this.$nextTick(() => this.autosize());
@@ -194,6 +242,9 @@ export default {
 </script>
 
 <style>
+.design-v2 .chat-gif-toggle{flex:none;align-self:flex-end;min-width:44px;height:44px;padding:0 6px;border-radius:var(--v2-radius);color:var(--v2-text-muted);font:700 12px/1 var(--v2-font-label);letter-spacing:0.06em;}
+.design-v2 .chat-gif-toggle.is-on{color:var(--chat-accent-text);}
+.design-v2 .chat-gif-toggle:focus-visible{outline:2px solid var(--chat-accent-text);}
 .design-v2 .chat-context{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 6px 6px 10px;border-left:3px solid var(--chat-accent-text);border-radius:6px;background:var(--v2-surface-2);}
 .design-v2 .chat-context-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font:400 13px/1.3 var(--v2-font-body);}
 .design-v2 .chat-context-text b{font-weight:700;font-size:12px;color:var(--chat-accent-text);}

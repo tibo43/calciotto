@@ -157,7 +157,10 @@ type PushMessage struct {
 	Text string `json:"text,omitempty"`
 	// Reply is set on a chat_mention sent because the message replies to
 	// one of the recipient's messages rather than mentioning them.
-	Reply bool        `json:"reply,omitempty"`
+	Reply bool `json:"reply,omitempty"`
+	// Gif is set when the chat message concerned is a GIF (Text is then
+	// empty): the push says so instead of quoting it.
+	Gif   bool        `json:"gif,omitempty"`
 	Score []PushScore `json:"score,omitempty"`
 	// Points is set only on predictions_settled: what this recipient earned
 	// on their one prediction (the odds minus the implicit token, or −1).

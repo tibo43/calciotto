@@ -54,6 +54,53 @@ const API = 'http://127.0.0.1:8080';
  * `gotoApp` below, because an unstubbed call renders an error state into the
  * screenshot instead of failing the test.
  */
+// GIPHY, which the chat's GIF search calls from the browser (the bundle under
+// test is built with a placeholder key). Searches answer `giphyResults`
+// GIFs (default 9) named after the query, or a 429 with `giphyStatus`; every
+// query asked for is recorded in `page.giphyQueries`. The media host serves
+// a flat SVG per GIF id, so a screenshot never depends on the network.
+const GIF_COLOURS = ['#e8743b', '#3b82e8', '#2f6b4f', '#8a5a12', '#7d3be8', '#a8362c'];
+const gifColour = (id) => GIF_COLOURS[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % GIF_COLOURS.length];
+
+function gifSvg(id, width = 200, height = 150) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
+    + `<rect width="100%" height="100%" fill="${gifColour(id)}"/>`
+    + `<circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 4}" fill="#ffffff" fill-opacity="0.35"/></svg>`;
+}
+
+async function stubGiphy(page, unstubbed, overrides) {
+  page.giphyQueries = [];
+  await page.route('https://*.giphy.com/**', async (route) => {
+    unstubbed.push(`${route.request().method()} ${route.request().url()}`);
+    await route.fulfill({ status: 500, body: '' });
+  });
+  await page.route('https://media.giphy.com/media/**', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[2] || 'x';
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: gifSvg(id) });
+  });
+  await page.route('https://api.giphy.com/v1/gifs/**', async (route) => {
+    const url = new URL(route.request().url());
+    const query = url.searchParams.get('q') || '';
+    page.giphyQueries.push(query);
+    if (overrides.giphyStatus) {
+      await route.fulfill({ status: overrides.giphyStatus, contentType: 'application/json', body: '{}' });
+      return;
+    }
+    const count = overrides.giphyResults ?? 9;
+    const stem = (query || 'trending').replace(/[^A-Za-z0-9]/g, '') || 'gif';
+    const gifs = Array.from({ length: count }, (_, i) => {
+      const id = `${stem}${i + 1}`;
+      const height = [150, 112, 200][i % 3];
+      return {
+        id,
+        title: `${query || 'Trending'} GIF ${i + 1}`,
+        images: { fixed_width: { width: '200', height: String(height), webp: `https://media.giphy.com/media/${id}/200w.webp` } },
+      };
+    });
+    await json(route, { data: gifs, pagination: { total_count: count, count, offset: 0 } });
+  });
+}
+
 async function stubApi(page, overrides = {}) {
   const unstubbed = [];
 
@@ -64,6 +111,8 @@ async function stubApi(page, overrides = {}) {
     unstubbed.push(`${route.request().method()} ${route.request().url()}`);
     await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"not stubbed"}' });
   });
+
+  await stubGiphy(page, unstubbed, overrides);
 
   await page.route(`${API}/groups/me`, (route) => json(route, overrides.groups ?? data.groups));
   // The group chat (hidden `chat` feature). History: `chatMessages` (latest
@@ -80,11 +129,11 @@ async function stubApi(page, overrides = {}) {
         await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"could not send the message"}' });
         return;
       }
-      const { text } = JSON.parse(request.postData() || '{}');
+      const { text, gif } = JSON.parse(request.postData() || '{}');
       await route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 900, revision: 900, author_id: data.CURRENT_PLAYER_ID, author_name: 'Thibaut Fabre', text, created_at: data.FIXED_NOW.toISOString(), mentions: [], reactions: [] }),
+        body: JSON.stringify({ id: 900, revision: 900, author_id: data.CURRENT_PLAYER_ID, author_name: 'Thibaut Fabre', text, gif, created_at: data.FIXED_NOW.toISOString(), mentions: [], reactions: [] }),
       });
       return;
     }

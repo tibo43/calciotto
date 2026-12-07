@@ -4,8 +4,9 @@
 // A message is the backend's ChatMessageEntry:
 //   { id, revision, author_id, author_name, text, created_at,
 //     edited_at?, deleted_at?, deleted_by?, pinned_at?, pinned_by?,
-//     mentions: [player ids], reply_to?: { id, author_id, author_name, text,
-//     deleted }, reactions: [{ reaction, player_ids }] }
+//     mentions: [player ids], gif?: { id, width, height, title } (a GIF
+//     from GIPHY, the text then empty), reply_to?: { id, author_id,
+//     author_name, text, gif?, deleted }, reactions: [{ reaction, player_ids }] }
 // Every change to a message (edit, delete, pin, reaction) sends it again in
 // full at a higher revision; the page keeps the highest revision of each.
 // Days and times are the device's own time zone.
@@ -110,7 +111,8 @@ export const isEdited = (message) => Boolean(message && message.edited_at && !me
 export const isPinned = (message) => Boolean(message && message.pinned_at);
 
 // Only the author edits, and not once deleted.
-export const canEdit = (message, myId) => Boolean(message && myId) && !isDeleted(message) && message.author_id === myId;
+// A GIF is not edited (the API refuses it): it is deleted and sent again.
+export const canEdit = (message, myId) => Boolean(message && myId) && !isDeleted(message) && !message.gif && message.author_id === myId;
 // The author or a group admin deletes.
 export const canDelete = (message, myId, isAdmin) => Boolean(message) && !isDeleted(message)
   && (Boolean(isAdmin) || (Boolean(myId) && message.author_id === myId));

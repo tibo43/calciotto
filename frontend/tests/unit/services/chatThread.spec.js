@@ -125,6 +125,7 @@ describe('chatThread', () => {
     it('lets the author edit, the author or an admin delete, an admin pin', () => {
       expect(canEdit(message, 'me')).toBe(true);
       expect(canEdit(message, 'b')).toBe(false);
+      expect(canEdit({ ...message, text: '', gif: { id: 'a', width: 1, height: 1 } }, 'me')).toBe(false);
       expect(canDelete(message, 'b', true)).toBe(true);
       expect(canDelete(message, 'b', false)).toBe(false);
       expect(canPin(message, false)).toBe(false);

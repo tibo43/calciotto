@@ -108,6 +108,8 @@ const TEXT = {
       reply: '{player} replied to you',
       reaction: '{player} reacted to your message',
       someone: 'Someone',
+      // What a GIF reads as in a push (the message has no text).
+      gif: 'GIF',
     },
     fallbackBody: 'Something new in your group.',
     colon: ': ',
@@ -140,6 +142,8 @@ const TEXT = {
       reply: "{player} t'a répondu",
       reaction: '{player} a réagi à ton message',
       someone: "Quelqu'un",
+      // What a GIF reads as in a push (the message has no text).
+      gif: 'GIF',
     },
     fallbackBody: 'Du nouveau dans ton groupe.',
     colon: '\u00a0: ',
@@ -172,6 +176,8 @@ const TEXT = {
       reply: '{player} ti ha risposto',
       reaction: '{player} ha reagito al tuo messaggio',
       someone: 'Qualcuno',
+      // What a GIF reads as in a push (the message has no text).
+      gif: 'GIF',
     },
     fallbackBody: 'Novità nel tuo gruppo.',
     colon: ': ',
@@ -204,6 +210,8 @@ const TEXT = {
       reply: '{player} hat dir geantwortet',
       reaction: '{player} hat auf deine Nachricht reagiert',
       someone: 'Jemand',
+      // What a GIF reads as in a push (the message has no text).
+      gif: 'GIF',
     },
     fallbackBody: 'Neues in deiner Gruppe.',
     colon: ': ',
@@ -236,6 +244,8 @@ const TEXT = {
       reply: '{player} te ha respondido',
       reaction: '{player} ha reaccionado a tu mensaje',
       someone: 'Alguien',
+      // What a GIF reads as in a push (the message has no text).
+      gif: 'GIF',
     },
     fallbackBody: 'Novedades en tu grupo.',
     colon: ': ',
@@ -386,19 +396,32 @@ function buildNotification(data, language = DEFAULT_LANGUAGE) {
       };
     }
     case 'chat_message':
+    case 'chat_mention':
+    case 'chat_reaction':
+      return chatNotification(data, text, prefix);
+    default:
+      return { title: 'Agoran', body: data.groupName || text.fallbackBody };
+  }
+}
+
+// The three chat pushes. A GIF has no text: it reads "GIF".
+function chatNotification(data, text, prefix) {
+  const quoted = data.gif ? text.chat.gif : (data.text || '');
+  switch (data.type) {
+    case 'chat_message':
       return {
         title: data.groupName || text.chat.groupChat,
-        body: fill(text.chat.message, { player: data.playerName || text.chat.someone, text: data.text }),
+        body: fill(text.chat.message, { player: data.playerName || text.chat.someone, text: quoted }),
       };
     case 'chat_mention':
       return {
         title: fill(data.reply ? text.chat.reply : text.chat.mention, { player: data.playerName || text.chat.someone }),
-        body: prefix + (data.text || ''),
+        body: prefix + quoted,
       };
     case 'chat_reaction':
       return {
         title: fill(text.chat.reaction, { player: data.playerName || text.chat.someone }),
-        body: prefix + (data.text || ''),
+        body: prefix + quoted,
       };
     default:
       return { title: 'Agoran', body: data.groupName || text.fallbackBody };

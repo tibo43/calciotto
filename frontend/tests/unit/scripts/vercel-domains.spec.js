@@ -49,7 +49,7 @@ describe('domain settings', () => {
       legacyRedirect: legacyRedirectFromEnv(env),
     });
     expect(vercelJson()).toEqual(expected);
-    expect(csp(expected)).toContain("connect-src 'self' https://api.agoran.app;");
+    expect(csp(expected)).toContain("connect-src 'self' https://api.agoran.app https://api.giphy.com;");
     expect(proxy(expected)).toBe('https://api.agoran.app/auth/:path*');
     expect(redirects(expected)).toEqual([{
       source: '/((?!sw\\.js$).*)',
@@ -71,7 +71,7 @@ describe('domain settings', () => {
       legacyRedirect: legacyRedirectFromEnv(env),
     });
     expect(redirects(next)).toBeUndefined();
-    expect(csp(next)).toContain("connect-src 'self' https://api.agoran.app https://calciotto.koyeb.app;");
+    expect(csp(next)).toContain("connect-src 'self' https://api.agoran.app https://calciotto.koyeb.app https://api.giphy.com;");
     expect(() => defaultDomainEnv({ LEGACY_FRONTEND_REDIRECT: 'yes' })).toThrow();
   });
 
@@ -80,7 +80,7 @@ describe('domain settings', () => {
       apiOrigins: apiOriginsFromEnv({ VUE_APP_API_BASE_URL: 'https://a.test', VUE_APP_API_BASE_URL_BY_HOST: 'x=https://b.test,y=https://a.test' }),
       authProxyTarget: 'https://b.test',
     });
-    expect(csp(next)).toContain("connect-src 'self' https://a.test https://b.test;");
+    expect(csp(next)).toContain("connect-src 'self' https://a.test https://b.test https://api.giphy.com;");
     expect(csp(next)).toContain("script-src 'self';");
     expect(proxy(next)).toBe('https://b.test/auth/:path*');
   });

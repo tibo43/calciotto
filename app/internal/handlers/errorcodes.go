@@ -99,6 +99,9 @@ var sentinelCodes = []errorCode{
 	{services.ErrChatUnknownReaction, "chat_unknown_reaction"},
 	{services.ErrChatSearchTooShort, "chat_search_too_short"},
 	{services.ErrChatSearchTooLong, "chat_search_too_long"},
+	{services.ErrChatInvalidGif, "chat_invalid_gif"},
+	{services.ErrChatGifWithText, "chat_gif_with_text"},
+	{services.ErrChatGifNotEditable, "chat_gif_not_editable"},
 }
 
 // errorParams are the numbers some messages carry, sent as params so the
