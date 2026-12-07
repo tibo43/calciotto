@@ -35,6 +35,15 @@ describe('PickList', () => {
     expect(wrapper.attributes('style')).toMatch(/top: 68px; right: \d+px/);
   });
 
+  it('follows its control on a scroll instead of closing', async () => {
+    const { wrapper, anchor } = mountList();
+    anchor.getBoundingClientRect = () => ({ left: 40, right: 240, bottom: 20 });
+    window.dispatchEvent(new Event('scroll'));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.attributes('style')).toContain('top: 28px');
+    expect(wrapper.emitted('close')).toBeUndefined();
+  });
+
   it('moves with the arrows, picks, and closes on Escape or a click elsewhere', async () => {
     const { wrapper, anchor } = mountList();
     await wrapper.trigger('keydown', { key: 'ArrowDown' });

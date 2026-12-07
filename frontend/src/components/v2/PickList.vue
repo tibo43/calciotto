@@ -21,8 +21,10 @@ const EDGE = 16;
 // group): fixed under the control that opened it, the current choice
 // ticked, an optional badge per line.
 //
-// Opens focused on the current line; arrows move, Escape, a click elsewhere,
-// a scroll or a resize close it (`close`). `anchor` is the control it hangs
+// Opens focused on the current line; arrows move, Escape or a click
+// elsewhere close it (`close`). A scroll or a resize moves it with its
+// control rather than closing it: the chat page scrolls on its own (to the
+// latest message, on a new one), which must not shut a list just opened. `anchor` is the control it hangs
 // from: a click on it is left to the control (it toggles the list), and the
 // list lines up with its left edge, or its right edge with align="right".
 export default {
@@ -43,8 +45,8 @@ export default {
     this.place();
     document.addEventListener('click', this.onOutside, true);
     document.addEventListener('keydown', this.onEscape);
-    window.addEventListener('resize', this.close);
-    window.addEventListener('scroll', this.close, { passive: true });
+    window.addEventListener('resize', this.place);
+    window.addEventListener('scroll', this.place, { passive: true });
     const buttons = this.buttons();
     const on = buttons.find((button) => button.classList.contains('is-on')) || buttons[0];
     if (on) on.focus();
@@ -52,8 +54,8 @@ export default {
   beforeUnmount() {
     document.removeEventListener('click', this.onOutside, true);
     document.removeEventListener('keydown', this.onEscape);
-    window.removeEventListener('resize', this.close);
-    window.removeEventListener('scroll', this.close);
+    window.removeEventListener('resize', this.place);
+    window.removeEventListener('scroll', this.place);
   },
   methods: {
     anchorElement() {
