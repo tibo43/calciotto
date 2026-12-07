@@ -313,7 +313,27 @@
       "notRanked": "Aún sin clasificar · {n}",
       "playedShort": "{n} PJ",
       "record": "{won}G {drawn}E {lost}P · {points}",
-      "rankedLine": "{played} PJ · {record}"
+      "rankedLine": "{played} PJ · {record}",
+      "tapHint": "Elige un jugador para ver cómo se calcula su valoración.",
+      "detail": {
+        "played": "Partidos jugados",
+        "playedHow": "{won}G {drawn}E {lost}P",
+        "points": "Puntos ganados",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} victoria | {n} victorias",
+        "draws": "{n} empate | {n} empates",
+        "perMatch": "Puntos por partido",
+        "perMatchHow": "{points} ÷ {played}",
+        "added": "Partidos “medios” añadidos",
+        "needed": "Partidos necesarios para clasificar",
+        "addedHow": "Un tercio del {n} partido del grupo, redondeado hacia arriba | Un tercio de los {n} partidos del grupo, redondeado hacia arriba",
+        "average": "Media del grupo",
+        "averageHow": "Puntos por partido, todos los jugadores juntos",
+        "rating": "Valoración",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "El partido “medio” acerca los puntos por partido a la media del grupo ({average}). Cuanto más se juega, menos pesa. | Los {n} partidos “medios” acercan los puntos por partido a la media del grupo ({average}). Cuanto más se juega, menos pesan.",
+        "toGo": "Aún sin clasificar: falta {n} partido. | Aún sin clasificar: faltan {n} partidos."
+      }
     },
     "you": "TÚ",
     "leftGroup": "(dejó el grupo)",

@@ -319,7 +319,27 @@
       "notRanked": "Not ranked yet · {n}",
       "playedShort": "{n} M",
       "record": "{won}W {drawn}D {lost}L · {points}",
-      "rankedLine": "{played} M · {record}"
+      "rankedLine": "{played} M · {record}",
+      "tapHint": "Select a player to see how their rating is calculated.",
+      "detail": {
+        "played": "Matches played",
+        "playedHow": "{won}W {drawn}D {lost}L",
+        "points": "Points won",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} win | {n} wins",
+        "draws": "{n} draw | {n} draws",
+        "perMatch": "Points per match",
+        "perMatchHow": "{points} ÷ {played}",
+        "added": "“Average” matches added",
+        "needed": "Matches needed to be ranked",
+        "addedHow": "A third of the group's {n} match, rounded up | A third of the group's {n} matches, rounded up",
+        "average": "Group average",
+        "averageHow": "Points per match, all players together",
+        "rating": "Rating",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "The {n} “average” match pulls the points per match towards the group average ({average}). The more matches played, the less it weighs. | The {n} “average” matches pull the points per match towards the group average ({average}). The more matches played, the less they weigh.",
+        "toGo": "Not ranked yet: {n} more match to go. | Not ranked yet: {n} more matches to go."
+      }
     },
     "you": "YOU",
     "leftGroup": "(left the group)",

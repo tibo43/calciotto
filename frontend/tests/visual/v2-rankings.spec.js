@@ -143,6 +143,38 @@ test.describe('design v2 rankings', () => {
     expectEverythingStubbed(unstubbed);
   });
 
+  test("agoranking, a player's calculation", async ({ page }) => {
+    const { unstubbed } = await openRankings(page, '/rankings?tab=agoranking');
+    await page.locator('table.agr-table').first().getByRole('button', { name: 'Andrea Conti' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Andrea Conti' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.agr-step.is-rating dd')).toHaveText('2.02');
+    await expect(dialog.locator('.agr-step.is-rating .agr-step-how')).toHaveText('(20 + 3 × 1.42) ÷ (9 + 3)');
+    await expect(page).toHaveScreenshot('v2-rankings-agoranking-detail.png');
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test("agoranking, a player's calculation @mobile", async ({ page }) => {
+    const { unstubbed } = await openRankings(page, '/rankings?tab=agoranking');
+    await page.locator('.pcard.agr-card').first().click();
+    const dialog = page.getByRole('dialog', { name: 'Andrea Conti' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.agr-why')).toHaveText('The 3 “average” matches pull the points per match towards the group average (1.42). The more matches played, the less they weigh.');
+    await expect(page).toHaveScreenshot('v2-rankings-agoranking-detail-mobile.png');
+    await expectNoHorizontalOverflow(page);
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test('agoranking, not ranked yet, dark @mobile', async ({ page }) => {
+    const { unstubbed } = await openRankings(page, '/rankings?tab=agoranking', { theme: 'dark' });
+    await page.getByRole('button', { name: 'Not ranked yet · 2' }).click();
+    await page.locator('.agr-ucard').last().click();
+    const dialog = page.getByRole('dialog', { name: 'Nicola Sanna' });
+    await expect(dialog.locator('.agr-why')).toHaveText('Not ranked yet: 2 more matches to go.');
+    await expect(page).toHaveScreenshot('v2-rankings-agoranking-detail-unranked-dark-mobile.png');
+    expectEverythingStubbed(unstubbed);
+  });
+
   test('agoranking @mobile', async ({ page }) => {
     const { unstubbed } = await openRankings(page, '/rankings?tab=agoranking');
     await expect(page.locator('table.agr-table').first()).toBeHidden();

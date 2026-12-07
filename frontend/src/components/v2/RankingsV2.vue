@@ -43,6 +43,7 @@
       <p class="agr-lead">
         <i18n-t keypath="rankings.agr.lead" scope="global"><template #perMatch><b>{{ $t('rankings.agr.perMatch') }}</b></template></i18n-t>
       </p>
+      <p class="agr-hint">{{ $t('rankings.agr.tapHint') }}</p>
 
       <div class="agr-fold agr-how" :class="{ 'is-open': howOpen }">
         <button id="agr-how-head" class="agr-fold-head" type="button" :aria-expanded="howOpen.toString()"
@@ -63,9 +64,9 @@
               <tr><th>{{ $t('rankings.cols.rank') }}</th><th>{{ $t('rankings.cols.player') }}</th><th>{{ $t('rankings.cols.matchesShort') }}</th><th>{{ $t('rankings.cols.wdl') }}</th><th>{{ $t('rankings.cols.pts') }}</th><th>{{ $t('rankings.cols.rating') }}</th></tr>
             </thead>
             <tbody>
-              <tr v-for="(row, index) in agoranking.Ranked" :key="row.PlayerID" :class="{ 'is-me': isMe(row), 'is-left': left(row) }">
+              <tr v-for="(row, index) in agoranking.Ranked" :key="row.PlayerID" class="agr-row" :class="{ 'is-me': isMe(row), 'is-left': left(row) }" @click="openDetail(row)">
                 <td class="rk">{{ index + 1 }}</td>
-                <td class="pl">{{ displayName(row) }}<span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></td>
+                <td class="pl"><button class="agr-who" type="button" aria-haspopup="dialog" @click.stop="openDetail(row)">{{ displayName(row) }}</button><span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></td>
                 <td class="n">{{ row.Played }}</td>
                 <td class="n">{{ row.Won }}-{{ row.Drawn }}-{{ row.Lost }}</td>
                 <td class="n">{{ row.Points }}</td>
@@ -75,10 +76,10 @@
           </table>
         </div>
         <div class="cards mob-only">
-          <article v-for="(row, index) in agoranking.Ranked" :key="row.PlayerID" class="pcard agr-card" :class="{ 'is-me': isMe(row), 'is-left': left(row) }">
+          <article v-for="(row, index) in agoranking.Ranked" :key="row.PlayerID" class="pcard agr-card agr-row" :class="{ 'is-me': isMe(row), 'is-left': left(row) }" @click="openDetail(row)">
             <div class="rk">{{ index + 1 }}</div>
             <div>
-              <div class="nm">{{ displayName(row) }}<span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></div>
+              <div class="nm"><button class="agr-who" type="button" aria-haspopup="dialog" @click.stop="openDetail(row)">{{ displayName(row) }}</button><span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></div>
               <div class="st">{{ rankedLine(row) }}</div>
             </div>
             <div class="pts">{{ rating(row.Rating) }}</div>
@@ -95,9 +96,9 @@
           <div class="table-wrap desk-only">
             <table class="stand agr-table agr-unranked-table">
               <tbody>
-                <tr v-for="row in agoranking.Unranked" :key="row.PlayerID" :class="{ 'is-me': isMe(row) }">
+                <tr v-for="row in agoranking.Unranked" :key="row.PlayerID" class="agr-row" :class="{ 'is-me': isMe(row) }" @click="openDetail(row)">
                   <td class="rk">–</td>
-                  <td class="pl">{{ displayName(row) }}<span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></td>
+                  <td class="pl"><button class="agr-who" type="button" aria-haspopup="dialog" @click.stop="openDetail(row)">{{ displayName(row) }}</button><span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></td>
                   <td class="n">{{ row.Played }}</td>
                   <td class="n">{{ row.Won }}-{{ row.Drawn }}-{{ row.Lost }}</td>
                   <td class="n">{{ row.Points }}</td>
@@ -107,9 +108,9 @@
             </table>
           </div>
           <div class="cards mob-only">
-            <article v-for="row in agoranking.Unranked" :key="row.PlayerID" class="agr-ucard" :class="{ 'is-me': isMe(row) }">
+            <article v-for="row in agoranking.Unranked" :key="row.PlayerID" class="agr-ucard agr-row" :class="{ 'is-me': isMe(row) }" @click="openDetail(row)">
               <div>
-                <div class="nm">{{ displayName(row) }}<span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></div>
+                <div class="nm"><button class="agr-who" type="button" aria-haspopup="dialog" @click.stop="openDetail(row)">{{ displayName(row) }}</button><span v-if="isMe(row)" class="agr-you">{{ $t('rankings.you') }}</span><span v-if="left(row)" class="left-note">{{ ' ' + $t('rankings.leftGroup') }}</span></div>
                 <div class="st">{{ recordLine(row) }}</div>
               </div>
               <div class="m">{{ $t('rankings.agr.playedShort', { n: row.Played }) }}</div>
@@ -117,6 +118,16 @@
           </div>
         </div>
       </div>
+
+      <DialogV2 v-if="detailRow" class="agr-detail" :title="displayName(detailRow)" @close="detailRow = null">
+        <dl class="agr-steps">
+          <div v-for="step in detailSteps" :key="step.key" class="agr-step" :class="'is-' + step.key">
+            <dt>{{ step.label }}<span class="agr-step-how">{{ step.how }}</span></dt>
+            <dd>{{ step.value }}</dd>
+          </div>
+        </dl>
+        <p class="agr-why">{{ detailSummary }}</p>
+      </DialogV2>
     </section>
 
     <template v-else-if="tab === 'points'">
@@ -213,7 +224,8 @@
 
 <script>
 import { getPointsStandings, getScorers, getMotmStandings, getAgoranking, getSeasons, getToken } from '@/services/api';
-import { formatRating, rankedLine, recordLine, normalizeAgoranking, emptyAgoranking, AGORANKING_FEATURE } from '@/services/agoranking';
+import { formatRating, rankedLine, recordLine, normalizeAgoranking, emptyAgoranking, ratingSteps, ratingSummary, AGORANKING_FEATURE } from '@/services/agoranking';
+import DialogV2 from './DialogV2.vue';
 import { knownFeatureStatus, loadFeatureStatus } from '@/services/featureStatus';
 import { resolveActiveGroup, setActiveGroupId } from '@/services/activeGroup';
 
@@ -232,6 +244,7 @@ function currentPlayerId() {
 
 export default {
   name: 'RankingsV2',
+  components: { DialogV2 },
   inject: {
     v2Context: { default: () => ({}) },
   },
@@ -248,6 +261,8 @@ export default {
       agorankingEnabled: false,
       howOpen: false,
       unrankedOpen: false,
+      // The player whose calculation the pop-up shows.
+      detailRow: null,
       playerId: '',
       groupId: '',
       seasons: [],
@@ -268,6 +283,12 @@ export default {
       if (this.tab === 'agoranking') return [...this.agoranking.Ranked, ...this.agoranking.Unranked];
       return this.points;
     },
+    detailSteps() {
+      return this.detailRow ? ratingSteps(this.detailRow, this.agoranking) : [];
+    },
+    detailSummary() {
+      return this.detailRow ? ratingSummary(this.detailRow, this.agoranking) : '';
+    },
     emptyTitle() {
       if (this.tab === 'scorers') return this.$t('rankings.empty.scorers');
       if (this.tab === 'motm') return this.$t('rankings.empty.motm');
@@ -283,6 +304,7 @@ export default {
   watch: {
     '$route.query.tab'() {
       this.failed = false;
+      this.detailRow = null;
     },
   },
   created() {
@@ -292,6 +314,9 @@ export default {
   methods: {
     rating(value) {
       return formatRating(value);
+    },
+    openDetail(row) {
+      this.detailRow = row;
     },
     rankedLine(row) {
       return rankedLine(row);
@@ -376,6 +401,7 @@ export default {
         this.scorers = Array.isArray(scorers) ? scorers : [];
         this.motm = Array.isArray(motm) ? motm : [];
         this.agorankingFailed = agoranking === null;
+        this.detailRow = null;
         this.agoranking = normalizeAgoranking(agoranking);
       } catch (error) {
         console.error(error);

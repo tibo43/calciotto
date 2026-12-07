@@ -313,7 +313,27 @@
       "notRanked": "Noch nicht gewertet · {n}",
       "playedShort": "{n} Sp.",
       "record": "{won}S {drawn}U {lost}N · {points}",
-      "rankedLine": "{played} Sp. · {record}"
+      "rankedLine": "{played} Sp. · {record}",
+      "tapHint": "Wähle einen Spieler, um zu sehen, wie seine Wertung berechnet wird.",
+      "detail": {
+        "played": "Gespielte Spiele",
+        "playedHow": "{won}S {drawn}U {lost}N",
+        "points": "Geholte Punkte",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} Sieg | {n} Siege",
+        "draws": "{n} Unentschieden | {n} Unentschieden",
+        "perMatch": "Punkte pro Spiel",
+        "perMatchHow": "{points} ÷ {played}",
+        "added": "Hinzugefügte „Durchschnittsspiele“",
+        "needed": "Nötige Spiele für die Wertung",
+        "addedHow": "Ein Drittel des {n} Spiels der Gruppe, aufgerundet | Ein Drittel der {n} Spiele der Gruppe, aufgerundet",
+        "average": "Gruppenschnitt",
+        "averageHow": "Punkte pro Spiel, alle Spieler zusammen",
+        "rating": "Wertung",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "Das „Durchschnittsspiel“ zieht die Punkte pro Spiel zum Gruppenschnitt ({average}). Je mehr Spiele, desto weniger zählt es. | Die {n} „Durchschnittsspiele“ ziehen die Punkte pro Spiel zum Gruppenschnitt ({average}). Je mehr Spiele, desto weniger zählen sie.",
+        "toGo": "Noch nicht gewertet: noch {n} Spiel. | Noch nicht gewertet: noch {n} Spiele."
+      }
     },
     "you": "DU",
     "leftGroup": "(hat die Gruppe verlassen)",

@@ -313,7 +313,27 @@
       "notRanked": "Non ancora in classifica · {n}",
       "playedShort": "{n} G",
       "record": "{won}V {drawn}N {lost}P · {points}",
-      "rankedLine": "{played} G · {record}"
+      "rankedLine": "{played} G · {record}",
+      "tapHint": "Seleziona un giocatore per vedere come si calcola il suo rating.",
+      "detail": {
+        "played": "Partite giocate",
+        "playedHow": "{won}V {drawn}N {lost}P",
+        "points": "Punti fatti",
+        "pointsHow": "{wins} × 3 + {draws} × 1",
+        "wins": "{n} vittoria | {n} vittorie",
+        "draws": "{n} pareggio | {n} pareggi",
+        "perMatch": "Punti a partita",
+        "perMatchHow": "{points} ÷ {played}",
+        "added": "Partite “medie” aggiunte",
+        "needed": "Partite necessarie per entrare in classifica",
+        "addedHow": "Un terzo della {n} partita del gruppo, arrotondato per eccesso | Un terzo delle {n} partite del gruppo, arrotondato per eccesso",
+        "average": "Media del gruppo",
+        "averageHow": "Punti a partita, tutti i giocatori insieme",
+        "rating": "Rating",
+        "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
+        "why": "La partita “media” avvicina i punti a partita alla media del gruppo ({average}). Più si gioca, meno pesa. | Le {n} partite “medie” avvicinano i punti a partita alla media del gruppo ({average}). Più si gioca, meno pesano.",
+        "toGo": "Non ancora in classifica: manca ancora {n} partita. | Non ancora in classifica: mancano ancora {n} partite."
+      }
     },
     "you": "TU",
     "leftGroup": "(ha lasciato il gruppo)",
