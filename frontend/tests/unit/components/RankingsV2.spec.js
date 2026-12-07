@@ -245,7 +245,7 @@ describe('RankingsV2.vue Agoranking tab', () => {
     expect(dialog.find('.dialog-v2-title').text()).toBe('Brent');
     expect(dialog.findAll('.agr-step dd').map((dd) => dd.text())).toEqual(['1', '1 pt', '4']);
     expect(dialog.findAll('.agr-step dt').at(-1).element.firstChild.textContent).toBe('Matches needed to be ranked');
-    expect(dialog.find('.agr-why').text()).toBe('Come and play 3 more matches to be ranked!');
+    expect(dialog.find('.agr-why').text()).toBe('Come and play to be ranked!');
     wrapper.unmount();
   });
 

@@ -330,7 +330,8 @@
         "rating": "Rating",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
         "why": "La partita “media” avvicina il rating alla media del gruppo ({average}). Più giochi, più contano i tuoi risultati. | Le {n} partite “medie” avvicinano il rating alla media del gruppo ({average}). Più giochi, più contano i tuoi risultati.",
-        "toGo": "Vieni a giocare ancora {n} partita per entrare in classifica! | Vieni a giocare ancora {n} partite per entrare in classifica!"
+        "toGo": "Vieni a giocare per entrare in classifica!",
+        "neededHow": "Un terzo della {n} partita del gruppo, arrotondato per eccesso. Sale a ogni partita giocata. | Un terzo delle {n} partite del gruppo, arrotondato per eccesso. Sale a ogni partita giocata."
       }
     },
     "you": "TU",

@@ -170,7 +170,7 @@ test.describe('design v2 rankings', () => {
     await page.getByRole('button', { name: 'Not ranked yet · 2' }).click();
     await page.locator('.agr-ucard').last().click();
     const dialog = page.getByRole('dialog', { name: 'Nicola Sanna' });
-    await expect(dialog.locator('.agr-why')).toHaveText('Come and play 2 more matches to be ranked!');
+    await expect(dialog.locator('.agr-why')).toHaveText('Come and play to be ranked!');
     await expect(page).toHaveScreenshot('v2-rankings-agoranking-detail-unranked-dark-mobile.png');
     expectEverythingStubbed(unstubbed);
   });

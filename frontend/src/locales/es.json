@@ -330,7 +330,8 @@
         "rating": "Valoración",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
         "why": "El partido “medio” acerca la valoración a la media del grupo ({average}). Cuanto más juegas, más cuentan tus propios resultados. | Los {n} partidos “medios” acercan la valoración a la media del grupo ({average}). Cuanto más juegas, más cuentan tus propios resultados.",
-        "toGo": "¡Ven a jugar {n} partido más para clasificarte! | ¡Ven a jugar {n} partidos más para clasificarte!"
+        "toGo": "¡Ven a jugar para clasificarte!",
+        "neededHow": "Un tercio del {n} partido del grupo, redondeado hacia arriba. Sube con cada partido jugado. | Un tercio de los {n} partidos del grupo, redondeado hacia arriba. Sube con cada partido jugado."
       }
     },
     "you": "TÚ",

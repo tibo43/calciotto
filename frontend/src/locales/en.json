@@ -336,7 +336,8 @@
         "rating": "Rating",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
         "why": "The {n} “average” match pulls the rating towards the group average ({average}). The more you play, the more your own results count. | The {n} “average” matches pull the rating towards the group average ({average}). The more you play, the more your own results count.",
-        "toGo": "Come and play {n} more match to be ranked! | Come and play {n} more matches to be ranked!"
+        "toGo": "Come and play to be ranked!",
+        "neededHow": "A third of the group's {n} match, rounded up. It goes up as the group plays. | A third of the group's {n} matches, rounded up. It goes up as the group plays."
       }
     },
     "you": "YOU",

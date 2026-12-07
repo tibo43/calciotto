@@ -43,12 +43,12 @@ describe('agoranking display helpers', () => {
   });
 
   it('gives a player not ranked yet the matches still needed instead of a rating', () => {
-    const data = { Matches: 1, N: 3, GroupAverage: 1 };
+    const data = { Matches: 7, N: 3, GroupAverage: 1 };
     const row = { Played: 2, Won: 1, Drawn: 0, Lost: 1, Points: 3, Rating: 1.4 };
     const steps = ratingSteps(row, data);
     expect(steps.map((step) => step.key)).toEqual(['played', 'points', 'needed']);
     expect(steps[1].how).toBe('1 win × 3 + 0 draws × 1');
-    expect(steps[2].how).toBe("A third of the group's 1 match, rounded up");
-    expect(ratingSummary(row, data)).toBe('Come and play 1 more match to be ranked!');
+    expect(steps[2].how).toBe("A third of the group's 7 matches, rounded up. It goes up as the group plays.");
+    expect(ratingSummary(row, data)).toBe('Come and play to be ranked!');
   });
 });

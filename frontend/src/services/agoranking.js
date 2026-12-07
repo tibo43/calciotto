@@ -72,7 +72,7 @@ export function ratingSteps(row, data) {
     {
       key: ranked ? 'added' : 'needed',
       label: t(ranked ? 'rankings.agr.detail.added' : 'rankings.agr.detail.needed'),
-      how: t('rankings.agr.detail.addedHow', { n: Number(data.Matches) || 0 }, Number(data.Matches) || 0),
+      how: t(ranked ? 'rankings.agr.detail.addedHow' : 'rankings.agr.detail.neededHow', { n: Number(data.Matches) || 0 }, Number(data.Matches) || 0),
       value: String(n),
     },
   ];
@@ -96,13 +96,13 @@ export function ratingSteps(row, data) {
 
 // The sentence under the steps: what the "average" matches do to a ranked
 // player's rating, or, for a player not ranked yet, an invitation to come and
-// play the matches still needed.
+// play. It names no count on purpose: N rises with every match the group
+// plays, so "N − played" would promise too few.
 export function ratingSummary(row, data) {
   const played = Number(row.Played) || 0;
   const n = Number(data.N) || 0;
   if (n > 0 && played >= n) {
     return t('rankings.agr.detail.why', { n, average: formatDecimal(Number(data.GroupAverage) || 0) }, n);
   }
-  const missing = Math.max(n - played, 0);
-  return t('rankings.agr.detail.toGo', { n: missing }, missing);
+  return t('rankings.agr.detail.toGo');
 }

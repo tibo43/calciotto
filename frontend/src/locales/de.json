@@ -330,7 +330,8 @@
         "rating": "Wertung",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
         "why": "Das „Durchschnittsspiel“ zieht die Wertung zum Gruppenschnitt ({average}). Je mehr du spielst, desto mehr zählen deine eigenen Ergebnisse. | Die {n} „Durchschnittsspiele“ ziehen die Wertung zum Gruppenschnitt ({average}). Je mehr du spielst, desto mehr zählen deine eigenen Ergebnisse.",
-        "toGo": "Komm und spiel noch {n} Spiel, um gewertet zu werden! | Komm und spiel noch {n} Spiele, um gewertet zu werden!"
+        "toGo": "Komm spielen, um gewertet zu werden!",
+        "neededHow": "Ein Drittel des {n} Spiels der Gruppe, aufgerundet. Steigt mit jedem gespielten Spiel. | Ein Drittel der {n} Spiele der Gruppe, aufgerundet. Steigt mit jedem gespielten Spiel."
       }
     },
     "you": "DU",

@@ -330,7 +330,8 @@
         "rating": "Note",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
         "why": "Le match « moyen » rapproche la note de la moyenne du groupe ({average}). Plus tu joues, plus tes propres résultats comptent. | Les {n} matchs « moyens » rapprochent la note de la moyenne du groupe ({average}). Plus tu joues, plus tes propres résultats comptent.",
-        "toGo": "Viens jouer encore {n} match pour être classé ! | Viens jouer encore {n} matchs pour être classé !"
+        "toGo": "Viens jouer pour être classé !",
+        "neededHow": "Un tiers des {n} match du groupe, arrondi au supérieur. Il augmente à chaque match joué. | Un tiers des {n} matchs du groupe, arrondi au supérieur. Il augmente à chaque match joué."
       }
     },
     "you": "TOI",
