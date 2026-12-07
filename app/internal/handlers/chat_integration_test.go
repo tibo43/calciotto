@@ -38,7 +38,7 @@ type chatFixture struct {
 	outsiderID uuid.UUID
 	alice      string
 	bob        string
-	carol      string // member of the group, without the chat feature
+	carol      string // member of the group, with no player_features row (the chat is launched)
 	outsider   string // has the feature, member of otherGroup only
 }
 
@@ -59,23 +59,22 @@ func newChatFixture(t *testing.T) *chatFixture {
 	router := gin.New()
 	auth := handlers.AuthMiddleware(authService)
 	member := handlers.RequireGroupMembershipByPathParam(membership, "id")
-	chat := handlers.RequireChatFeature(playerService)
 	admin := handlers.RequireGroupAdminByPathParam(membership, "id")
-	router.GET("/groups/:id/chat/messages", auth, member, chat, handler.History)
-	router.POST("/groups/:id/chat/messages", auth, handlers.PlayerRateLimit(rate.Inf, 1), member, chat, handler.Post)
-	router.PATCH("/groups/:id/chat/messages/:messageId", auth, member, chat, handler.Edit)
-	router.DELETE("/groups/:id/chat/messages/:messageId", auth, member, chat, handler.Delete)
-	router.PUT("/groups/:id/chat/messages/:messageId/reaction", auth, member, chat, handler.React)
-	router.DELETE("/groups/:id/chat/messages/:messageId/reaction", auth, member, chat, handler.Unreact)
-	router.POST("/groups/:id/chat/messages/:messageId/pin", auth, admin, chat, handler.Pin)
-	router.DELETE("/groups/:id/chat/messages/:messageId/pin", auth, admin, chat, handler.Unpin)
-	router.GET("/groups/:id/chat/pinned", auth, member, chat, handler.Pinned)
-	router.GET("/groups/:id/chat/search", auth, member, chat, handler.Search)
-	router.POST("/groups/:id/chat/typing", auth, member, chat, handler.Typing)
-	router.GET("/groups/:id/chat/mute", auth, member, chat, handler.Mute)
-	router.PUT("/groups/:id/chat/mute", auth, member, chat, handler.SetMute)
-	router.GET("/groups/:id/chat/stream", auth, member, chat, handler.Stream)
-	router.POST("/players/me/chat/unread", auth, chat, handler.Unread)
+	router.GET("/groups/:id/chat/messages", auth, member, handler.History)
+	router.POST("/groups/:id/chat/messages", auth, handlers.PlayerRateLimit(rate.Inf, 1), member, handler.Post)
+	router.PATCH("/groups/:id/chat/messages/:messageId", auth, member, handler.Edit)
+	router.DELETE("/groups/:id/chat/messages/:messageId", auth, member, handler.Delete)
+	router.PUT("/groups/:id/chat/messages/:messageId/reaction", auth, member, handler.React)
+	router.DELETE("/groups/:id/chat/messages/:messageId/reaction", auth, member, handler.Unreact)
+	router.POST("/groups/:id/chat/messages/:messageId/pin", auth, admin, handler.Pin)
+	router.DELETE("/groups/:id/chat/messages/:messageId/pin", auth, admin, handler.Unpin)
+	router.GET("/groups/:id/chat/pinned", auth, member, handler.Pinned)
+	router.GET("/groups/:id/chat/search", auth, member, handler.Search)
+	router.POST("/groups/:id/chat/typing", auth, member, handler.Typing)
+	router.GET("/groups/:id/chat/mute", auth, member, handler.Mute)
+	router.PUT("/groups/:id/chat/mute", auth, member, handler.SetMute)
+	router.GET("/groups/:id/chat/stream", auth, member, handler.Stream)
+	router.POST("/players/me/chat/unread", auth, handler.Unread)
 
 	group, err := groupService.CreateGroup("Zzz Integration Chat Group", services.DefaultTeamSpecs)
 	if err != nil {
@@ -160,21 +159,21 @@ func (f *chatFixture) history(t *testing.T, query string) chatHistory {
 	return page
 }
 
-// Only a member with the chat feature gets in, on every route; the message
+// Only a member gets in, on every route; the message
 // is validated and comes back with its author's name.
 func TestChat_Integration_AccessAndPosting(t *testing.T) {
 	f := newChatFixture(t)
 	path := "/groups/" + f.group.String() + "/chat/messages"
 
-	for name, token := range map[string]string{"a member without the feature": f.carol, "a non-member": f.outsider} {
-		for _, route := range []struct{ method, path string }{{http.MethodGet, path}, {http.MethodPost, path}, {http.MethodGet, "/groups/" + f.group.String() + "/chat/stream"}} {
-			if rec := f.do(t, route.method, route.path, token, map[string]string{"text": "hi"}); rec.Code != http.StatusForbidden {
-				t.Errorf("%s on %s %s: status %d, want 403", name, route.method, route.path, rec.Code)
-			}
+	// The chat is open to every member (the feature is launched), and to
+	// nobody else.
+	for _, route := range []struct{ method, path string }{{http.MethodGet, path}, {http.MethodPost, path}, {http.MethodGet, "/groups/" + f.group.String() + "/chat/stream"}} {
+		if rec := f.do(t, route.method, route.path, f.outsider, map[string]string{"text": "hi"}); rec.Code != http.StatusForbidden {
+			t.Errorf("a non-member on %s %s: status %d, want 403", route.method, route.path, rec.Code)
 		}
 	}
-	if rec := f.do(t, http.MethodGet, path, f.carol, nil); !strings.Contains(rec.Body.String(), `"code":"chat_not_enabled"`) {
-		t.Errorf("without the feature: body %s, want the chat_not_enabled code", rec.Body.String())
+	if rec := f.do(t, http.MethodGet, path, f.carol, nil); rec.Code != http.StatusOK {
+		t.Errorf("a member with no player_features row: status %d, want 200 (the chat is launched)", rec.Code)
 	}
 
 	if rec := f.do(t, http.MethodPost, path, f.alice, map[string]string{"text": "   "}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"chat_message_required"`) {

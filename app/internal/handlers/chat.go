@@ -19,7 +19,7 @@ import (
 // ChatHandler serves a group's chat: history, posting, editing, deleting,
 // reactions, pins, search, typing, mute, and the Server-Sent Events stream
 // that delivers it all live. Every route is /groups/:id/chat/*, behind
-// authRequired, requireGroupMemberByPathID and RequireChatFeature (pinning
+// authRequired and requireGroupMemberByPathID (pinning
 // also behind the group admin check), so the group always comes from the
 // path and is checked against the caller.
 type ChatHandler struct {
@@ -580,29 +580,6 @@ func parseChatCursor(c *gin.Context, raw string) (int64, bool) {
 		return 0, false
 	}
 	return id, true
-}
-
-// RequireChatFeature answers 403 unless the caller has the chat feature
-// (models.FeatureChat: launched, or switched on by a player_features row).
-// Wired after authRequired.
-func RequireChatFeature(players *services.PlayerService) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		playerID, ok := playerIDFromContext(c)
-		if !ok {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, messageBody("missing authentication"))
-			return
-		}
-		enabled, err := players.HasFeature(playerID, models.FeatureChat)
-		if err != nil {
-			c.AbortWithStatusJSON(http.StatusInternalServerError, errorBody(err))
-			return
-		}
-		if !enabled {
-			c.AbortWithStatusJSON(http.StatusForbidden, messageBody("the chat is not enabled for this account"))
-			return
-		}
-		c.Next()
-	}
 }
 
 // PlayerRateLimit is RateLimit keyed on the authenticated player rather than

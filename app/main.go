@@ -231,11 +231,10 @@ func main() {
 	// admin, and by no one else.
 	r.PATCH("/groups/:id/members/:playerId/role", authRequired, requireGroupAdminByPathID, groupHandler.UpdateMemberRole)
 
-	// Group chat, a hidden feature for now (models.FeatureChat). Any member
-	// reads and posts; the group always comes from the path. The stream only
-	// checks auth, membership and the feature when it opens: delivering new
-	// messages to it reads nothing from the database.
-	requireChat := handlers.RequireChatFeature(playerService)
+	// Group chat (the Agora), open to every member: any member reads and
+	// posts; the group always comes from the path. The stream only checks
+	// auth and membership when it opens: delivering new messages to it reads
+	// nothing from the database.
 	// Each kind of write has its own per-player budget: posting, changing a
 	// message (edit, delete, react, pin), typing, searching.
 	chatPostLimit := handlers.PlayerRateLimit(rate.Every(time.Second), 5)
@@ -247,7 +246,7 @@ func main() {
 		if limit != nil {
 			chain = append(chain, limit)
 		}
-		return append(chain, requireGroupMemberByPathID, requireChat, handler)
+		return append(chain, requireGroupMemberByPathID, handler)
 	}
 	r.GET("/groups/:id/chat/messages", chatRoute(nil, chatHandler.History)...)
 	r.POST("/groups/:id/chat/messages", chatRoute(chatPostLimit, chatHandler.Post)...)
@@ -255,8 +254,8 @@ func main() {
 	r.DELETE("/groups/:id/chat/messages/:messageId", chatRoute(chatChangeLimit, chatHandler.Delete)...)
 	r.PUT("/groups/:id/chat/messages/:messageId/reaction", chatRoute(chatChangeLimit, chatHandler.React)...)
 	r.DELETE("/groups/:id/chat/messages/:messageId/reaction", chatRoute(chatChangeLimit, chatHandler.Unreact)...)
-	r.POST("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, requireChat, chatHandler.Pin)
-	r.DELETE("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, requireChat, chatHandler.Unpin)
+	r.POST("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, chatHandler.Pin)
+	r.DELETE("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, chatHandler.Unpin)
 	r.GET("/groups/:id/chat/pinned", chatRoute(nil, chatHandler.Pinned)...)
 	r.GET("/groups/:id/chat/search", chatRoute(chatSearchLimit, chatHandler.Search)...)
 	r.POST("/groups/:id/chat/typing", chatRoute(chatTypingLimit, chatHandler.Typing)...)
@@ -266,7 +265,7 @@ func main() {
 	// Unread counts for every group at once (the header bubble and the
 	// Agora's group picker): one query, asked at most every 2 minutes by
 	// the client.
-	r.POST("/players/me/chat/unread", authRequired, handlers.PlayerRateLimit(rate.Every(10*time.Second), 6), requireChat, chatHandler.Unread)
+	r.POST("/players/me/chat/unread", authRequired, handlers.PlayerRateLimit(rate.Every(10*time.Second), 6), chatHandler.Unread)
 
 	// Matches
 	// Creating a match and editing its scores are admin-only; reading them

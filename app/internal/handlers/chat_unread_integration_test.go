@@ -88,9 +88,6 @@ func TestChat_Integration_UnreadCountsCap(t *testing.T) {
 
 func TestChat_Integration_UnreadCountsRefusals(t *testing.T) {
 	f := newChatFixture(t)
-	if rec := f.do(t, http.MethodPost, "/players/me/chat/unread", f.carol, map[string]any{"markers": map[string]int64{}}); rec.Code != http.StatusForbidden {
-		t.Errorf("without the chat feature: status %d, want 403", rec.Code)
-	}
 	for name, body := range map[string]any{
 		"a key that is not a group id": map[string]any{"markers": map[string]int64{"nope": 1}},
 		"a negative marker":            map[string]any{"markers": map[string]int64{f.group.String(): -1}},

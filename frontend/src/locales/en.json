@@ -786,7 +786,6 @@
   "apiError": {
     "add_player_failed": "Unable to add the player.",
     "admin_required": "Not an admin of this group.",
-    "agoranking_not_enabled": "The Agoranking is not enabled for this account.",
     "already_member": "Player is already a member of this group.",
     "already_registered": "Player is already registered for this match.",
     "body_too_large": "Request body is too large.",
@@ -799,7 +798,6 @@
     "chat_message_required": "Message text is required.",
     "chat_message_too_long": "Message must be at most {max} characters long.",
     "chat_not_author": "Only the author can edit this message.",
-    "chat_not_enabled": "The chat is not enabled for this account.",
     "chat_reply_not_found": "The message replied to is not in this chat.",
     "chat_search_too_long": "A search is at most {max} characters long.",
     "chat_search_too_short": "A search needs at least {min} characters.",

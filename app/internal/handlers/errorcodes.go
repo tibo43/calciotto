@@ -134,8 +134,6 @@ var messageCodes = map[string]string{
 	"too many attempts, try again later":                  "too_many_attempts",
 	"incorrect password":                                  "incorrect_password",
 	"request body is too large":                           "body_too_large",
-	"the Agoranking is not enabled for this account":      "agoranking_not_enabled",
-	"the chat is not enabled for this account":            "chat_not_enabled",
 	"passkeys are temporarily unavailable":                "passkeys_temporarily_unavailable",
 	"invalid group details":                               "invalid_group_details",
 	"player is not a member of this group":                "player_not_in_this_group",
