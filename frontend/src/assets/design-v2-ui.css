@@ -447,7 +447,10 @@ html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
    another group has unread messages; on a phone, back before it and the
    search and mute buttons after it. */
 .design-v2 .ctx-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--v2-accent);}
-.design-v2 .topbar-left > .back.chat-mobile-only{margin:0 0 0 -8px;}
+/* A back arrow in the top bar (sub-pages, the Agora on a phone): the
+   generic .back margin (-8px 0 12px) is for one at the top of a page and
+   would lift it above the title; here it only steps 8px into the gutter. */
+.design-v2 .topbar-left > .back{margin:0 0 0 -8px;}
 .design-v2 .topbar-left > .chat-head-tools.chat-mobile-only{margin-left:auto;}
 @media(min-width:900px){
   .design-v2 .topbar.has-chat .chat-sep{display:block;margin:0 -4px 0 -2px;}
