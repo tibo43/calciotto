@@ -466,3 +466,23 @@ html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
 .design-v2 .signup-opens{margin:0 0 20px;}.design-v2 .signup-opens .signup-opens-label{margin-bottom:8px;}.design-v2 .signup-opens-at{font-size:36px;line-height:1;color:var(--v2-text);overflow-wrap:anywhere;}.design-v2 .signup-opens-time{color:var(--chat-accent-text);white-space:nowrap;}
 /* 28px from the kick-off time (its orange underline in light) to the block, so it reads as a separate fact. Match page: collapses with .hero-time's 16px bottom margin to 28px. Wide home: a grid item, margins add up (16px + 12px). Narrow home: the block sits under View match, unchanged. */
 .design-v2 .hero-time + .signup-opens{margin-top:28px;}@media (min-width:900px){.design-v2 .hero-home > .signup-opens{margin-top:12px;}}
+
+/* Agoranking: a player's own calculation (RankingsV2's pop-up). The name is
+   a button so the keyboard reaches it; a tap anywhere on the row opens it too. */
+.design-v2 .agr-hint{margin:8px 0 0;color:var(--v2-text-muted);font-size:14px;line-height:1.4;}
+.design-v2 .agr-row{cursor:pointer;}
+.design-v2 .agr-who{display:inline;padding:0;margin:0;background:transparent;border:0;border-radius:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--v2-rule);text-underline-offset:3px;cursor:pointer;}
+.design-v2 .agr-row:hover .agr-who{text-decoration-color:currentColor;}
+.design-v2 .agr-who:focus-visible{outline:2px solid var(--v2-accent);outline-offset:2px;}
+.design-v2 .agr-steps{margin:0;}
+.design-v2 .agr-step{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--v2-rule);}
+.design-v2 .agr-step dt{font-weight:500;font-size:15px;line-height:1.3;}
+.design-v2 .agr-step-how{display:block;margin-top:2px;font-family:var(--v2-font-label);font-weight:400;font-size:12px;line-height:1.4;color:var(--v2-text-muted);}
+.design-v2 .agr-step dd{margin:0;font-family:var(--v2-font-display);font-weight:700;font-size:22px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.design-v2 .agr-step.is-rating{border-bottom:0;}
+.design-v2 .agr-step.is-rating dt{font-weight:700;}
+.design-v2 .agr-step.is-rating dd{font-size:30px;color:var(--v2-accent);}
+.design-v2:not(.dark-mode) .agr-step.is-rating dd{color:#a3461a;}
+.design-v2 .agr-why{margin:12px 0 0;color:var(--v2-text-muted);font-size:14px;line-height:1.45;}
+.design-v2 .agr-why.is-invite{color:var(--v2-accent);font-weight:600;font-size:15px;}
+.design-v2:not(.dark-mode) .agr-why.is-invite{color:#a3461a;}

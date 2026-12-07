@@ -1,4 +1,4 @@
-import { formatRating, pointsLabel, recordLine, rankedLine, normalizeAgoranking, emptyAgoranking } from '@/services/agoranking';
+import { formatRating, pointsLabel, recordLine, rankedLine, normalizeAgoranking, emptyAgoranking, ratingSteps, ratingSummary } from '@/services/agoranking';
 
 describe('agoranking display helpers', () => {
   it('shows the rating with two decimals', () => {
@@ -26,5 +26,29 @@ describe('agoranking display helpers', () => {
     expect(normalizeAgoranking({ Matches: 3, N: 1, Ranked: null })).toEqual({ Matches: 3, N: 1, GroupAverage: 0, Ranked: [], Unranked: [] });
     const ranked = [{ PlayerID: 'a' }];
     expect(normalizeAgoranking({ Ranked: ranked }).Ranked).toBe(ranked);
+  });
+
+  it("details a ranked player's rating with their own numbers, keeping the backend's rating", () => {
+    const data = { Matches: 9, N: 3, GroupAverage: 1.42 };
+    const row = { Played: 9, Won: 6, Drawn: 2, Lost: 1, Points: 20, Rating: 2.0217 };
+    expect(ratingSteps(row, data).map(({ key, how, value }) => [key, how, value])).toEqual([
+      ['played', '6W 2D 1L', '9'],
+      ['points', '6 wins × 3 + 2 draws × 1', '20 pts'],
+      ['added', "A third of the group's 9 matches, rounded up", '3'],
+      ['average', 'Points per match, all players together', '1.42'],
+      ['rating', '(20 + 3 × 1.42) ÷ (9 + 3)', '2.02'],
+    ]);
+    expect(ratingSummary(row, data)).toBe('The 3 “average” matches pull the rating towards the group average (1.42). The more you play, the more your own results count.');
+    expect(ratingSummary(row, { ...data, N: 1 })).toBe('The 1 “average” match pulls the rating towards the group average (1.42). The more you play, the more your own results count.');
+  });
+
+  it('gives a player not ranked yet the matches still needed instead of a rating', () => {
+    const data = { Matches: 7, N: 3, GroupAverage: 1 };
+    const row = { Played: 2, Won: 1, Drawn: 0, Lost: 1, Points: 3, Rating: 1.4 };
+    const steps = ratingSteps(row, data);
+    expect(steps.map((step) => step.key)).toEqual(['played', 'points', 'needed']);
+    expect(steps[1].how).toBe('1 win × 3 + 0 draws × 1');
+    expect(steps[2].how).toBe("A third of the group's 7 matches, rounded up. It goes up as the group plays.");
+    expect(ratingSummary(row, data)).toBe('Come and play to be ranked!');
   });
 });
