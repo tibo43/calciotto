@@ -59,7 +59,8 @@ test.describe('design v2 chat', () => {
       const { unstubbed } = await openChat(page, { theme, chatReadMarker: data.chatReadMarker });
       await expect(page.locator('.chat-day.is-new')).toBeVisible();
       await expect(page.locator('.tabbar')).toHaveCount(0);
-      await expect(page.locator('.topbar-chat-mobile h1')).toHaveText('Calciotto Milano');
+      await expect(page.locator('.ctx-pair .ctx')).toHaveText('Calciotto Milano');
+      await expect(page.locator('.chat-head h1')).toHaveText('Agora');
       await fitViewportToPage(page);
       await expect(page).toHaveScreenshot(`v2-chat-thread-mobile${suffix}.png`, { fullPage: true });
       await expectNoHorizontalOverflow(page);
@@ -81,11 +82,11 @@ test.describe('design v2 chat', () => {
     test(`group picker${project}`, async ({ page }) => {
       if (project) await page.setViewportSize({ width: 360, height: 740 });
       const { unstubbed } = await openChat(page, { ...OTHER_UNREAD, chatReadMarker: data.chatReadMarker });
-      // No group or season select in the top bar: the Agora has its own.
-      await expect(page.locator('.ctx-pair')).toHaveCount(0);
-      const toggle = page.locator('.cgp-toggle').filter({ visible: true });
+      // The top bar's group box, as on every page, without the season.
+      await expect(page.locator('.ctx-pair .ctx')).toHaveCount(1);
+      const toggle = page.locator('.ctx-pair .ctx');
       await expect(toggle).toHaveText('Calciotto Milano');
-      await expect(toggle.locator('.cgp-dot')).toBeVisible();
+      await expect(toggle.locator('.ctx-dot')).toBeVisible();
       await toggle.click();
       const list = page.locator('.pick-list').filter({ visible: true });
       await expect(list.getByRole('button', { name: 'Sunday League, 2 unread messages' })).toBeVisible();
@@ -93,7 +94,7 @@ test.describe('design v2 chat', () => {
 
       await page.evaluate(() => { window.notReloaded = true; });
       await list.getByRole('button', { name: /Sunday League/ }).click();
-      await expect(page.locator('.cgp-toggle').filter({ visible: true })).toHaveText('Sunday League');
+      await expect(page.locator('.ctx-pair .ctx')).toHaveText('Sunday League');
       await expect(page.locator('.chat-bubble').first()).toBeVisible();
       expect(await page.evaluate(() => window.notReloaded)).toBe(true);
       expect(await page.evaluate(() => localStorage.getItem('calciotto-active-group'))).toBe(data.OTHER_GROUP_ID);
@@ -117,7 +118,7 @@ test.describe('design v2 chat', () => {
     await page.locator('textarea').fill('On my way, 5 minutes late.');
     await page.locator('.chat-send').click();
     await expect(page.locator('.chat-failed')).toContainText('Not sent');
-    for (const button of await page.locator('.chat-failed-btn, .chat-send, .topbar-chat-mobile .back').all()) {
+    for (const button of await page.locator('.chat-failed-btn, .chat-send, .topbar .back').all()) {
       const box = await button.boundingBox();
       expect(box.height).toBeGreaterThanOrEqual(44);
     }

@@ -251,6 +251,21 @@ test.describe('design v2 profile', () => {
     expectEverythingStubbed(unstubbed);
   });
 
+  test('renew code confirmation', async ({ page }) => {
+    const { unstubbed } = await openProfile(page, `${GROUP}/settings`, { groups: groupsWithDetails });
+    await openCard(page, 'Invite players');
+    await page.getByRole('button', { name: 'Renew', exact: true }).click();
+    const pop = page.locator('.confirm-pop');
+    await expect(pop.getByRole('heading', { name: 'Renew the code?' })).toBeVisible();
+    await pop.scrollIntoViewIfNeeded();
+    // Under the buttons, now on the card's right, and inside the card.
+    const card = await page.locator('.invitation-v2 .invite-body').boundingBox();
+    const box = await pop.boundingBox();
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    await expect(page).toHaveScreenshot('v2-profile-settings-renew.png');
+    expectEverythingStubbed(unstubbed);
+  });
+
   test('renew code confirmation @mobile', async ({ page }) => {
     const { unstubbed } = await openProfile(page, `${GROUP}/settings`, { groups: groupsWithDetails });
     await openCard(page, 'Invite players');

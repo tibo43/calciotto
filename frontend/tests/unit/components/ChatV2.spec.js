@@ -98,32 +98,23 @@ describe('ChatV2', () => {
     let v2Context;
     ({ wrapper, v2Context } = mountChat([]));
     await flushPromises();
-    expect(v2Context.chatTitle).toBe('Giovedì Calciotto');
-    expect(v2Context.chatSub).toBe('Agora');
     expect(v2Context.groupId).toBe('g1');
+    expect(v2Context.hide).toBe(false);
+    expect(wrapper.get('.chat-head h1').text()).toBe('Agora');
     expect(wrapper.get('.chat-empty h2').text()).toBe('Say hi to the group');
     expect(wrapper.get('.chat-send').attributes('aria-disabled')).toBe('true');
   });
 
-  it('hides the top bar selects, and switches group through its own picker', async () => {
+  it("switches group through the top bar's group box", async () => {
     const switchChatGroup = vi.fn();
     let v2Context;
     ({ wrapper, v2Context } = mountChat([], { groups: [{ id: 'g2', name: 'Sunday League', role: 'member' }], switchChatGroup }));
     await flushPromises();
-    expect(v2Context.hide).toBe(true);
-    expect(wrapper.find('.cgp-dot').exists()).toBe(true);
-    await wrapper.get('.cgp-toggle').trigger('click');
-    expect(wrapper.findAll('.pick-badge').map((badge) => badge.text())).toEqual(['3']);
-    await wrapper.findAll('.pick-item')[1].trigger('click');
-    expect(switchChatGroup).toHaveBeenCalledWith('g2');
-    // The phone header's picker goes through the same path.
+    expect(wrapper.find('.pick-list').exists()).toBe(false);
     v2Context.onGroup('g2');
-    expect(switchChatGroup).toHaveBeenCalledTimes(2);
+    expect(switchChatGroup).toHaveBeenCalledWith('g2');
     v2Context.onGroup('g1');
-    expect(switchChatGroup).toHaveBeenCalledTimes(2);
-    wrapper.unmount();
-    wrapper = null;
-    expect(v2Context.hide).toBe(false);
+    expect(switchChatGroup).toHaveBeenCalledTimes(1);
   });
 
   it('loads the history, then opens the stream resuming after its highest revision', async () => {

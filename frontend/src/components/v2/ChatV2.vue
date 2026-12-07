@@ -13,12 +13,13 @@
 
     <header class="chat-head">
       <div class="chat-head-text">
-        <p class="label">{{ $t('chat.label') }}</p>
-        <ChatGroupPicker :groups="groups" :group-id="groupId" :unread="chatUnread.groups" @pick="switchGroup" />
+        <div class="chat-title-row">
+          <h1>{{ $t('chat.label') }}</h1>
+          <p v-if="presenceLabel" class="chat-presence"><i class="chat-dot" aria-hidden="true"></i>{{ presenceLabel }}</p>
+        </div>
         <p class="chat-intro">{{ $t('chat.webIntro') }}</p>
-        <p v-if="presenceLabel" class="chat-presence"><i class="chat-dot" aria-hidden="true"></i>{{ presenceLabel }}</p>
       </div>
-      <ChatHeaderTools v-if="!failed" :muted="muted" :disabled="loading" @search="searchOpen = true" @mute="toggleMute" />
+      <ChatHeaderTools v-if="!failed" class="chat-web-only" :muted="muted" :disabled="loading" @search="searchOpen = true" @mute="toggleMute" />
     </header>
 
     <section v-if="failed" class="state chat-state">
@@ -128,7 +129,6 @@ import { createChatStream } from '@/services/chatStream';
 import { chatUnread, markChatRead, readMarker } from '@/services/chatUnread';
 import { apiErrorText } from '@/services/chatErrors';
 import ChatComposer from './ChatComposer.vue';
-import ChatGroupPicker from './ChatGroupPicker.vue';
 import ChatHeaderTools from './ChatHeaderTools.vue';
 import ChatMessage from './ChatMessage.vue';
 import ChatMessageMenu from './ChatMessageMenu.vue';
@@ -148,7 +148,7 @@ let nextLocalId = 1;
 
 export default {
   name: 'ChatV2',
-  components: { ChatComposer, ChatGroupPicker, ChatHeaderTools, ChatMessage, ChatMessageMenu, ChatReactorsSheet, ChatSearch },
+  components: { ChatComposer, ChatHeaderTools, ChatMessage, ChatMessageMenu, ChatReactorsSheet, ChatSearch },
   inject: {
     v2Context: { default: () => ({}) },
     // ChatHost's: a fresh chat page on another group, without a reload.
@@ -268,9 +268,6 @@ export default {
         window.removeEventListener('resize', this.closeQuick);
       }
     },
-    presenceLabel(label) {
-      if (this.v2Context && this.groupId) this.v2Context.chatSub = label || this.$t('chat.label');
-    },
     // The phone header (App.vue) draws the same two buttons from v2Context.
     muted(value) {
       if (this.v2Context && this.v2Context.chatTools) this.v2Context.chatTools.muted = value;
@@ -280,7 +277,6 @@ export default {
     },
   },
   created() {
-    if (this.v2Context) this.v2Context.hide = true;
     this.myId = currentPlayerId();
     this.sendQueue = Promise.resolve();
     this.typingTimers = {};
@@ -320,10 +316,7 @@ export default {
     clearTimeout(this.highlightTimer);
     Object.values(this.typingTimers).forEach(clearTimeout);
     if (!this.v2Context) return;
-    this.v2Context.chatTitle = '';
-    this.v2Context.chatSub = '';
     this.v2Context.chatTools = null;
-    this.v2Context.hide = false;
   },
   methods: {
     formatNumber,
@@ -409,11 +402,8 @@ export default {
           this.v2Context.seasons = seasonList;
           this.v2Context.groupId = groupId;
           this.v2Context.season = season;
-          // The Agora has its own group picker: no group or season select
-          // in the top bar.
-          this.v2Context.hide = true;
-          this.v2Context.chatTitle = this.groupName;
-          this.v2Context.chatSub = this.$t('chat.label');
+          // The top bar's group box picks the group here too (no season:
+          // the Agora has none); search and mute join it on a phone.
           this.v2Context.chatTools = {
             muted: this.muted,
             disabled: this.loading,
@@ -940,7 +930,14 @@ export default {
 <style>
 /* Group chat page (ChatV2.vue). Everything under .design-v2; tokens only. */
 .design-v2 .chat-page{--chat-pad:12px;display:flex;flex-direction:column;width:100%;max-width:752px;margin:0 auto;padding:0;min-height:calc(100dvh - var(--v2-topbar-h) - 1px);}
-.design-v2 .chat-head{display:none;}
+.design-v2 .chat-head{display:flex;align-items:flex-end;gap:16px;padding:12px var(--chat-pad) 0;}
+.design-v2 .chat-head-text{flex:1;min-width:0;}
+/* « AGORA · ● 3 online »: the group is the top bar's box, so the title is
+   the page's own name, with who else is here beside it. */
+.design-v2 .chat-title-row{display:flex;align-items:baseline;gap:12px;min-width:0;}
+.design-v2 .chat-head h1{flex:none;margin:0;font:800 22px/1 var(--v2-font-display);text-transform:uppercase;letter-spacing:0.01em;}
+.design-v2 .chat-head .chat-presence{margin:0;}
+.design-v2 .chat-intro{display:none;}
 .design-v2 .chat-card{position:relative;display:flex;flex-direction:column;flex:1;}
 .design-v2 .chat-thread{flex:1;padding:12px var(--chat-pad) 8px;overflow-x:clip;}
 .design-v2 .chat-sentinel{height:1px;}
@@ -958,7 +955,7 @@ export default {
 .design-v2 .chat-avatar.is-blank{background:none;}
 .design-v2 .chat-avatar{position:relative;}
 .design-v2 .chat-avatar.is-online::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--v2-success, #1f9d55);border:2px solid var(--v2-bg);}
-.design-v2 .chat-presence{min-width:0;margin:10px 0 0;display:flex;align-items:center;gap:8px;font:400 12px/1.3 var(--v2-font-label);letter-spacing:0.04em;color:var(--v2-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.design-v2 .chat-presence{min-width:0;margin:0;display:flex;align-items:center;gap:8px;font:400 12px/1.3 var(--v2-font-label);letter-spacing:0.04em;color:var(--v2-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .design-v2 .chat-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--v2-success, #1f9d55);}
 .design-v2 .chat-pin:focus-visible{outline:2px solid var(--chat-accent-text);outline-offset:-2px;}
 .design-v2 .chat-pin{position:sticky;top:var(--v2-topbar-h);z-index:13;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px var(--chat-pad);background:var(--v2-surface);border-bottom:1px solid var(--v2-rule);text-align:left;color:var(--v2-text);}
@@ -1016,10 +1013,10 @@ export default {
 @media (prefers-reduced-motion: reduce){.design-v2 .chat-skel,.design-v2 .chat-typing-dots i{animation:none;}}
 @media(min-width:900px){
   .design-v2 .chat-page{--chat-pad:24px;padding:32px 16px 56px;min-height:0;}
-  .design-v2 .chat-head{display:flex;align-items:flex-end;gap:16px;padding:0 4px 20px;}
-  .design-v2 .chat-head-text{flex:1;min-width:0;}
-  .design-v2 .chat-head h1{font:800 44px/0.95 var(--v2-font-display);text-transform:uppercase;margin-top:6px;overflow-wrap:anywhere;}
-  .design-v2 .chat-intro{color:var(--v2-text-muted);font-size:15px;margin-top:8px;}
+  .design-v2 .chat-head{padding:0 4px 20px;}
+  .design-v2 .chat-title-row{gap:16px;}
+  .design-v2 .chat-head h1{font-size:44px;line-height:0.95;}
+  .design-v2 .chat-intro{display:block;color:var(--v2-text-muted);font-size:15px;margin-top:8px;}
   .design-v2 .chat-card{border:1px solid var(--v2-rule);border-radius:8px;background:var(--v2-bg);flex:none;}
   .design-v2 .chat-thread{padding:8px 24px;}
   .design-v2 .chat-composer{border-radius:0 0 8px 8px;padding:12px 16px;}

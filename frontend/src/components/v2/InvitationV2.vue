@@ -7,27 +7,31 @@
           stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" /></svg>
       </template>
       <template v-if="code">
-        <p class="invite-code">{{ code }}</p>
-        <p class="label invite-note">{{ $t('invite.validUntil') }}</p>
-        <div class="invite-tiles withdraw-wrap">
-          <ShareButton ref="share" class="invite-tile" @click="$refs.toast?.dismiss()" icon :text="shareText" :label="$t('invite.share')" />
-          <button class="invite-tile" type="button" @click="copy">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V4H4v12h4" /></svg>
-            <span>{{ copied ? $t('invite.copied') : $t('invite.copy') }}</span>
-          </button>
-          <button class="invite-tile" type="button" :disabled="saving"
-            :aria-expanded="asking.toString()" @click="ask">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-              stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
-            <span>{{ $t('invite.renew') }}</span>
-          </button>
-          <div v-if="asking" class="confirm-pop" role="dialog" aria-labelledby="invite-confirm-title">
-            <h3 id="invite-confirm-title">{{ $t('invite.renewTitle') }}</h3>
-            <p class="ref">{{ $t('invite.renewNote') }}</p>
-            <div class="confirm-actions actions">
-              <button class="btn btn-ghost" type="button" @click="cancel">{{ $t('common.cancel') }}</button>
-              <button class="btn btn-ghost" type="button" :disabled="saving" @click="renew">{{ $t('invite.renew') }}</button>
+        <div class="invite-body">
+          <div class="invite-id">
+            <p class="invite-code">{{ code }}</p>
+            <p class="label invite-note">{{ $t('invite.validUntil') }}</p>
+          </div>
+          <div class="invite-tiles withdraw-wrap">
+            <ShareButton ref="share" class="invite-tile" @click="$refs.toast?.dismiss()" icon :text="shareText" :label="$t('invite.share')" />
+            <button class="invite-tile" type="button" @click="copy">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V4H4v12h4" /></svg>
+              <span>{{ copied ? $t('invite.copied') : $t('invite.copy') }}</span>
+            </button>
+            <button class="invite-tile" type="button" :disabled="saving"
+              :aria-expanded="asking.toString()" @click="ask">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
+              <span>{{ $t('invite.renew') }}</span>
+            </button>
+            <div v-if="asking" class="confirm-pop" role="dialog" aria-labelledby="invite-confirm-title">
+              <h3 id="invite-confirm-title">{{ $t('invite.renewTitle') }}</h3>
+              <p class="ref">{{ $t('invite.renewNote') }}</p>
+              <div class="confirm-actions actions">
+                <button class="btn btn-ghost" type="button" @click="cancel">{{ $t('common.cancel') }}</button>
+                <button class="btn btn-ghost" type="button" :disabled="saving" @click="renew">{{ $t('invite.renew') }}</button>
+              </div>
             </div>
           </div>
         </div>
@@ -167,6 +171,37 @@ export default {
 @media (min-width: 600px) {
   .invite-tiles {
     grid-template-columns: repeat(3, 120px);
+  }
+
+  /* The code on the left, its three buttons on the right, on one line
+     rather than a row of buttons leaving the card's right half empty. */
+  .invite-body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px 16px;
+  }
+
+  .invite-id {
+    min-width: 0;
+  }
+
+  .invite-body .invite-code,
+  .invite-body .invite-note {
+    padding: 0;
+  }
+
+  .invite-body .invite-tiles {
+    flex: none;
+    padding: 0;
+  }
+
+  /* The Renew confirmation hangs from the buttons' right edge, so it stays
+     inside the card. */
+  .invitation-v2 .invite-tiles .confirm-pop.confirm-pop {
+    left: auto;
+    right: 0;
   }
 }
 
