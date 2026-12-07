@@ -228,12 +228,11 @@ describe('RankingsV2.vue Agoranking tab', () => {
     expect(steps).toEqual([
       ['Matches played', '4W 2D 2L', '8'],
       ['Points won', '4 wins × 3 + 2 draws × 1', '14 pts'],
-      ['Points per match', '14 ÷ 8', '1.75'],
       ['“Average” matches added', "A third of the group's 11 matches, rounded up", '4'],
       ['Group average', 'Points per match, all players together', '1.32'],
       ['Rating', '(14 + 4 × 1.32) ÷ (8 + 4)', '1.61'],
     ]);
-    expect(dialog.find('.agr-why').text()).toBe('The 4 “average” matches pull the points per match towards the group average (1.32). The more matches played, the less they weigh.');
+    expect(dialog.find('.agr-why').text()).toBe('The 4 “average” matches pull the rating towards the group average (1.32). The more you play, the more your own results count.');
     await dialog.find('.dialog-v2-close').trigger('click');
     expect(wrapper.find('.agr-detail').exists()).toBe(false);
     wrapper.unmount();
@@ -244,9 +243,9 @@ describe('RankingsV2.vue Agoranking tab', () => {
     await wrapper.findAll('.agr-ucard')[1].trigger('click');
     const dialog = wrapper.find('.agr-detail');
     expect(dialog.find('.dialog-v2-title').text()).toBe('Brent');
-    expect(dialog.findAll('.agr-step dd').map((dd) => dd.text())).toEqual(['1', '1 pt', '1.00', '4']);
+    expect(dialog.findAll('.agr-step dd').map((dd) => dd.text())).toEqual(['1', '1 pt', '4']);
     expect(dialog.findAll('.agr-step dt').at(-1).element.firstChild.textContent).toBe('Matches needed to be ranked');
-    expect(dialog.find('.agr-why').text()).toBe('Not ranked yet: 3 more matches to go.');
+    expect(dialog.find('.agr-why').text()).toBe('Come and play 3 more matches to be ranked!');
     wrapper.unmount();
   });
 

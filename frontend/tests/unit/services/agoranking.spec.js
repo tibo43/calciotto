@@ -34,22 +34,21 @@ describe('agoranking display helpers', () => {
     expect(ratingSteps(row, data).map(({ key, how, value }) => [key, how, value])).toEqual([
       ['played', '6W 2D 1L', '9'],
       ['points', '6 wins × 3 + 2 draws × 1', '20 pts'],
-      ['perMatch', '20 ÷ 9', '2.22'],
       ['added', "A third of the group's 9 matches, rounded up", '3'],
       ['average', 'Points per match, all players together', '1.42'],
       ['rating', '(20 + 3 × 1.42) ÷ (9 + 3)', '2.02'],
     ]);
-    expect(ratingSummary(row, data)).toBe('The 3 “average” matches pull the points per match towards the group average (1.42). The more matches played, the less they weigh.');
-    expect(ratingSummary(row, { ...data, N: 1 })).toBe('The 1 “average” match pulls the points per match towards the group average (1.42). The more matches played, the less it weighs.');
+    expect(ratingSummary(row, data)).toBe('The 3 “average” matches pull the rating towards the group average (1.42). The more you play, the more your own results count.');
+    expect(ratingSummary(row, { ...data, N: 1 })).toBe('The 1 “average” match pulls the rating towards the group average (1.42). The more you play, the more your own results count.');
   });
 
   it('gives a player not ranked yet the matches still needed instead of a rating', () => {
     const data = { Matches: 1, N: 3, GroupAverage: 1 };
     const row = { Played: 2, Won: 1, Drawn: 0, Lost: 1, Points: 3, Rating: 1.4 };
     const steps = ratingSteps(row, data);
-    expect(steps.map((step) => step.key)).toEqual(['played', 'points', 'perMatch', 'needed']);
+    expect(steps.map((step) => step.key)).toEqual(['played', 'points', 'needed']);
     expect(steps[1].how).toBe('1 win × 3 + 0 draws × 1');
-    expect(steps[3].how).toBe("A third of the group's 1 match, rounded up");
-    expect(ratingSummary(row, data)).toBe('Not ranked yet: 1 more match to go.');
+    expect(steps[2].how).toBe("A third of the group's 1 match, rounded up");
+    expect(ratingSummary(row, data)).toBe('Come and play 1 more match to be ranked!');
   });
 });

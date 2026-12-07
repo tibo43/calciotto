@@ -484,3 +484,5 @@ html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
 .design-v2 .agr-step.is-rating dd{font-size:30px;color:var(--v2-accent);}
 .design-v2:not(.dark-mode) .agr-step.is-rating dd{color:#a3461a;}
 .design-v2 .agr-why{margin:12px 0 0;color:var(--v2-text-muted);font-size:14px;line-height:1.45;}
+.design-v2 .agr-why.is-invite{color:var(--v2-accent);font-weight:600;font-size:15px;}
+.design-v2:not(.dark-mode) .agr-why.is-invite{color:#a3461a;}

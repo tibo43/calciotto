@@ -322,8 +322,6 @@
         "pointsHow": "{wins} × 3 + {draws} × 1",
         "wins": "{n} victoria | {n} victorias",
         "draws": "{n} empate | {n} empates",
-        "perMatch": "Puntos por partido",
-        "perMatchHow": "{points} ÷ {played}",
         "added": "Partidos “medios” añadidos",
         "needed": "Partidos necesarios para clasificar",
         "addedHow": "Un tercio del {n} partido del grupo, redondeado hacia arriba | Un tercio de los {n} partidos del grupo, redondeado hacia arriba",
@@ -331,8 +329,8 @@
         "averageHow": "Puntos por partido, todos los jugadores juntos",
         "rating": "Valoración",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
-        "why": "El partido “medio” acerca los puntos por partido a la media del grupo ({average}). Cuanto más se juega, menos pesa. | Los {n} partidos “medios” acercan los puntos por partido a la media del grupo ({average}). Cuanto más se juega, menos pesan.",
-        "toGo": "Aún sin clasificar: falta {n} partido. | Aún sin clasificar: faltan {n} partidos."
+        "why": "El partido “medio” acerca la valoración a la media del grupo ({average}). Cuanto más juegas, más cuentan tus propios resultados. | Los {n} partidos “medios” acercan la valoración a la media del grupo ({average}). Cuanto más juegas, más cuentan tus propios resultados.",
+        "toGo": "¡Ven a jugar {n} partido más para clasificarte! | ¡Ven a jugar {n} partidos más para clasificarte!"
       }
     },
     "you": "TÚ",

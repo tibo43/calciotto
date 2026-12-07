@@ -126,7 +126,7 @@
             <dd>{{ step.value }}</dd>
           </div>
         </dl>
-        <p class="agr-why">{{ detailSummary }}</p>
+        <p class="agr-why" :class="{ 'is-invite': !detailSteps.some((step) => step.key === 'rating') }">{{ detailSummary }}</p>
       </DialogV2>
     </section>
 

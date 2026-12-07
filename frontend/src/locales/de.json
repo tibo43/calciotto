@@ -322,8 +322,6 @@
         "pointsHow": "{wins} × 3 + {draws} × 1",
         "wins": "{n} Sieg | {n} Siege",
         "draws": "{n} Unentschieden | {n} Unentschieden",
-        "perMatch": "Punkte pro Spiel",
-        "perMatchHow": "{points} ÷ {played}",
         "added": "Hinzugefügte „Durchschnittsspiele“",
         "needed": "Nötige Spiele für die Wertung",
         "addedHow": "Ein Drittel des {n} Spiels der Gruppe, aufgerundet | Ein Drittel der {n} Spiele der Gruppe, aufgerundet",
@@ -331,8 +329,8 @@
         "averageHow": "Punkte pro Spiel, alle Spieler zusammen",
         "rating": "Wertung",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
-        "why": "Das „Durchschnittsspiel“ zieht die Punkte pro Spiel zum Gruppenschnitt ({average}). Je mehr Spiele, desto weniger zählt es. | Die {n} „Durchschnittsspiele“ ziehen die Punkte pro Spiel zum Gruppenschnitt ({average}). Je mehr Spiele, desto weniger zählen sie.",
-        "toGo": "Noch nicht gewertet: noch {n} Spiel. | Noch nicht gewertet: noch {n} Spiele."
+        "why": "Das „Durchschnittsspiel“ zieht die Wertung zum Gruppenschnitt ({average}). Je mehr du spielst, desto mehr zählen deine eigenen Ergebnisse. | Die {n} „Durchschnittsspiele“ ziehen die Wertung zum Gruppenschnitt ({average}). Je mehr du spielst, desto mehr zählen deine eigenen Ergebnisse.",
+        "toGo": "Komm und spiel noch {n} Spiel, um gewertet zu werden! | Komm und spiel noch {n} Spiele, um gewertet zu werden!"
       }
     },
     "you": "DU",

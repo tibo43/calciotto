@@ -328,8 +328,6 @@
         "pointsHow": "{wins} × 3 + {draws} × 1",
         "wins": "{n} win | {n} wins",
         "draws": "{n} draw | {n} draws",
-        "perMatch": "Points per match",
-        "perMatchHow": "{points} ÷ {played}",
         "added": "“Average” matches added",
         "needed": "Matches needed to be ranked",
         "addedHow": "A third of the group's {n} match, rounded up | A third of the group's {n} matches, rounded up",
@@ -337,8 +335,8 @@
         "averageHow": "Points per match, all players together",
         "rating": "Rating",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
-        "why": "The {n} “average” match pulls the points per match towards the group average ({average}). The more matches played, the less it weighs. | The {n} “average” matches pull the points per match towards the group average ({average}). The more matches played, the less they weigh.",
-        "toGo": "Not ranked yet: {n} more match to go. | Not ranked yet: {n} more matches to go."
+        "why": "The {n} “average” match pulls the rating towards the group average ({average}). The more you play, the more your own results count. | The {n} “average” matches pull the rating towards the group average ({average}). The more you play, the more your own results count.",
+        "toGo": "Come and play {n} more match to be ranked! | Come and play {n} more matches to be ranked!"
       }
     },
     "you": "YOU",

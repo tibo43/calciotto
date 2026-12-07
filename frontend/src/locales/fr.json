@@ -322,8 +322,6 @@
         "pointsHow": "{wins} × 3 + {draws} × 1",
         "wins": "{n} victoire | {n} victoires",
         "draws": "{n} nul | {n} nuls",
-        "perMatch": "Points par match",
-        "perMatchHow": "{points} ÷ {played}",
         "added": "Matchs « moyens » ajoutés",
         "needed": "Matchs nécessaires pour être classé",
         "addedHow": "Un tiers des {n} match du groupe, arrondi au supérieur | Un tiers des {n} matchs du groupe, arrondi au supérieur",
@@ -331,8 +329,8 @@
         "averageHow": "Points par match, tous joueurs confondus",
         "rating": "Note",
         "ratingHow": "({points} + {n} × {average}) ÷ ({played} + {n})",
-        "why": "Le match « moyen » rapproche les points par match de la moyenne du groupe ({average}). Plus on joue, moins il pèse. | Les {n} matchs « moyens » rapprochent les points par match de la moyenne du groupe ({average}). Plus on joue, moins ils pèsent.",
-        "toGo": "Pas encore classé : encore {n} match à jouer. | Pas encore classé : encore {n} matchs à jouer."
+        "why": "Le match « moyen » rapproche la note de la moyenne du groupe ({average}). Plus tu joues, plus tes propres résultats comptent. | Les {n} matchs « moyens » rapprochent la note de la moyenne du groupe ({average}). Plus tu joues, plus tes propres résultats comptent.",
+        "toGo": "Viens jouer encore {n} match pour être classé ! | Viens jouer encore {n} matchs pour être classé !"
       }
     },
     "you": "TOI",

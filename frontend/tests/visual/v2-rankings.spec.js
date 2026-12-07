@@ -159,7 +159,7 @@ test.describe('design v2 rankings', () => {
     await page.locator('.pcard.agr-card').first().click();
     const dialog = page.getByRole('dialog', { name: 'Andrea Conti' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator('.agr-why')).toHaveText('The 3 “average” matches pull the points per match towards the group average (1.42). The more matches played, the less they weigh.');
+    await expect(dialog.locator('.agr-why')).toHaveText('The 3 “average” matches pull the rating towards the group average (1.42). The more you play, the more your own results count.');
     await expect(page).toHaveScreenshot('v2-rankings-agoranking-detail-mobile.png');
     await expectNoHorizontalOverflow(page);
     expectEverythingStubbed(unstubbed);
@@ -170,7 +170,7 @@ test.describe('design v2 rankings', () => {
     await page.getByRole('button', { name: 'Not ranked yet · 2' }).click();
     await page.locator('.agr-ucard').last().click();
     const dialog = page.getByRole('dialog', { name: 'Nicola Sanna' });
-    await expect(dialog.locator('.agr-why')).toHaveText('Not ranked yet: 2 more matches to go.');
+    await expect(dialog.locator('.agr-why')).toHaveText('Come and play 2 more matches to be ranked!');
     await expect(page).toHaveScreenshot('v2-rankings-agoranking-detail-unranked-dark-mobile.png');
     expectEverythingStubbed(unstubbed);
   });

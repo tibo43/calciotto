@@ -70,12 +70,6 @@ export function ratingSteps(row, data) {
       value: pointsLabel(points),
     },
     {
-      key: 'perMatch',
-      label: t('rankings.agr.detail.perMatch'),
-      how: t('rankings.agr.detail.perMatchHow', { points, played }),
-      value: formatDecimal(played ? points / played : 0),
-    },
-    {
       key: ranked ? 'added' : 'needed',
       label: t(ranked ? 'rankings.agr.detail.added' : 'rankings.agr.detail.needed'),
       how: t('rankings.agr.detail.addedHow', { n: Number(data.Matches) || 0 }, Number(data.Matches) || 0),
@@ -101,7 +95,8 @@ export function ratingSteps(row, data) {
 }
 
 // The sentence under the steps: what the "average" matches do to a ranked
-// player's rating, or how many matches a player not ranked yet still needs.
+// player's rating, or, for a player not ranked yet, an invitation to come and
+// play the matches still needed.
 export function ratingSummary(row, data) {
   const played = Number(row.Played) || 0;
   const n = Number(data.N) || 0;
