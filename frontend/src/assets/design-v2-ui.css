@@ -443,12 +443,15 @@ html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
 .design-v2 .chat-badge.is-capped{right:-8px;}
 .design-v2 .chat-sep{display:none;width:1px;height:24px;background:var(--v2-rule);flex:none;}
 .design-v2 .ctx-name .season-short{display:none;}
-.design-v2 .topbar-chat-mobile{display:none;}
-.design-v2 .chat-page-title{min-width:0;flex:1;}
-.design-v2 .chat-page-title h1{font:800 26px/1 var(--v2-font-display);text-transform:uppercase;letter-spacing:0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;}
-.design-v2 .chat-page-title p{font:400 11px/1.2 var(--v2-font-label);letter-spacing:0.1em;text-transform:uppercase;color:var(--v2-text-muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* The Agora's top bar: the group box alone (no season), a dot on it when
+   another group has unread messages; on a phone, back before it and the
+   search and mute buttons after it. */
+.design-v2 .ctx-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--v2-accent);}
+.design-v2 .topbar-left > .back.chat-mobile-only{margin:0 0 0 -8px;}
+.design-v2 .topbar-left > .chat-head-tools.chat-mobile-only{margin-left:auto;}
 @media(min-width:900px){
   .design-v2 .topbar.has-chat .chat-sep{display:block;margin:0 -4px 0 -2px;}
+  .design-v2 .chat-mobile-only{display:none !important;}
 }
 @media(max-width:899px){
   .design-v2 .topbar.has-chat{gap:8px;}
@@ -456,7 +459,7 @@ html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
   .design-v2 .topbar.has-chat .ctx-pair{gap:6px;}
   .design-v2 .topbar.has-chat .ctx{padding:0 10px;}
   .design-v2 .chat-web-only{display:none !important;}
-  .design-v2 .topbar-chat-mobile{display:flex;align-items:center;gap:4px;min-width:0;flex:1;margin-left:-8px;}
+  .design-v2 .ctx-pair.is-chat{flex:0 1 auto;}
 }
 @media(max-width:399px){
   .design-v2 .topbar.has-chat .ctx-name .season-full{display:none;}

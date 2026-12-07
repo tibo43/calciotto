@@ -12,44 +12,40 @@
               <h1 class="page-title">{{ v2Context.pageTitle }}</h1>
             </template>
             <template v-else>
-            <!-- The chat page on a phone: a page header (back, group name,
-                 « Group chat »), with no selects and no tab bar. -->
-            <div v-if="isChatRoute" class="topbar-chat-mobile">
-              <a class="back" href="/" :aria-label="$t('common.back')" @click.prevent="leaveChat">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>
-              </a>
-              <div class="chat-page-title">
-                <ChatGroupPicker :groups="v2Context.groups || []" :group-id="v2Context.groupId || ''"
-                  :unread="chatUnread.groups" @pick="onChatGroup" />
-                <p>{{ v2Context.chatSub }}</p>
-              </div>
-              <ChatHeaderTools v-if="v2Context.chatTools" :muted="v2Context.chatTools.muted"
-                :disabled="v2Context.chatTools.disabled" @search="v2Context.chatTools.onSearch()"
-                @mute="v2Context.chatTools.onMute()" />
-            </div>
+            <!-- The Agora on a phone: back instead of the logo, the same
+                 group box as every page (no season), then search and mute;
+                 no tab bar. -->
+            <a v-if="isChatRoute" class="back chat-mobile-only" href="/" :aria-label="$t('common.back')" @click.prevent="leaveChat">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>
+            </a>
             <router-link class="brand" :class="{ 'chat-web-only': isChatRoute }" to="/" :aria-label="$t('nav.home')">
               <img class="brand-mark brand-mark-dark" src="/icons/v2/header-symbole-sombre.png" width="40" height="40" alt="">
               <img class="brand-mark brand-mark-light" src="/icons/v2/header-symbole-clair.png" width="40" height="40" alt="">
             </router-link>
-            <div v-if="isAuthenticatedRoute && !v2Context.hide" class="ctx-pair" :class="{ 'chat-web-only': isChatRoute }" :aria-label="$t('context.label')">
+            <div v-if="isAuthenticatedRoute && !v2Context.hide" class="ctx-pair" :class="{ 'is-chat': isChatRoute }" :aria-label="$t('context.label')">
               <button ref="ctxGroup" class="ctx" type="button" aria-haspopup="true" :aria-expanded="String(ctxOpen === 'group')"
-                :aria-label="`${$t('context.group')}: ${v2GroupLabel}`" @click="toggleCtx('group')">
+                :aria-label="ctxGroupAriaLabel" @click="toggleCtx('group')">
                 <span class="ctx-name" aria-hidden="true">{{ v2GroupLabel }}</span>
+                <span v-if="isChatRoute && otherGroupsUnread.count" class="ctx-dot" aria-hidden="true"></span>
                 <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
               </button>
-              <button ref="ctxSeason" class="ctx" :class="{ 'is-disabled': !v2HasSeasons }" type="button" :disabled="!v2HasSeasons"
+              <button v-if="!isChatRoute" ref="ctxSeason" class="ctx" :class="{ 'is-disabled': !v2HasSeasons }" type="button" :disabled="!v2HasSeasons"
                 aria-haspopup="true" :aria-expanded="String(ctxOpen === 'season')"
                 :aria-label="`${$t('context.season')}: ${v2SeasonLabel}`" @click="toggleCtx('season')">
                 <span v-if="showChatLink && v2SeasonShort !== v2SeasonLabel" class="ctx-name" aria-hidden="true"><span class="season-full">{{ v2SeasonLabel }}</span><span class="season-short">{{ v2SeasonShort }}</span></span>
                 <span v-else class="ctx-name" aria-hidden="true">{{ v2SeasonLabel }}</span>
                 <svg v-if="v2HasSeasons" class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>
               </button>
-              <!-- The same drop-down list as the Agora's group picker. -->
+              <!-- The app's one drop-down list; in the Agora each group
+                   carries its unread messages. -->
               <PickList v-if="ctxOpen === 'group'" :items="ctxGroupItems" :current="v2Context.groupId" :label="$t('context.group')"
                 :anchor="$refs.ctxGroup" @pick="pickCtx('group', $event)" @close="ctxOpen = ''" />
               <PickList v-if="ctxOpen === 'season'" :items="ctxSeasonItems" :current="v2Context.season" :label="$t('context.season')"
                 :anchor="$refs.ctxSeason" align="right" @pick="pickCtx('season', $event)" @close="ctxOpen = ''" />
             </div>
+            <ChatHeaderTools v-if="isChatRoute && v2Context.chatTools" class="chat-mobile-only" :muted="v2Context.chatTools.muted"
+              :disabled="v2Context.chatTools.disabled" @search="v2Context.chatTools.onSearch()"
+              @mute="v2Context.chatTools.onMute()" />
             </template>
           </div>
           <GearLink v-if="v2Context.pageTitle && v2Context.pageAction" class="btn btn-ghost hero-manage page-action"
@@ -92,11 +88,10 @@ import PlayerGuide from '@/components/PlayerGuide.vue';
 import { messageKey, showText } from '@/i18n';
 import GearLink from '@/components/v2/GearLink.vue';
 import ChatLink from '@/components/v2/ChatLink.vue';
-import ChatGroupPicker from '@/components/v2/ChatGroupPicker.vue';
 import PickList from '@/components/v2/PickList.vue';
 import ChatHeaderTools from '@/components/v2/ChatHeaderTools.vue';
 import { hasChatFeature, shortSeason } from '@/services/chatThread';
-import { chatUnread, refreshChatUnread, resetChatUnread, unreadTotal } from '@/services/chatUnread';
+import { UNREAD_CAP, chatUnread, refreshChatUnread, resetChatUnread, unreadBadgeText, unreadTotal } from '@/services/chatUnread';
 import LocaleSaveErrorToast from '@/components/LocaleSaveErrorToast.vue';
 import { clearToken, completeGuide, getSessionKey, getToken, logoutSession } from '@/services/api';
 import { clearActiveGroupId, clearMyGroupsCache } from '@/services/activeGroup';
@@ -113,7 +108,7 @@ const PUBLIC_ROUTE_NAMES = PUBLIC_PAGES;
 
 export default {
   name: 'App',
-  components: { ChatGroupPicker, ChatHeaderTools, ChatLink, GearLink, LocaleSaveErrorToast, PickList, PlayerGuide },
+  components: { ChatHeaderTools, ChatLink, GearLink, LocaleSaveErrorToast, PickList, PlayerGuide },
   provide() {
     return {
       v2Context: this.v2Context,
@@ -126,7 +121,7 @@ export default {
       guideMode: null,
       savingGuide: false,
       guideError: '',
-      v2Context: { label: '', confirming: false, pickingCsc: false, hide: false, pageTitle: '', backTo: '', pageAction: null, groups: [], seasons: [], groupId: '', season: '', onGroup: null, onSeason: null, chatTitle: '', chatSub: '', chatTools: null },
+      v2Context: { label: '', confirming: false, pickingCsc: false, hide: false, pageTitle: '', backTo: '', pageAction: null, groups: [], seasons: [], groupId: '', season: '', onGroup: null, onSeason: null, chatTools: null },
       // The hidden `chat` feature: the header bubble and the /chat page.
       chatEnabled: false,
       chatUnread,
@@ -159,7 +154,25 @@ export default {
       return this.$route.name === 'Chat';
     },
     ctxGroupItems() {
-      return (this.v2Context.groups || []).map((group) => ({ id: group.id, label: group.name }));
+      return (this.v2Context.groups || []).map((group) => {
+        const item = { id: group.id, label: group.name };
+        // In the Agora, the other groups' unread messages (the one on
+        // screen is being read).
+        const unread = this.isChatRoute && group.id !== this.v2Context.groupId ? this.chatUnread.groups[group.id] : null;
+        if (!unread || !unread.count) return item;
+        item.badge = unreadBadgeText(unread);
+        item.ariaLabel = unread.capped
+          ? this.$t('chat.groupUnreadMore', { name: group.name, n: UNREAD_CAP })
+          : this.$t('chat.groupUnread', { name: group.name, n: unread.count }, unread.count);
+        return item;
+      });
+    },
+    otherGroupsUnread() {
+      return unreadTotal(this.chatUnread.groups, this.v2Context.groupId);
+    },
+    ctxGroupAriaLabel() {
+      const base = `${this.$t('context.group')}: ${this.v2GroupLabel}`;
+      return this.isChatRoute && this.otherGroupsUnread.count ? this.$t('chat.otherGroupsUnread', { name: base }) : base;
     },
     ctxSeasonItems() {
       return (this.v2Context.seasons || []).map((season) => ({ id: season, label: season }));
@@ -246,9 +259,6 @@ export default {
       } else if (value !== this.v2Context.season && this.v2Context.onSeason) {
         this.v2Context.onSeason(value);
       }
-    },
-    onChatGroup(groupId) {
-      if (this.v2Context.onGroup) this.v2Context.onGroup(groupId);
     },
     isAuthenticatedRouteName(name) {
       // A missing name is the router's start location, before the real
