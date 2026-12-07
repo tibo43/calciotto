@@ -780,7 +780,6 @@
   "apiError": {
     "add_player_failed": "Der Spieler konnte nicht hinzugefügt werden.",
     "admin_required": "Du musst Admin dieser Gruppe sein.",
-    "agoranking_not_enabled": "Das Agoranking ist für dieses Konto nicht aktiviert.",
     "already_member": "Dieser Spieler ist bereits Mitglied dieser Gruppe.",
     "already_registered": "Dieser Spieler ist bereits für dieses Spiel angemeldet.",
     "body_too_large": "Die Anfrage ist zu groß.",
@@ -793,7 +792,6 @@
     "chat_message_required": "Die Nachricht darf nicht leer sein.",
     "chat_message_too_long": "Die Nachricht darf höchstens {max} Zeichen lang sein.",
     "chat_not_author": "Nur der Verfasser kann diese Nachricht bearbeiten.",
-    "chat_not_enabled": "Der Chat ist für dieses Konto nicht aktiviert.",
     "chat_reply_not_found": "Die Nachricht, auf die du antwortest, ist nicht mehr in diesem Chat.",
     "chat_search_too_long": "Eine Suche darf höchstens {max} Zeichen lang sein.",
     "chat_search_too_short": "Eine Suche braucht mindestens {min} Zeichen.",

@@ -37,7 +37,7 @@ func (e *chatPushEnv) chatMember(t *testing.T, name string, withChat bool) (uuid
 	return id, endpoint
 }
 
-// A message notifies every other member with the chat feature, once per
+// A message notifies every other member, once per
 // device, under one tag per group; a mention or a reply is a chat_mention
 // and goes through a mute, a plain message does not; whoever has the chat
 // open gets nothing.
@@ -46,20 +46,20 @@ func TestChatNotifications_Integration_Messages(t *testing.T) {
 	alice, aliceDevice := e.chatMember(t, "Alice", true)
 	bob, bobDevice := e.chatMember(t, "Bob", true)
 	carol, carolDevice := e.chatMember(t, "Carol", true)
-	_, noFeatureDevice := e.chatMember(t, "NoFeature", false)
+	_, noRowDevice := e.chatMember(t, "NoRow", false)
 
 	first, err := e.chat.Post(e.groupID, alice, services.ChatPostInput{Text: "Who's in on Sunday?"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, device := range map[string]string{"bob": bobDevice, "carol": carolDevice} {
+	for name, device := range map[string]string{"bob": bobDevice, "carol": carolDevice, "a member with no player_features row (the chat is launched)": noRowDevice} {
 		sent := e.sender.sent[device]
 		if len(sent) != 1 || sent[0].Type != services.PushTypeChatMessage || sent[0].Text != "Who's in on Sunday?" || sent[0].Tag != "chat-"+e.groupID.String() {
 			t.Errorf("%s received %+v, want one chat_message with the text", name, sent)
 		}
 	}
-	if len(e.sender.sent[aliceDevice]) != 0 || len(e.sender.sent[noFeatureDevice]) != 0 {
-		t.Errorf("the author or a member without the feature was notified: %+v / %+v", e.sender.sent[aliceDevice], e.sender.sent[noFeatureDevice])
+	if len(e.sender.sent[aliceDevice]) != 0 {
+		t.Errorf("the author was notified: %+v", e.sender.sent[aliceDevice])
 	}
 
 	e.sender.reset()

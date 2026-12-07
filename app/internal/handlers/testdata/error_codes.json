@@ -1,7 +1,6 @@
 {
   "add_player_failed": "unable to add the player",
   "admin_required": "not an admin of this group",
-  "agoranking_not_enabled": "the Agoranking is not enabled for this account",
   "already_member": "player is already a member of this group",
   "already_registered": "player is already registered for this match",
   "body_too_large": "request body is too large",
@@ -17,7 +16,6 @@
   "chat_message_required": "message text is required",
   "chat_message_too_long": "message must be at most {max} characters long",
   "chat_not_author": "only the author can edit this message",
-  "chat_not_enabled": "the chat is not enabled for this account",
   "chat_reply_not_found": "the message replied to is not in this chat",
   "chat_search_too_long": "a search is at most {max} characters long",
   "chat_search_too_short": "a search needs at least {min} characters",

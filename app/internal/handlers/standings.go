@@ -3,7 +3,6 @@ package handlers
 import (
 	"net/http"
 
-	"app/internal/models"
 	"app/internal/services"
 
 	"github.com/gin-gonic/gin"
@@ -93,23 +92,8 @@ func (h *StandingsHandler) GetPredictionStandings(c *gin.Context) {
 
 // GetAgoranking returns the resolved group's Agoranking (points per match,
 // weighted by matches played), following the same shape as the handlers
-// above. It is a hidden feature: a caller without it gets a 403, like a
-// passkey route without the passkeys feature.
+// above. Open to every member (models.FeatureAgoranking is launched).
 func (h *StandingsHandler) GetAgoranking(c *gin.Context) {
-	playerID, ok := playerIDFromContext(c)
-	if !ok {
-		c.JSON(http.StatusUnauthorized, messageBody("unauthorized"))
-		return
-	}
-	enabled, err := h.Service.PlayerService.HasFeature(playerID, models.FeatureAgoranking)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, errorBody(err))
-		return
-	}
-	if !enabled {
-		c.JSON(http.StatusForbidden, messageBody("the Agoranking is not enabled for this account"))
-		return
-	}
 	groupID, ok := resolveGroupID(c, h.MembershipService)
 	if !ok {
 		return

@@ -132,8 +132,8 @@ func (s *NotificationService) chatReactionAdded(groupID uuid.UUID, entry models.
 	return nil
 }
 
-// chatRecipients keeps the players who have the chat feature (launched, or
-// their own player_features row) and are not watching it live.
+// chatRecipients keeps the players who are not watching the chat live.
+// The chat is open to every member (models.FeatureChat is launched).
 func (s *NotificationService) chatRecipients(candidates, online []uuid.UUID) ([]uuid.UUID, error) {
 	offline := make([]uuid.UUID, 0, len(candidates))
 	for _, id := range candidates {
@@ -141,12 +141,5 @@ func (s *NotificationService) chatRecipients(candidates, online []uuid.UUID) ([]
 			offline = append(offline, id)
 		}
 	}
-	if len(offline) == 0 || slices.Contains(models.LaunchedFeatures, models.FeatureChat) {
-		return offline, nil
-	}
-	var enabled []uuid.UUID
-	err := s.DB.Model(&models.PlayerFeature{}).
-		Where("feature = ? AND player_id IN ?", models.FeatureChat, offline).
-		Pluck("player_id", &enabled).Error
-	return enabled, err
+	return offline, nil
 }

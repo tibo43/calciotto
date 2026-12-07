@@ -38,12 +38,11 @@ describe('apiError messages', () => {
     });
   });
 
-  it('keeps MVP and Agoranking as the English words', () => {
+  it('keeps MVP as the English word', () => {
     for (const language of ['fr', 'it', 'de', 'es']) {
       for (const code of ['cannot_vote_for_self', 'voter_not_on_roster', 'voting_closed']) {
         expect(messages[language].apiError[code], `${language} ${code}`).toContain('MVP');
       }
-      expect(messages[language].apiError.agoranking_not_enabled).toContain('Agoranking');
     }
   });
 });

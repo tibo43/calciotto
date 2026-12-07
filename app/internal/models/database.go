@@ -107,19 +107,19 @@ const FeatureDesignV2 = "design-v2"
 // players with a row get it.
 const FeaturePasskeys = "passkeys"
 
-// FeatureAgoranking shows the Agoranking tab in Rankings and opens
-// GET /standings/agoranking. Still hidden: only players with a row see it.
+// FeatureAgoranking showed the Agoranking tab in Rankings while it was
+// hidden. Launched (see LaunchedFeatures): the route no longer checks it.
 const FeatureAgoranking = "agoranking"
 
-// FeatureChat opens the group chat (GET/POST /groups/:id/chat/messages and
-// GET /groups/:id/chat/stream). Still hidden: only players with a row get it.
+// FeatureChat opened the group chat (the Agora) while it was hidden.
+// Launched (see LaunchedFeatures): the routes no longer check it.
 const FeatureChat = "chat"
 
 // LaunchedFeatures started as hidden features and are now on for every
 // player, row or no row. GET /players/me/features still lists them, so the
 // frontend's checks keep working unchanged, and the rows written while they
 // were hidden are simply redundant. To launch another feature, add it here.
-var LaunchedFeatures = []string{FeatureDesignV2, FeaturePWAInstall, FeaturePushNotifications}
+var LaunchedFeatures = []string{FeatureDesignV2, FeaturePWAInstall, FeaturePushNotifications, FeatureAgoranking, FeatureChat}
 
 // PushSubscription is one device a player receives push notifications on,
 // as the browser's PushManager hands it over: the push service's endpoint
