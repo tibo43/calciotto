@@ -461,6 +461,12 @@ jobs:
           # (temporarily) to push a deliberate load test past that ceiling
           # and see the backend's real response time under concurrent load.
           VUE_APP_API_TIMEOUT_MS: ${{ vars.VUE_APP_API_TIMEOUT_MS }}
+          # Optional — the GIPHY key of the chat's GIF search
+          # (src/services/giphy.js). Read from the secret, or from a variable
+          # of the same name: it ends up in the bundle either way, since GIPHY
+          # is called from the browser, so a secret only keeps it out of the
+          # logs. Unset, the GIF button and the /gif shortcut are hidden.
+          VUE_APP_GIPHY_API_KEY: ${{ secrets.VUE_APP_GIPHY_API_KEY || vars.VUE_APP_GIPHY_API_KEY }}
         run: |
           set -euo pipefail
 
@@ -487,6 +493,11 @@ jobs:
 
           if [ -n "$VUE_APP_API_TIMEOUT_MS" ]; then
             printf '\nVUE_APP_API_TIMEOUT_MS=%s\n' "$VUE_APP_API_TIMEOUT_MS" >> .vercel/.env.production.local
+          fi
+          if [ -n "$VUE_APP_GIPHY_API_KEY" ]; then
+            printf '\nVUE_APP_GIPHY_API_KEY=%s\n' "$VUE_APP_GIPHY_API_KEY" >> .vercel/.env.production.local
+          else
+            echo "::warning::VUE_APP_GIPHY_API_KEY is not set: the chat's GIFs are hidden."
           fi
 
           # vercel.json is static: the CSP's connect-src, the /api/auth proxy

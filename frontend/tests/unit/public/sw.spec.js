@@ -150,6 +150,13 @@ describe('buildNotification', () => {
     expect(buildNotification({ type: 'chat_message', text: 'hi' }).title).toBe('Agora');
   });
 
+  it('reads a GIF as "GIF" in every chat notification', () => {
+    expect(buildNotification({ type: 'chat_message', groupName: 'Calciotto', playerName: 'Luca', gif: true }).body).toBe('Luca: GIF');
+    expect(buildNotification({ type: 'chat_mention', reply: true, playerName: 'Luca', gif: true }).body).toBe('GIF');
+    expect(buildNotification({ type: 'chat_reaction', groupName: 'Calciotto', playerName: 'Luca', gif: true }).body).toBe('Calciotto: GIF');
+    expect(buildNotification({ type: 'chat_message', playerName: 'Luca', gif: true }, 'fr').body).toBe('Luca\u00a0: GIF');
+  });
+
   it('names who joined which group for an admin', () => {
     const notification = buildNotification({ type: 'member_joined', playerName: 'Sam', groupName: 'Thursday Football' });
     expect(notification.title).toBe('Sam joined Thursday Football');

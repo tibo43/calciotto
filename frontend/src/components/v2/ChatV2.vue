@@ -32,7 +32,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5zM12 14v6" /></svg>
         <span class="chat-pin-body">
           <b>{{ $t('chat.pinned') }}<template v-if="pinned.length > 1"> · {{ $t('chat.pinnedCount', { i: formatNumber(pinPosition), n: formatNumber(pinned.length) }) }}</template></b>
-          <span>{{ currentPin.text }}</span>
+          <span>{{ currentPin.gif ? $t('chat.gif.label') : currentPin.text }}</span>
         </span>
       </button>
 
@@ -88,7 +88,7 @@
 
       <ChatComposer ref="composer" v-model="draft" :disabled="loading || failed" :sendable="sendable" :max-length="maxLength"
         :context="composerContext" :members="members" :my-id="myId" @submit="submit" @cancel-context="cancelContext"
-        @typing="onDraftTyping">
+        @typing="onDraftTyping" @gif="sendGif">
         <template #above>
           <!-- Inside the sticky composer so that, from 900px, it can sit at the
                bottom right of the card instead of the viewport. -->
@@ -509,7 +509,9 @@ export default {
       if (entry.author_id === this.myId) {
         // My own message, delivered before its POST answered: it confirms
         // the oldest pending one with the same text.
-        const index = this.pending.findIndex((item) => item.status === 'sending' && item.text.trim() === entry.text);
+        const gifId = entry.gif ? entry.gif.id : '';
+        const index = this.pending.findIndex((item) => item.status === 'sending' && item.text.trim() === entry.text
+          && (item.gif ? item.gif.id : '') === gifId);
         if (index >= 0) this.pending.splice(index, 1);
       }
       this.messages = messages;
@@ -863,19 +865,31 @@ export default {
       // Writing from a window opened by a jump brings the latest back first.
       if (this.hasNewer) this.reloadLatest();
       const text = this.draft.trim();
+      this.queueMessage({ text, mentions: mentionsInText(text, this.members) });
+      this.draft = '';
+    },
+    // A GIF picked in the composer goes out at once, as a message of its
+    // own (replying to the message being replied to, if any); the draft
+    // stays as it was.
+    sendGif(gif) {
+      if (this.loading || this.failed || !gif || !gif.id) return;
+      if (this.hasNewer) this.reloadLatest();
+      this.queueMessage({ text: '', mentions: [], gif: { id: gif.id, width: gif.width, height: gif.height, title: gif.title } });
+    },
+    queueMessage({ text, mentions, gif = null }) {
       const reply = this.composerContext && this.composerContext.type === 'reply' ? this.composerContext.message : null;
       const item = {
         localId: `local-${nextLocalId++}`,
         text,
+        gif,
         created_at: new Date().toISOString(),
         status: 'sending',
         error: '',
         replyToId: reply ? reply.id : 0,
-        reply_to: reply ? { id: reply.id, author_id: reply.author_id, author_name: reply.author_name, text: reply.text, deleted: false } : null,
-        mentions: mentionsInText(text, this.members),
+        reply_to: reply ? { id: reply.id, author_id: reply.author_id, author_name: reply.author_name, text: reply.text, gif: Boolean(reply.gif), deleted: false } : null,
+        mentions,
       };
       this.pending.push(item);
-      this.draft = '';
       this.composerContext = null;
       nextTick(() => this.scrollToBottom(false));
       this.enqueue(item);
@@ -900,7 +914,9 @@ export default {
     async send(item) {
       if (!this.pending.includes(item)) return;
       try {
-        const entry = await postChatMessage(this.groupId, item.text, { replyToId: item.replyToId, mentions: item.mentions });
+        const entry = await postChatMessage(this.groupId, item.text, item.gif
+          ? { replyToId: item.replyToId, mentions: item.mentions, gif: item.gif }
+          : { replyToId: item.replyToId, mentions: item.mentions });
         const index = this.pending.indexOf(item);
         if (index >= 0) this.pending.splice(index, 1);
         if (entry && entry.id && !this.hasNewer) this.messages = mergeMessages(this.messages, [entry]);

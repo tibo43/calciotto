@@ -388,3 +388,25 @@ describe('ChatMessage quick actions', () => {
     });
   });
 });
+
+describe('ChatMessage GIF', () => {
+  it('shows a GIF from its GIPHY id, at most 220 px wide, with its title as the alt text', () => {
+    const wrapper = mountMessage({ message: message({ text: '', gif: { id: 'abc123', width: 400, height: 300, title: 'Goal celebration' } }) });
+    const img = wrapper.get('.chat-bubble.is-gif .chat-gif img');
+    expect(img.attributes('src')).toBe('https://media.giphy.com/media/abc123/200w.webp');
+    expect(img.attributes('width')).toBe('220');
+    expect(img.attributes('height')).toBe('165');
+    expect(img.attributes('alt')).toBe('GIF: Goal celebration');
+    expect(wrapper.find('.chat-text').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it('shows no image for a deleted GIF, and quotes a GIF reply as "GIF"', () => {
+    const deleted = mountMessage({ message: message({ text: '', gif: null, deleted_at: '2026-12-04T11:00:00Z', deleted_by: 'marco' }) });
+    expect(deleted.find('.chat-gif').exists()).toBe(false);
+    deleted.unmount();
+    const reply = mountMessage({ message: message({ reply_to: { id: 3, author_id: 'luca', author_name: 'Luca', text: '', gif: true, deleted: false } }) });
+    expect(reply.get('.chat-quote span').text()).toBe('GIF');
+    reply.unmount();
+  });
+});

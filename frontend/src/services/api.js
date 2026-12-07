@@ -1005,8 +1005,10 @@ export const getChatMessages = async (groupId, cursor) => {
 
 // options: replyToId (the message replied to), mentions (player ids of the
 // members written as "@Name" in the text). Both are sent only when set.
-export const postChatMessage = async (groupId, text, { replyToId, mentions } = {}) => {
+// `gif` ({ id, width, height, title }, from GIPHY) sends a GIF; text is then ''.
+export const postChatMessage = async (groupId, text, { replyToId, mentions, gif } = {}) => {
   const body = { text };
+  if (gif) body.gif = gif;
   if (replyToId) body.reply_to_id = replyToId;
   if (Array.isArray(mentions) && mentions.length) body.mentions = mentions;
   const response = await api.post(`/groups/${groupId}/chat/messages`, body);

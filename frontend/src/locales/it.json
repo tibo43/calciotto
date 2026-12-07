@@ -763,7 +763,19 @@
     "pinnedCount": "{i} di {n}",
     "actionError": "Impossibile aggiornare il messaggio.",
     "jumpError": "Impossibile trovare questo messaggio.",
-    "someone": "Qualcuno"
+    "someone": "Qualcuno",
+    "gif": {
+      "label": "GIF",
+      "title": "GIF",
+      "open": "Invia una GIF",
+      "search": "Cerca su GIPHY",
+      "slashHint": "Scrivi cosa cerchi dopo /gif",
+      "slashResults": "GIF per «{query}» · Invio manda la prima",
+      "empty": "Nessuna GIF trovata.",
+      "error": "Le GIF non sono disponibili al momento. Riprova più tardi.",
+      "more": "Altre GIF",
+      "credit": "Powered by GIPHY"
+    }
   },
   "apiError": {
     "add_player_failed": "Impossibile aggiungere il giocatore.",
@@ -866,7 +878,10 @@
     "group_creation_failed": "Impossibile creare il gruppo.",
     "join_group_failed": "Impossibile entrare nel gruppo.",
     "password_too_long": "La password può avere al massimo {max} caratteri.",
-    "password_too_many_special_characters": "La password contiene troppe emoji o caratteri speciali."
+    "password_too_many_special_characters": "La password contiene troppe emoji o caratteri speciali.",
+    "chat_invalid_gif": "Questa GIF non può essere inviata.",
+    "chat_gif_with_text": "Una GIF si invia da sola, senza testo.",
+    "chat_gif_not_editable": "Una GIF non si può modificare. Eliminala e inviane un’altra."
   },
   "groupForm": {
     "name": "Nome del gruppo",

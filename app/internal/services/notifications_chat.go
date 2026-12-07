@@ -74,6 +74,7 @@ func (s *NotificationService) chatMessagePosted(groupID uuid.UUID, entry models.
 		GroupName:  s.groupName(groupID),
 		PlayerName: entry.AuthorName,
 		Text:       truncateRunes(entry.Text, chatPushPreviewLength),
+		Gif:        entry.Gif != nil,
 	}
 	messages := map[uuid.UUID]PushMessage{}
 	for _, id := range recipients {
@@ -126,6 +127,7 @@ func (s *NotificationService) chatReactionAdded(groupID uuid.UUID, entry models.
 		GroupName:  s.groupName(groupID),
 		PlayerName: reactor.Name,
 		Text:       truncateRunes(entry.Text, chatPushPreviewLength),
+		Gif:        entry.Gif != nil,
 	}))
 	return nil
 }

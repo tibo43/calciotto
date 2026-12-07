@@ -469,6 +469,7 @@ type ChatMessageEntry struct {
 	PinnedAt   *time.Time          `json:"pinned_at,omitempty"`
 	PinnedBy   *uuid.UUID          `json:"pinned_by,omitempty"`
 	Mentions   UUIDList            `json:"mentions"`
+	Gif        *ChatGif            `json:"gif,omitempty"`
 	ReplyTo    *ChatReplyPreview   `json:"reply_to,omitempty"`
 	Reactions  []ChatReactionGroup `json:"reactions"`
 }
@@ -483,7 +484,9 @@ type ChatReplyPreview struct {
 	AuthorID   uuid.UUID `json:"author_id"`
 	AuthorName string    `json:"author_name"`
 	Text       string    `json:"text"`
-	Deleted    bool      `json:"deleted"`
+	// Gif: the original is a GIF (Text is then empty).
+	Gif     bool `json:"gif,omitempty"`
+	Deleted bool `json:"deleted"`
 }
 
 // ChatReplyPreviewLength is how much of the original a reply quotes, in runes.

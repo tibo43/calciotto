@@ -158,12 +158,15 @@ type PushSubscription struct {
 // so a deleted account (anonymized, never removed) shows as "Deleted
 // account" on every message it ever posted, the same as in match history.
 type ChatMessage struct {
-	ID        int64        `gorm:"primaryKey;autoIncrement;index:idx_chat_messages_group_id,priority:2" json:"id"`
-	GroupID   uuid.UUID    `gorm:"type:uuid;not null;index:idx_chat_messages_group_id,priority:1;index:idx_chat_messages_group_revision,priority:1" json:"group_id"`
-	AuthorID  uuid.UUID    `gorm:"type:uuid;not null" json:"author_id"`
-	Text      string       `gorm:"type:text;not null" json:"text"`
-	ReplyToID *int64       `json:"reply_to_id,omitempty"`
-	Mentions  UUIDList     `gorm:"type:jsonb;not null;default:'[]'" json:"mentions"`
+	ID        int64     `gorm:"primaryKey;autoIncrement;index:idx_chat_messages_group_id,priority:2" json:"id"`
+	GroupID   uuid.UUID `gorm:"type:uuid;not null;index:idx_chat_messages_group_id,priority:1;index:idx_chat_messages_group_revision,priority:1" json:"group_id"`
+	AuthorID  uuid.UUID `gorm:"type:uuid;not null" json:"author_id"`
+	Text      string    `gorm:"type:text;not null" json:"text"`
+	ReplyToID *int64    `json:"reply_to_id,omitempty"`
+	Mentions  UUIDList  `gorm:"type:jsonb;not null;default:'[]'" json:"mentions"`
+	// Gif is set on a message that is a GIF (its Text is then empty), NULL
+	// otherwise. Cleared when the message is deleted.
+	Gif       *ChatGif     `gorm:"type:jsonb" json:"gif,omitempty"`
 	Revision  int64        `gorm:"not null;default:0;index:idx_chat_messages_group_revision,priority:2" json:"revision"`
 	EditedAt  *time.Time   `json:"edited_at,omitempty"`
 	DeletedAt *time.Time   `json:"deleted_at,omitempty"`

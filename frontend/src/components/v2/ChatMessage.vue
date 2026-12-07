@@ -7,12 +7,17 @@
     <span v-if="swipeIcon" class="chat-swipe-icon" :class="{ 'is-armed': armed }" :style="swipeIconStyle" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 14.5L4.5 9.5l5-5" /><path d="M4.5 9.5H14a6 6 0 0 1 6 6v3" /></svg>
     </span>
-    <div ref="bubble" class="chat-bubble" :class="{ 'is-first': first, 'is-last': last }">
+    <div ref="bubble" class="chat-bubble" :class="{ 'is-first': first, 'is-last': last, 'is-gif': gifSrc }">
       <button v-if="message.reply_to" class="chat-quote" type="button" @click.stop="$emit('jump', message.reply_to.id)">
         <b>{{ quoteAuthor }}</b>
-        <span>{{ message.reply_to.deleted ? $t('chat.deletedMessage') : message.reply_to.text }}</span>
+        <span>{{ message.reply_to.deleted ? $t('chat.deletedMessage') : (message.reply_to.gif ? $t('chat.gif.label') : message.reply_to.text) }}</span>
       </button>
-      <p class="chat-text"><span class="sr-only">{{ srAuthor }}: </span><em v-if="deleted" class="chat-deleted">{{ deletedLabel }}</em><template v-else v-for="(part, index) in parts" :key="index"><span v-if="part.type === 'mention'" class="chat-mention" :class="{ 'is-me': part.playerId === myId }">{{ part.text }}</span><a v-else-if="part.type === 'link'" class="chat-link-out" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a><template v-else>{{ part.text }}</template></template><span v-if="edited" class="chat-edited">{{ $t('chat.edited') }}</span></p>
+      <figure v-if="gifSrc" class="chat-gif">
+        <img :src="gifSrc" :width="gifSize.width" :height="gifSize.height" :alt="gifAlt" loading="lazy" referrerpolicy="no-referrer"
+          draggable="false">
+        <figcaption class="sr-only">{{ srAuthor }}</figcaption>
+      </figure>
+      <p v-else class="chat-text"><span class="sr-only">{{ srAuthor }}: </span><em v-if="deleted" class="chat-deleted">{{ deletedLabel }}</em><template v-else v-for="(part, index) in parts" :key="index"><span v-if="part.type === 'mention'" class="chat-mention" :class="{ 'is-me': part.playerId === myId }">{{ part.text }}</span><a v-else-if="part.type === 'link'" class="chat-link-out" :href="part.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ part.text }}</a><template v-else>{{ part.text }}</template></template><span v-if="edited" class="chat-edited">{{ $t('chat.edited') }}</span></p>
     </div>
     <ChatQuickBar v-if="quickOpen && actionable" ref="quick" :message="message" :my-id="myId" :variant="quickVariant"
       :anchor="bubbleEl()" :focus="quickFocus" :nonce="quickNonce" @react="(reaction) => $emit('react', message, reaction)"
@@ -48,6 +53,10 @@ import ChatReactionIcon from './ChatReactionIcon.vue';
 import { formatNumber } from '@/services/intl';
 import { isDeleted, isEdited, mentionsMe, messageParts, reactionSummary, isDeletedAccount } from '@/services/chatThread';
 import { reactionLabelKey } from '@/services/chatReactions';
+import { gifUrl } from '@/services/giphy';
+
+// A GIF is shown at most this wide, its height following.
+const GIF_MAX_WIDTH = 220;
 
 // A long press (450 ms) opens the quick bar on a phone (a plain tap does
 // nothing, so scrolling the thread never opens it by accident); dragging
@@ -119,6 +128,18 @@ export default {
     },
     actionable() {
       return Boolean(this.message.id) && !this.deleted;
+    },
+    gifSrc() {
+      return !this.deleted && this.message.gif ? gifUrl(this.message.gif.id) : '';
+    },
+    gifSize() {
+      const { width, height } = this.message.gif;
+      const shown = Math.min(GIF_MAX_WIDTH, width);
+      return { width: shown, height: Math.max(1, Math.round((height * shown) / width)) };
+    },
+    gifAlt() {
+      const title = this.message.gif.title;
+      return title ? `${this.$t('chat.gif.label')}: ${title}` : this.$t('chat.gif.label');
     },
     parts() {
       return messageParts(this.message.text, this.message.mentions, this.members);
@@ -277,6 +298,12 @@ export default {
 .design-v2 .chat-msg.is-swiping{transition:none;}
 .design-v2 .chat-group.is-mine .chat-msg{align-items:flex-end;}
 .design-v2 .chat-msg .chat-bubble{max-width:100%;}
+/* A GIF: the image fills the bubble but for a thin frame; the space is
+   reserved from the stored size, so the thread does not jump as it loads. */
+.design-v2 .chat-bubble.is-gif{padding:4px;}
+.design-v2 .chat-gif{margin:0;line-height:0;}
+.design-v2 .chat-gif img{display:block;max-width:100%;height:auto;border-radius:12px;background:var(--v2-surface-2);}
+.design-v2 .chat-bubble.is-gif .chat-quote{width:calc(100% - 8px);min-width:0;margin:4px 4px 6px;}
 .design-v2 .chat-text{margin:0;white-space:pre-wrap;}
 .design-v2 .chat-quote{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:calc(100% + 12px);min-width:min(240px, 60vw);margin:-3px -6px 8px;padding:6px 10px;border-left:3px solid var(--chat-accent-text);border-radius:6px;background:var(--v2-surface-2);color:var(--v2-text);text-align:left;font:400 13px/1.3 var(--v2-font-body);}
 .design-v2 .chat-group.is-mine .chat-quote{background:rgba(0,0,0,0.14);border-left-color:currentColor;color:inherit;}

@@ -112,6 +112,8 @@ type chatPostRequest struct {
 	Text      string      `json:"text"`
 	ReplyToID int64       `json:"reply_to_id"`
 	Mentions  []uuid.UUID `json:"mentions"`
+	// Gif makes the message a GIF picked from GIPHY; text must then be empty.
+	Gif *models.ChatGif `json:"gif"`
 }
 
 // Post answers POST /groups/:id/chat/messages with
@@ -128,7 +130,7 @@ func (h *ChatHandler) Post(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, messageBody("invalid request body"))
 		return
 	}
-	entry, err := h.Service.Post(groupID, playerID, services.ChatPostInput{Text: req.Text, ReplyToID: req.ReplyToID, Mentions: req.Mentions})
+	entry, err := h.Service.Post(groupID, playerID, services.ChatPostInput{Text: req.Text, ReplyToID: req.ReplyToID, Mentions: req.Mentions, Gif: req.Gif})
 	if err != nil {
 		h.respondError(c, err)
 		return
@@ -345,13 +347,14 @@ func (h *ChatHandler) respondError(c *gin.Context, err error) {
 	case errors.Is(err, services.ErrChatMessageRequired), errors.Is(err, services.ErrChatMessageTooLong),
 		errors.Is(err, services.ErrChatTooManyMentions), errors.Is(err, services.ErrChatReplyNotFound),
 		errors.Is(err, services.ErrChatUnknownReaction), errors.Is(err, services.ErrChatSearchTooShort),
-		errors.Is(err, services.ErrChatSearchTooLong):
+		errors.Is(err, services.ErrChatSearchTooLong), errors.Is(err, services.ErrChatInvalidGif),
+		errors.Is(err, services.ErrChatGifWithText):
 		c.JSON(http.StatusBadRequest, errorBody(err))
 	case errors.Is(err, services.ErrChatMessageNotFound):
 		c.JSON(http.StatusNotFound, errorBody(err))
 	case errors.Is(err, services.ErrChatNotAuthor), errors.Is(err, services.ErrChatDeleteNotAllowed):
 		c.JSON(http.StatusForbidden, errorBody(err))
-	case errors.Is(err, services.ErrChatMessageDeleted):
+	case errors.Is(err, services.ErrChatMessageDeleted), errors.Is(err, services.ErrChatGifNotEditable):
 		c.JSON(http.StatusConflict, errorBody(err))
 	default:
 		c.JSON(http.StatusInternalServerError, messageBody("the chat request failed"))

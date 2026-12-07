@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -62,7 +63,35 @@ var (
 	ErrChatUnknownReaction  = errors.New("unknown reaction")
 	ErrChatSearchTooShort   = fmt.Errorf("a search needs at least %d characters", ChatSearchMinLength)
 	ErrChatSearchTooLong    = fmt.Errorf("a search is at most %d characters long", ChatSearchMaxLength)
+	ErrChatInvalidGif       = errors.New("invalid GIF")
+	ErrChatGifWithText      = errors.New("a GIF is sent without text")
+	ErrChatGifNotEditable   = errors.New("a GIF cannot be edited")
 )
+
+// A GIF (models.ChatGif) is a GIPHY id, letters and digits only, shown at
+// most ChatGifMaxSide pixels on a side; its title is cut to
+// ChatGifTitleLength runes.
+const (
+	ChatGifMaxSide     = 2000
+	ChatGifTitleLength = 200
+)
+
+var chatGifID = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
+
+// validateChatGif checks a GIF and returns it with its title trimmed and
+// cut. Only the id reaches a URL (built by the frontend on GIPHY's media
+// host), which is why it is held to letters and digits.
+func validateChatGif(gif *models.ChatGif) (*models.ChatGif, error) {
+	if gif == nil {
+		return nil, nil
+	}
+	if !chatGifID.MatchString(gif.ID) || gif.Width < 1 || gif.Width > ChatGifMaxSide || gif.Height < 1 || gif.Height > ChatGifMaxSide {
+		return nil, ErrChatInvalidGif
+	}
+	clean := *gif
+	clean.Title = truncateRunes(strings.TrimSpace(gif.Title), ChatGifTitleLength)
+	return &clean, nil
+}
 
 // ChatNotifier is told about the chat events that may send a push. Both
 // calls return at once (the work runs in the background). online is who had
@@ -92,10 +121,14 @@ func NewChatService(db *gorm.DB, hub *ChatHub) *ChatService {
 // for none) and the members it mentions. The client writes "@Name" in the
 // text and sends the ids alongside, since names are neither unique nor
 // stable.
+//
+// Gif, when set, makes the message a GIF: it then carries no text and no
+// mentions.
 type ChatPostInput struct {
 	Text      string
 	ReplyToID int64
 	Mentions  []uuid.UUID
+	Gif       *models.ChatGif
 }
 
 // ChatEditInput is an edit: the new text and the new mentions, which
@@ -153,14 +186,27 @@ func (s *ChatService) memberMentions(groupID uuid.UUID, ids []uuid.UUID) (models
 // else in the services layer. Surrounding whitespace is trimmed; an empty
 // message, or one longer than ChatMaxMessageLength, is refused. A reply must
 // point to a message of the same group that is not deleted.
+//
+// A GIF message carries the GIF and nothing else: text alongside it is
+// refused, mentions are dropped.
 func (s *ChatService) Post(groupID, authorID uuid.UUID, input ChatPostInput) (models.ChatMessageEntry, error) {
-	text, err := validateChatText(input.Text)
+	gif, err := validateChatGif(input.Gif)
 	if err != nil {
 		return models.ChatMessageEntry{}, err
 	}
-	mentions, err := s.memberMentions(groupID, input.Mentions)
-	if err != nil {
-		return models.ChatMessageEntry{}, err
+	var text string
+	mentions := models.UUIDList{}
+	if gif != nil {
+		if strings.TrimSpace(input.Text) != "" {
+			return models.ChatMessageEntry{}, ErrChatGifWithText
+		}
+	} else {
+		if text, err = validateChatText(input.Text); err != nil {
+			return models.ChatMessageEntry{}, err
+		}
+		if mentions, err = s.memberMentions(groupID, input.Mentions); err != nil {
+			return models.ChatMessageEntry{}, err
+		}
 	}
 	var replyTo *int64
 	if input.ReplyToID != 0 {
@@ -180,9 +226,9 @@ func (s *ChatService) Post(groupID, authorID uuid.UUID, input ChatPostInput) (mo
 	defer s.writeMu.Unlock()
 	var id int64
 	err = s.DB.Raw(
-		`INSERT INTO chat_messages (group_id, author_id, text, reply_to_id, mentions, revision, created_at)
-		 VALUES (?, ?, ?, ?, ?, nextval('`+models.ChatMessageRevisionSequence+`'), ?) RETURNING id`,
-		groupID, authorID, text, replyTo, mentions, time.Now(),
+		`INSERT INTO chat_messages (group_id, author_id, text, reply_to_id, mentions, gif, revision, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, nextval('`+models.ChatMessageRevisionSequence+`'), ?) RETURNING id`,
+		groupID, authorID, text, replyTo, mentions, gif, time.Now(),
 	).Scan(&id).Error
 	if err != nil {
 		return models.ChatMessageEntry{}, err
@@ -222,6 +268,9 @@ func (s *ChatService) Edit(groupID, playerID uuid.UUID, messageID int64, input C
 	}
 	if message.AuthorID != playerID {
 		return models.ChatMessageEntry{}, ErrChatNotAuthor
+	}
+	if message.Gif != nil {
+		return models.ChatMessageEntry{}, ErrChatGifNotEditable
 	}
 	if message.Text == text && slices.Equal(message.Mentions, mentions) {
 		return s.entry(groupID, messageID)
@@ -263,6 +312,7 @@ func (s *ChatService) Delete(groupID, playerID uuid.UUID, messageID int64) (mode
 		return s.bump(tx, messageID, map[string]any{
 			"text":       "",
 			"mentions":   models.UUIDList{},
+			"gif":        gorm.Expr("NULL"),
 			"deleted_at": time.Now(),
 			"deleted_by": playerID,
 			"pinned_at":  nil,
@@ -558,18 +608,21 @@ type chatRow struct {
 	PinnedAt        *time.Time
 	PinnedBy        *uuid.UUID
 	Mentions        models.UUIDList
+	Gif             *models.ChatGif
 	ReplyToID       *int64
 	ReplyAuthorID   *uuid.UUID
 	ReplyAuthorName *string
 	ReplyText       *string
+	ReplyGif        bool
 	ReplyDeletedAt  *time.Time
 }
 
 func (s *ChatService) entries(groupID uuid.UUID) *gorm.DB {
 	return s.DB.Table("chat_messages AS m").
 		Select(`m.id, m.revision, m.author_id, p.name AS author_name, m.text, m.created_at,
-			m.edited_at, m.deleted_at, m.deleted_by, m.pinned_at, m.pinned_by, m.mentions, m.reply_to_id,
-			r.author_id AS reply_author_id, rp.name AS reply_author_name, r.text AS reply_text, r.deleted_at AS reply_deleted_at`).
+			m.edited_at, m.deleted_at, m.deleted_by, m.pinned_at, m.pinned_by, m.mentions, m.gif, m.reply_to_id,
+			r.author_id AS reply_author_id, rp.name AS reply_author_name, r.text AS reply_text,
+			(r.gif IS NOT NULL) AS reply_gif, r.deleted_at AS reply_deleted_at`).
 		Joins("JOIN players p ON p.id = m.author_id").
 		Joins("LEFT JOIN chat_messages r ON r.id = m.reply_to_id").
 		Joins("LEFT JOIN players rp ON rp.id = r.author_id").
@@ -600,6 +653,7 @@ func (s *ChatService) scan(query *gorm.DB) ([]models.ChatMessageEntry, error) {
 			PinnedAt:   row.PinnedAt,
 			PinnedBy:   row.PinnedBy,
 			Mentions:   row.Mentions,
+			Gif:        row.Gif,
 			Reactions:  []models.ChatReactionGroup{},
 		}
 		if entry.Mentions == nil {
@@ -607,6 +661,7 @@ func (s *ChatService) scan(query *gorm.DB) ([]models.ChatMessageEntry, error) {
 		}
 		if row.ReplyToID != nil && row.ReplyAuthorID != nil {
 			preview := &models.ChatReplyPreview{ID: *row.ReplyToID, AuthorID: *row.ReplyAuthorID, Deleted: row.ReplyDeletedAt != nil}
+			preview.Gif = row.ReplyGif && !preview.Deleted
 			if row.ReplyAuthorName != nil {
 				preview.AuthorName = *row.ReplyAuthorName
 			}

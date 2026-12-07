@@ -763,7 +763,19 @@
     "pinnedCount": "{i} de {n}",
     "actionError": "No se ha podido actualizar el mensaje.",
     "jumpError": "No se ha encontrado ese mensaje.",
-    "someone": "Alguien"
+    "someone": "Alguien",
+    "gif": {
+      "label": "GIF",
+      "title": "GIF",
+      "open": "Enviar un GIF",
+      "search": "Buscar en GIPHY",
+      "slashHint": "Escribe lo que buscas después de /gif",
+      "slashResults": "GIF para «{query}» · Intro envía el primero",
+      "empty": "No se ha encontrado ningún GIF.",
+      "error": "Los GIF no están disponibles ahora mismo. Inténtalo más tarde.",
+      "more": "Más GIF",
+      "credit": "Powered by GIPHY"
+    }
   },
   "apiError": {
     "add_player_failed": "No se pudo añadir al jugador.",
@@ -866,7 +878,10 @@
     "group_creation_failed": "No se pudo crear el grupo.",
     "join_group_failed": "No se pudo unir al grupo.",
     "password_too_long": "La contraseña puede tener como máximo {max} caracteres.",
-    "password_too_many_special_characters": "La contraseña tiene demasiados emojis o caracteres especiales."
+    "password_too_many_special_characters": "La contraseña tiene demasiados emojis o caracteres especiales.",
+    "chat_invalid_gif": "Este GIF no se puede enviar.",
+    "chat_gif_with_text": "Un GIF se envía solo, sin texto.",
+    "chat_gif_not_editable": "Un GIF no se puede editar. Bórralo y envía otro."
   },
   "groupForm": {
     "name": "Nombre del grupo",
