@@ -229,6 +229,11 @@ jobs:
 
       - name: Build
         working-directory: frontend
+        # A placeholder GIPHY key, so the chat's GIF button is built in; the
+        # tests stub GIPHY (tests/visual/fixtures/giphy.js). Same as the
+        # visual job in ci.yml.
+        env:
+          VUE_APP_GIPHY_API_KEY: visual-test-key
         run: npm run build
 
       - name: Prepare report directory
