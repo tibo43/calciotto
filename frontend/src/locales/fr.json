@@ -626,7 +626,11 @@
       "memberJoined": "Nouveau membre",
       "chatMessage": "Nouveaux messages",
       "chatMention": "Mentions et réponses",
-      "chatReaction": "Réactions à tes messages"
+      "chatReaction": "Réactions à tes messages",
+      "test": "Envoyer une notification de test",
+      "testHint": "Seulement à cet appareil, pour vérifier qu’il les reçoit.",
+      "testSent": "Test envoyé via {service} (HTTP {status}). Il devrait s’afficher dans quelques secondes.",
+      "testNoDevice": "Cet appareil n’a pas d’abonnement. Désactive puis réactive les notifications."
     },
     "appearance": {
       "title": "Apparence",
@@ -879,7 +883,12 @@
     "password_too_many_special_characters": "Le mot de passe contient trop d’emojis ou de caractères spéciaux.",
     "chat_invalid_gif": "Ce GIF ne peut pas être envoyé.",
     "chat_gif_with_text": "Un GIF s’envoie seul, sans texte.",
-    "chat_gif_not_editable": "Un GIF ne peut pas être modifié. Supprime-le et envoies-en un autre."
+    "chat_gif_not_editable": "Un GIF ne peut pas être modifié. Supprime-le et envoies-en un autre.",
+    "push_test_not_enabled": "Les notifications de test ne sont pas activées.",
+    "push_not_configured": "Les notifications ne sont pas configurées.",
+    "push_device_not_subscribed": "Cet appareil n’est pas abonné.",
+    "push_subscription_gone": "L’abonnement de cet appareil n’est plus valide.",
+    "push_test_failed": "Le service de notifications a refusé le test."
   },
   "groupForm": {
     "name": "Nom du groupe",

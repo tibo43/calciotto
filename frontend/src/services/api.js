@@ -786,6 +786,13 @@ export const savePushSubscription = async (subscription) => {
   return response.data;
 };
 
+// A test notification to the device subscribed with `endpoint` (hidden
+// feature push-test): { service, status } as the push service answered.
+export const sendPushTest = async (endpoint) => {
+  const response = await api.post('/players/me/push-test', { endpoint });
+  return response.data;
+};
+
 export const deletePushSubscription = async (endpoint) => {
   const response = await api.delete('/players/me/push-subscription', { data: { endpoint } });
   return response.data;

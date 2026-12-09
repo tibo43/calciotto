@@ -116,6 +116,10 @@
           <button class="switch" :class="{ 'is-on': pushOn }" type="button" role="switch" :disabled="!canTogglePush" :aria-checked="pushOn.toString()" :aria-label="$t('profile.notifications.device')" @click="togglePush"><span class="track"></span></button>
         </div>
         <p v-if="pushError" class="scope">{{ showText(pushError) }}</p>
+        <template v-if="canTestPush">
+          <button class="btn btn-ghost btn-block" type="button" :disabled="testingPush" @click="testPush">{{ $t('profile.notifications.test') }}</button>
+          <p class="scope">{{ $t('profile.notifications.testHint') }}</p>
+        </template>
       </section>
       <section class="sec">
         <div class="sec-head"><h2>{{ $t('profile.notifications.types') }}</h2></div>
@@ -290,7 +294,7 @@ import { POSITIONS, normalizePositions } from '@/services/v2Positions';
 import { apiErrorMessage } from '@/services/apiError';
 import { actionErrorMessage } from '@/services/v2Match';
 import AppToast from '@/components/AppToast.vue';
-import { getPushState, enablePush, disablePush, checkPushOnLoad, PUSH_STATE, PUSH_FEATURE } from '@/services/pushNotifications';
+import { getPushState, enablePush, disablePush, checkPushOnLoad, sendTestToThisDevice, PUSH_STATE, PUSH_FEATURE, PUSH_TEST_FEATURE } from '@/services/pushNotifications';
 import { getInstallTracker, INSTALL_STATE, PWA_INSTALL_FEATURE } from '@/services/pwaInstall';
 import { buildGroupInviteShareText } from '@/services/shareMessages';
 import InvitationV2 from './InvitationV2.vue';
@@ -381,6 +385,7 @@ export default {
       childConfirming: false,
       roleError: '',
       pushError: '',
+      testingPush: false,
       // Hidden features (GET /players/me/features): notifications and the
       // install row only show for players they were enabled for, as on
       // today's profile.
@@ -487,6 +492,11 @@ export default {
     },
     removeMemberRow() {
       return this.members.find((member) => member.id === this.removing) || {};
+    },
+    // A diagnostic for whoever has the hidden push-test feature: a push to
+    // this device only, once it is subscribed.
+    canTestPush() {
+      return this.pushOn && this.features.includes(PUSH_TEST_FEATURE);
     },
     hasPush() {
       return this.features.includes(PUSH_FEATURE);
@@ -681,6 +691,24 @@ export default {
       } catch (error) {
         console.error(error);
         this.pushError = apiErrorMessage(error, error.message || messageKey('profile.notifications.error'));
+      }
+    },
+    async testPush() {
+      this.testingPush = true;
+      try {
+        const result = await sendTestToThisDevice();
+        if (!result) {
+          this.$refs.toast?.show(this.$t('profile.notifications.testNoDevice'), 'error');
+          return;
+        }
+        this.$refs.toast?.show(this.$t('profile.notifications.testSent', { service: result.service, status: result.status }), 'success');
+      } catch (error) {
+        console.error(error);
+        const data = error?.response?.data || {};
+        const detail = data.status ? ` (${data.service}, HTTP ${data.status})` : '';
+        this.$refs.toast?.show(apiErrorMessage(error, this.$t('profile.notifications.error')) + detail, 'error');
+      } finally {
+        this.testingPush = false;
       }
     },
     async loadPositions() {

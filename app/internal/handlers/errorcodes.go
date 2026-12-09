@@ -86,6 +86,10 @@ var sentinelCodes = []errorCode{
 	{services.ErrPasskeyName, "passkey_name_too_long"},
 	{services.ErrPasskeyProof, "passkey_not_verified"},
 	{services.ErrInvalidPushSubscription, "invalid_push_subscription"},
+	{services.ErrPushTestNotEnabled, "push_test_not_enabled"},
+	{services.ErrPushNotConfigured, "push_not_configured"},
+	{services.ErrPushDeviceNotSubscribed, "push_device_not_subscribed"},
+	{services.ErrPushSubscriptionGone, "push_subscription_gone"},
 	{services.ErrUnsupportedLocale, "unsupported_language"},
 	{services.ErrChatMessageRequired, "chat_message_required"},
 	{services.ErrChatMessageTooLong, "chat_message_too_long"},
@@ -152,6 +156,7 @@ var messageCodes = map[string]string{
 	"could not load your language":                        "language_load_failed",
 	"could not save your language":                        "language_save_failed",
 	"authenticated player does not belong to any group":   "not_in_any_group",
+	"the push service refused the test":                   "push_test_failed",
 }
 
 // errorBody is the JSON body of an error response for a service error.

@@ -86,6 +86,43 @@ func (h *NotificationHandler) Unsubscribe(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"unsubscribed": true})
 }
 
+// SendTest pushes a test notification to the caller's device named by its
+// endpoint (hidden feature push-test) and answers the push service's verdict:
+// {"service": "apple", "status": 201}.
+func (h *NotificationHandler) SendTest(c *gin.Context) {
+	playerID, ok := playerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
+		return
+	}
+	var req struct {
+		Endpoint string `json:"endpoint" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	}
+	result, err := h.Service.SendTest(playerID, req.Endpoint)
+	switch {
+	case err == nil:
+		c.JSON(http.StatusOK, result)
+	case errors.Is(err, services.ErrPushTestNotEnabled):
+		c.JSON(http.StatusForbidden, errorBody(err))
+	case errors.Is(err, services.ErrPushDeviceNotSubscribed):
+		c.JSON(http.StatusNotFound, errorBody(err))
+	case errors.Is(err, services.ErrPushSubscriptionGone):
+		c.JSON(http.StatusGone, errorBody(err))
+	case errors.Is(err, services.ErrPushNotConfigured):
+		c.JSON(http.StatusServiceUnavailable, errorBody(err))
+	default:
+		// The push service refused or could not be reached: its status, if
+		// any, is the useful part.
+		body := messageBody("the push service refused the test")
+		body["service"], body["status"] = result.Service, result.Status
+		c.JSON(http.StatusBadGateway, body)
+	}
+}
+
 // GetPreferences returns all six notification types for the caller, each
 // true unless they have turned that one off.
 func (h *NotificationHandler) GetPreferences(c *gin.Context) {

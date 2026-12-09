@@ -626,7 +626,11 @@
       "memberJoined": "Nuevo miembro",
       "chatMessage": "Mensajes nuevos",
       "chatMention": "Menciones y respuestas",
-      "chatReaction": "Reacciones a tus mensajes"
+      "chatReaction": "Reacciones a tus mensajes",
+      "test": "Enviar una notificación de prueba",
+      "testHint": "Solo a este dispositivo, para comprobar que las recibe.",
+      "testSent": "Prueba enviada a través de {service} (HTTP {status}). Debería aparecer en unos segundos.",
+      "testNoDevice": "Este dispositivo no tiene suscripción. Desactiva y vuelve a activar las notificaciones."
     },
     "appearance": {
       "title": "Apariencia",
@@ -879,7 +883,12 @@
     "password_too_many_special_characters": "La contraseña tiene demasiados emojis o caracteres especiales.",
     "chat_invalid_gif": "Este GIF no se puede enviar.",
     "chat_gif_with_text": "Un GIF se envía solo, sin texto.",
-    "chat_gif_not_editable": "Un GIF no se puede editar. Bórralo y envía otro."
+    "chat_gif_not_editable": "Un GIF no se puede editar. Bórralo y envía otro.",
+    "push_test_not_enabled": "Las notificaciones de prueba no están activadas.",
+    "push_not_configured": "Las notificaciones no están configuradas.",
+    "push_device_not_subscribed": "Este dispositivo no está suscrito.",
+    "push_subscription_gone": "La suscripción de este dispositivo ya no es válida.",
+    "push_test_failed": "El servicio de notificaciones rechazó la prueba."
   },
   "groupForm": {
     "name": "Nombre del grupo",

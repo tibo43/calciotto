@@ -5,7 +5,7 @@
 // Every function takes the window so the tests can hand in a fake one.
 
 import { t } from '@/i18n';
-import { getPushPublicKey, savePushSubscription, deletePushSubscription, getToken, playerIdOfToken } from '@/services/api';
+import { getPushPublicKey, savePushSubscription, deletePushSubscription, sendPushTest, getToken, playerIdOfToken } from '@/services/api';
 import { isIos, isStandalone } from '@/services/pwaInstall';
 
 // The hidden-feature key (GET /players/me/features) that shows the card.
@@ -212,6 +212,20 @@ export async function enablePush(win = window) {
   await save(win, subscription, 'enable');
   rememberWanted(win, currentPlayer() || LEGACY_WANTED);
   return PUSH_STATE.ON;
+}
+
+// PUSH_TEST_FEATURE shows "Send a test notification" on the Notifications
+// page (models.FeaturePushTest, hidden).
+export const PUSH_TEST_FEATURE = 'push-test';
+
+// Sends a test notification to this device only. null when the browser
+// holds no subscription; otherwise the push service's answer
+// ({ service, status }). Throws what the API answered.
+export async function sendTestToThisDevice(win = window) {
+  const registration = await registrationOf(win);
+  const subscription = registration && await registration.pushManager.getSubscription();
+  if (!subscription) return null;
+  return sendPushTest(subscription.endpoint);
 }
 
 // The backend first, then the browser: if the request fails, the device is
