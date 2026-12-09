@@ -157,6 +157,14 @@ describe('buildNotification', () => {
     expect(buildNotification({ type: 'chat_message', playerName: 'Luca', gif: true }, 'fr').body).toBe('Luca\u00a0: GIF');
   });
 
+  it('says a test notification reached the device', () => {
+    expect(buildNotification({ type: 'test' })).toEqual({
+      title: 'Test notification',
+      body: 'If you can read this, this device receives Agoran notifications.'
+    });
+    expect(buildNotification({ type: 'test' }, 'fr').title).toBe('Notification de test');
+  });
+
   it('names who joined which group for an admin', () => {
     const notification = buildNotification({ type: 'member_joined', playerName: 'Sam', groupName: 'Thursday Football' });
     expect(notification.title).toBe('Sam joined Thursday Football');

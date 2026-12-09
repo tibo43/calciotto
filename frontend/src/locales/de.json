@@ -626,7 +626,11 @@
       "memberJoined": "Neues Mitglied",
       "chatMessage": "Neue Nachrichten",
       "chatMention": "Erwähnungen und Antworten",
-      "chatReaction": "Reaktionen auf deine Nachrichten"
+      "chatReaction": "Reaktionen auf deine Nachrichten",
+      "test": "Testbenachrichtigung senden",
+      "testHint": "Nur an dieses Gerät, um zu prüfen, ob es sie empfängt.",
+      "testSent": "Test über {service} gesendet (HTTP {status}). Er sollte in wenigen Sekunden erscheinen.",
+      "testNoDevice": "Dieses Gerät hat kein Abo. Schalte die Benachrichtigungen aus und wieder ein."
     },
     "appearance": {
       "title": "Darstellung",
@@ -879,7 +883,12 @@
     "password_too_many_special_characters": "Das Passwort enthält zu viele Emojis oder Sonderzeichen.",
     "chat_invalid_gif": "Dieses GIF kann nicht gesendet werden.",
     "chat_gif_with_text": "Ein GIF wird allein gesendet, ohne Text.",
-    "chat_gif_not_editable": "Ein GIF kann nicht bearbeitet werden. Lösch es und sende ein anderes."
+    "chat_gif_not_editable": "Ein GIF kann nicht bearbeitet werden. Lösch es und sende ein anderes.",
+    "push_test_not_enabled": "Testbenachrichtigungen sind nicht aktiviert.",
+    "push_not_configured": "Benachrichtigungen sind nicht eingerichtet.",
+    "push_device_not_subscribed": "Dieses Gerät ist nicht angemeldet.",
+    "push_subscription_gone": "Das Abo dieses Geräts ist nicht mehr gültig.",
+    "push_test_failed": "Der Benachrichtigungsdienst hat den Test abgelehnt."
   },
   "groupForm": {
     "name": "Gruppenname",

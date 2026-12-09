@@ -1,15 +1,16 @@
 import {
   PUSH_STATE, getPushState, enablePush, disablePush, urlBase64ToUint8Array,
   disablePushOnLogout, forgetPushOnThisBrowser, stopPushIfAppUninstalled, restorePushSubscription,
-  checkPushOnLoad, resetPushLoadCheck
+  checkPushOnLoad, resetPushLoadCheck, sendTestToThisDevice
 } from '@/services/pushNotifications';
-import { getPushPublicKey, savePushSubscription, deletePushSubscription, getToken } from '@/services/api';
+import { getPushPublicKey, savePushSubscription, deletePushSubscription, sendPushTest, getToken } from '@/services/api';
 
 // The signed-in player is the token itself in these tests ('' signed out).
 vi.mock('@/services/api', () => ({
   getPushPublicKey: vi.fn(),
   savePushSubscription: vi.fn(),
   deletePushSubscription: vi.fn(),
+  sendPushTest: vi.fn(),
   getToken: vi.fn(() => null),
   playerIdOfToken: (token) => token || ''
 }));
@@ -284,5 +285,20 @@ describe('the same player signing in again after a lost session', () => {
     expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
     await checkPushOnLoad(true, win);
     expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sendTestToThisDevice', () => {
+  it('asks the backend to push to this device\'s endpoint', async () => {
+    sendPushTest.mockResolvedValue({ service: 'apple', status: 201 });
+    const { win } = fakeWindow({ subscription: { endpoint: 'https://push.test/mine' } });
+    await expect(sendTestToThisDevice(win)).resolves.toEqual({ service: 'apple', status: 201 });
+    expect(sendPushTest).toHaveBeenCalledWith('https://push.test/mine');
+  });
+
+  it('sends nothing when the browser holds no subscription', async () => {
+    const { win } = fakeWindow({ subscription: null });
+    await expect(sendTestToThisDevice(win)).resolves.toBeNull();
+    expect(sendPushTest).not.toHaveBeenCalled();
   });
 });

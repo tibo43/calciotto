@@ -167,6 +167,7 @@ func main() {
 	r.GET("/push/public-key", authRequired, notificationHandler.GetPublicKey)
 	r.POST("/players/me/push-subscription", authRequired, notificationHandler.Subscribe)
 	r.DELETE("/players/me/push-subscription", authRequired, notificationHandler.Unsubscribe)
+	r.POST("/players/me/push-test", authRequired, handlers.PlayerRateLimit(rate.Every(5*time.Second), 3), notificationHandler.SendTest)
 	// Which notifications this player wants.
 	r.GET("/players/me/notification-preferences", authRequired, notificationHandler.GetPreferences)
 	r.PUT("/players/me/notification-preferences", authRequired, notificationHandler.UpdatePreferences)

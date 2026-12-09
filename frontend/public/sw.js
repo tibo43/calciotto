@@ -95,6 +95,10 @@ const TEXT = {
       lost: { one: 'You lost {n} point.', other: 'You lost {n} points.' },
     },
     motm: { winnerTitle: "You're the " + MVP_NAME + '!', voterTitle: MVP_NAME + ': {names}', body: 'See the game.' },
+    test: {
+      title: 'Test notification',
+      body: 'If you can read this, this device receives Agoran notifications.',
+    },
     memberJoined: {
       title: '{player} joined {group}',
       titleNoGroup: '{player} joined your group',
@@ -129,6 +133,10 @@ const TEXT = {
       lost: { one: 'Tu as perdu {n}\u00a0point.', other: 'Tu as perdu {n}\u00a0points.' },
     },
     motm: { winnerTitle: 'Tu es le ' + MVP_NAME + '\u00a0!', voterTitle: MVP_NAME + '\u00a0: {names}', body: 'Voir le match.' },
+    test: {
+      title: 'Notification de test',
+      body: 'Si tu lis ceci, cet appareil reçoit les notifications d’Agoran.',
+    },
     memberJoined: {
       title: '{player} a rejoint {group}',
       titleNoGroup: '{player} a rejoint ton groupe',
@@ -163,6 +171,10 @@ const TEXT = {
       lost: { one: 'Hai perso {n}\u00a0punto.', other: 'Hai perso {n}\u00a0punti.' },
     },
     motm: { winnerTitle: 'Sei tu l’' + MVP_NAME + '!', voterTitle: MVP_NAME + ': {names}', body: 'Vai alla partita.' },
+    test: {
+      title: 'Notifica di prova',
+      body: 'Se leggi questo messaggio, questo dispositivo riceve le notifiche di Agoran.',
+    },
     memberJoined: {
       title: '{player} è entrato in {group}',
       titleNoGroup: '{player} è entrato nel tuo gruppo',
@@ -197,6 +209,10 @@ const TEXT = {
       lost: { one: 'Du hast {n}\u00a0Punkt verloren.', other: 'Du hast {n}\u00a0Punkte verloren.' },
     },
     motm: { winnerTitle: 'Du bist der ' + MVP_NAME + '!', voterTitle: MVP_NAME + ': {names}', body: 'Zum Spiel.' },
+    test: {
+      title: 'Testbenachrichtigung',
+      body: 'Wenn du das liest, empfängt dieses Gerät die Benachrichtigungen von Agoran.',
+    },
     memberJoined: {
       title: '{player} ist {group} beigetreten',
       titleNoGroup: '{player} ist deiner Gruppe beigetreten',
@@ -231,6 +247,10 @@ const TEXT = {
       lost: { one: 'Has perdido {n}\u00a0punto.', other: 'Has perdido {n}\u00a0puntos.' },
     },
     motm: { winnerTitle: '¡Eres el ' + MVP_NAME + '!', voterTitle: MVP_NAME + ': {names}', body: 'Ver el partido.' },
+    test: {
+      title: 'Notificación de prueba',
+      body: 'Si lees esto, este dispositivo recibe las notificaciones de Agoran.',
+    },
     memberJoined: {
       title: '{player} se ha unido a {group}',
       titleNoGroup: '{player} se ha unido a tu grupo',
@@ -386,6 +406,8 @@ function buildNotification(data, language = DEFAULT_LANGUAGE) {
         body: text.motm.body,
       };
     }
+    case 'test':
+      return { title: text.test.title, body: text.test.body };
     case 'member_joined': {
       const player = data.playerName || text.memberJoined.someone;
       return {

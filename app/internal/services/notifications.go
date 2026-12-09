@@ -356,20 +356,21 @@ func (s *NotificationService) send(groupID uuid.UUID, messages map[uuid.UUID]Pus
 			log.Printf("[push] could not encode message: %v", err)
 			continue
 		}
-		// Logged by ids only: the endpoint and keys are credentials.
+		// Logged by ids and push service only: the endpoint and keys are
+		// credentials.
 		status, err := s.Sender.Send(sub, payload)
 		if err != nil {
 			// A subscription whose endpoint is no longer allowed would fail
 			// on every dispatch, so it goes the same way as a gone one.
 			if errors.Is(err, ErrPushSubscriptionGone) || errors.Is(err, ErrInvalidPushSubscription) {
-				log.Printf("[push] %s to player %s subscription %s: HTTP %d, subscription no longer valid, deleted", message.Type, sub.PlayerID, sub.ID, status)
+				log.Printf("[push] %s to player %s subscription %s via %s: HTTP %d, subscription no longer valid, deleted", message.Type, sub.PlayerID, sub.ID, pushServiceName(sub.Endpoint), status)
 				s.DB.Delete(&models.PushSubscription{}, "id = ?", sub.ID)
 				continue
 			}
-			log.Printf("[push] %s to player %s subscription %s failed: HTTP %d: %v", message.Type, sub.PlayerID, sub.ID, status, err)
+			log.Printf("[push] %s to player %s subscription %s via %s failed: HTTP %d: %v", message.Type, sub.PlayerID, sub.ID, pushServiceName(sub.Endpoint), status, err)
 			continue
 		}
-		log.Printf("[push] %s sent to player %s subscription %s: HTTP %d", message.Type, sub.PlayerID, sub.ID, status)
+		log.Printf("[push] %s sent to player %s subscription %s via %s: HTTP %d", message.Type, sub.PlayerID, sub.ID, pushServiceName(sub.Endpoint), status)
 	}
 }
 

@@ -632,7 +632,11 @@
       "memberJoined": "New member joins",
       "chatMessage": "New messages",
       "chatMention": "Mentions and replies",
-      "chatReaction": "Reactions to your messages"
+      "chatReaction": "Reactions to your messages",
+      "test": "Send a test notification",
+      "testHint": "Only to this device, to check that it receives.",
+      "testSent": "Test sent through {service} (HTTP {status}). It should show up within a few seconds.",
+      "testNoDevice": "This device has no subscription. Turn notifications off and on again."
     },
     "appearance": {
       "title": "Appearance",
@@ -885,7 +889,12 @@
     "password_too_many_special_characters": "Password has too many emoji or special characters.",
     "chat_invalid_gif": "Invalid GIF.",
     "chat_gif_with_text": "A GIF is sent without text.",
-    "chat_gif_not_editable": "A GIF cannot be edited."
+    "chat_gif_not_editable": "A GIF cannot be edited.",
+    "push_test_not_enabled": "Test notifications are not enabled.",
+    "push_not_configured": "Push notifications are not configured.",
+    "push_device_not_subscribed": "This device is not subscribed.",
+    "push_subscription_gone": "Push subscription is no longer valid.",
+    "push_test_failed": "The push service refused the test."
   },
   "groupForm": {
     "name": "Group name",

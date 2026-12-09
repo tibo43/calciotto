@@ -107,6 +107,12 @@ const FeatureDesignV2 = "design-v2"
 // players with a row get it.
 const FeaturePasskeys = "passkeys"
 
+// FeaturePushTest shows a "Send a test notification" button on the
+// Notifications page, which pushes to the device it is pressed on only (see
+// NotificationService.SendTest). A diagnostic, hidden: only players with a
+// row get it.
+const FeaturePushTest = "push-test"
+
 // FeatureAgoranking showed the Agoranking tab in Rankings while it was
 // hidden. Launched (see LaunchedFeatures): the route no longer checks it.
 const FeatureAgoranking = "agoranking"
