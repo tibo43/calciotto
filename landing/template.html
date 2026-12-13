@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="{{@htmllang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{@head}}
+</head>
+<body id="top">
+<a class="skip" href="#main">{{skip}}</a>
+<header class="topbar">
+  <div class="container">
+    <a class="brand" href="#top" aria-label="{{head.home}}"><span class="logo" aria-hidden="true"></span></a>
+    <div class="top-r">
+      {{@langmenu}}
+      <a class="btn btn-ghost btn-sm" href="https://club.agoran.app/login">{{head.login}}</a>
+    </div>
+  </div>
+</header>
+<main id="main">
+
+<section class="hero">
+  <div class="container">
+    <div>
+      <p class="label">{{hero.label}}</p>
+      <h1><span>{{hero.h1a}}</span> <span>{{hero.h1b}}</span> <span class="hl">{{hero.h1c}}</span></h1>
+      <p class="lead">{{hero.lead}}</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://club.agoran.app/signup">{{hero.cta1}} {{@ico arrow}}</a>
+      </div>
+      <p class="label note">{{hero.note}}</p>
+    </div>
+    <div class="phones hero-p">{{@phone match .62 alt.match eager}}</div>
+  </div>
+</section>
+
+<section class="pillars" aria-label="Agoran">
+  <div class="container">
+    <ul>
+      <li><span class="n" aria-hidden="true">01</span><h2>{{p1.t}}</h2><p>{{p1.d}}</p></li>
+      <li><span class="n" aria-hidden="true">02</span><h2>{{p2.t}}</h2><p>{{p2.d}}</p></li>
+      <li><span class="n" aria-hidden="true">03</span><h2>{{p3.t}}</h2><p>{{p3.d}}</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="simple-title">
+  <div class="container split">
+    <div>
+      <p class="label">01 · {{p1.t}}</p>
+      <h2 class="h2" id="simple-title">{{simple.title}}</h2>
+      <p class="lead">{{simple.lead}}</p>
+      <ul class="items">
+        <li class="item"><span class="ib">{{@ico ball}}</span><div><h3>{{simple.1.t}}</h3><p>{{simple.1.d}}</p></div></li>
+        <li class="item"><span class="ib">{{@ico tap}}</span><div><h3>{{simple.2.t}}</h3><p>{{simple.2.d}}</p></div></li>
+        <li class="item"><span class="ib">{{@ico chat}}</span><div><h3>{{simple.3.t}}</h3><p>{{simple.3.d}}</p></div></li>
+      </ul>
+    </div>
+    <div class="phones simp">{{@phone signups .62 alt.signups}}{{@card agora card.agora alt.agora}}</div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="compete-title">
+  <div class="container split rev">
+    <div>
+      <p class="label">02 · {{p2.t}}</p>
+      <h2 class="h2" id="compete-title">{{compete.title}}</h2>
+      <p class="lead">{{compete.lead}}</p>
+      <ul class="items">
+        <li class="item"><span class="ib">{{@ico trophy}}</span><div><h3>{{compete.1.t}}</h3><p>{{compete.1.d}}</p></div></li>
+        <li class="item"><span class="ib">{{@ico star}}</span><div><h3>{{compete.2.t}}</h3><p>{{compete.2.d}}</p></div></li>
+        <li class="item"><span class="ib">{{@ico chart}}</span><div><h3>{{compete.3.t}}</h3><p>{{compete.3.d}}</p></div></li>
+      </ul>
+    </div>
+    <div class="phones side">{{@phone agoranking .62 alt.agoranking}}{{@card scorers card.scorers alt.scorers}}</div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="fun-title">
+  <div class="container split">
+    <div>
+      <p class="label">03 · {{p3.t}}</p>
+      <h2 class="h2" id="fun-title">{{fun.title}}</h2>
+      <p class="lead">{{fun.lead}}</p>
+      <ul class="items">
+        <li class="item"><span class="ib">{{@ico target}}</span><div><h3>{{fun.1.t}}</h3><p>{{fun.1.d}}</p></div></li>
+        <li class="item"><span class="ib">{{@ico users}}</span><div><h3>{{fun.2.t}}</h3><p>{{fun.2.d}}</p></div></li>
+      </ul>
+    </div>
+    <div class="phones side">{{@phone predictions .62 alt.predictions}}{{@card board card.board alt.board}}</div>
+  </div>
+</section>
+
+<section class="cta-end" aria-labelledby="cta-title">
+  <div class="container">
+    <h2 class="h2 big" id="cta-title">{{cta.title}}</h2>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://club.agoran.app/signup">{{hero.cta1}} {{@ico arrow}}</a>
+    </div>
+    <p class="label">{{hero.note}}</p>
+  </div>
+</section>
+</main>
+<footer class="footer">
+  <div class="container">
+    <div>
+      <a class="brandsm" href="#top" aria-label="{{head.home}}"><span class="logo" aria-hidden="true"></span></a>
+      <p class="tagline">{{foot.tag}}</p>
+    </div>
+    <div><p class="label">{{foot.contact}}</p><a class="link" href="mailto:contact@agoran.app">contact@agoran.app</a></div>
+  </div>
+</footer>
+</body>
+</html>
