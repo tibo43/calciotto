@@ -46,7 +46,7 @@ func TestPasswordResetEmail_EverySupportedLanguageHasItsOwnText(t *testing.T) {
 
 func TestPasswordResetEmail_UnknownLanguageFallsBackToEnglish(t *testing.T) {
 	want, wantBody := services.PasswordResetEmail("en", "https://x.example/r")
-	for _, locale := range []string{"", "pt", "xx", "FR-ca"} {
+	for _, locale := range []string{"", "nl", "xx", "FR-ca"} {
 		if subject, body := services.PasswordResetEmail(locale, "https://x.example/r"); subject != want || body != wantBody {
 			t.Errorf("locale %q: got %q, want the English email", locale, subject)
 		}
@@ -58,7 +58,8 @@ func TestLocaleFromAcceptLanguage(t *testing.T) {
 		"":                                 "",
 		"de":                               "de",
 		"de-AT,de;q=0.9,en;q=0.8":          "de",
-		"pt-BR,pt;q=0.9,it;q=0.5,en;q=0.3": "it",
+		"nl-BE,nl;q=0.9,it;q=0.5,en;q=0.3": "it",
+		"pt-BR,pt;q=0.9,en;q=0.5":          "pt",
 		"en;q=0.5,fr;q=0.9":                "fr",
 		"fr;q=0.7,es;q=0.7":                "fr",
 		"FR_ca":                            "fr",
@@ -111,12 +112,12 @@ func TestSignupEmail_EverySupportedLanguageHasItsOwnText(t *testing.T) {
 	const link = "https://club.example/verify-email?token=abc"
 	english, englishBody := services.SignupEmailContent(services.SignupEmail{Link: link, Locale: "en"})
 	seen := map[string]string{}
-	for _, locale := range append(models.SupportedLocales, "pt") {
+	for _, locale := range append(models.SupportedLocales, "nl") {
 		subject, body := services.SignupEmailContent(services.SignupEmail{Link: link, Locale: locale})
 		if strings.Count(body, link) != 2 || !strings.Contains(subject, "Agoran") || strings.Contains(body, "%!") {
 			t.Errorf("%s: subject %q body %q", locale, subject, body)
 		}
-		if locale == "pt" {
+		if locale == "nl" {
 			if subject != english {
 				t.Error("an unknown language must fall back to English")
 			}

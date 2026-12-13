@@ -54,23 +54,23 @@ describe('LanguageSelectorV2', () => {
     expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false);
   });
 
-  it('lists the phone\'s language first, a rule, then the four others in the usual order', async () => {
+  it('lists the phone\'s language first, a rule, then the five others in the usual order', async () => {
     const wrapper = await mountOpen();
     expect(wrapper.find('button.lang-toggle').attributes('aria-expanded')).toBe('true');
     expect(wrapper.find('[role="radiogroup"]').exists()).toBe(true);
-    expect(names(wrapper)).toEqual(['Deutsch', 'English', 'Français', 'Italiano', 'Español']);
+    expect(names(wrapper)).toEqual(['Deutsch', 'English', 'Français', 'Italiano', 'Español', 'Português (Brasil)']);
     const list = wrapper.find('[role="radiogroup"]');
     expect(list.attributes('aria-labelledby')).toBe(wrapper.find('button.lang-toggle').attributes('id'));
     expect(list.element.children[1].classList.contains('lang-rule')).toBe(true);
-    expect(wrapper.findAll('[role="radio"]').map((radio) => radio.attributes('lang'))).toEqual(['de', 'en', 'fr', 'it', 'es']);
+    expect(wrapper.findAll('[role="radio"]').map((radio) => radio.attributes('lang'))).toEqual(['de', 'en', 'fr', 'it', 'es', 'pt']);
     expect(checked(wrapper)).toEqual(['Deutsch']);
   });
 
   it('starts with English when the phone speaks a language the app does not', async () => {
-    setLanguages(['pt-BR']);
+    setLanguages(['nl-NL']);
     initLocale();
     const wrapper = await mountOpen();
-    expect(names(wrapper)).toEqual(['English', 'Français', 'Italiano', 'Deutsch', 'Español']);
+    expect(names(wrapper)).toEqual(['English', 'Français', 'Italiano', 'Deutsch', 'Español', 'Português (Brasil)']);
     expect(checked(wrapper)).toEqual(['English']);
   });
 
@@ -119,19 +119,19 @@ describe('LanguageSelectorV2', () => {
   it('is a radio group for the keyboard: one tab stop, arrows move and pick, wrapping at the ends', async () => {
     const wrapper = await mountOpen();
     const radios = () => wrapper.findAll('[role="radio"]');
-    expect(radios().map((radio) => radio.attributes('tabindex'))).toEqual(['0', '-1', '-1', '-1', '-1']);
+    expect(radios().map((radio) => radio.attributes('tabindex'))).toEqual(['0', '-1', '-1', '-1', '-1', '-1']);
 
     await wrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'ArrowDown' });
     expect(getLocale()).toBe('en');
-    expect(radios().map((radio) => radio.attributes('tabindex'))).toEqual(['-1', '0', '-1', '-1', '-1']);
+    expect(radios().map((radio) => radio.attributes('tabindex'))).toEqual(['-1', '0', '-1', '-1', '-1', '-1']);
     await wrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'ArrowUp' });
     expect(getLocaleSource()).toBe(SOURCE_PHONE);
     await wrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'ArrowUp' });
-    expect(getLocale()).toBe('es');
+    expect(getLocale()).toBe('pt');
     await wrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'ArrowRight' });
     expect(getLocaleSource()).toBe(SOURCE_PHONE);
     await wrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'End' });
-    expect(getLocale()).toBe('es');
+    expect(getLocale()).toBe('pt');
     await wrapper.find('[role="radiogroup"]').trigger('keydown', { key: 'Home' });
     expect(getLocaleSource()).toBe(SOURCE_PHONE);
     expect(document.activeElement).toBe(radios()[0].element);

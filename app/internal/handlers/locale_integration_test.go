@@ -116,7 +116,8 @@ func TestMyLocale_Integration_Validation(t *testing.T) {
 		t.Fatalf("seeding PUT returned %d: %s", rec.Code, rec.Body.String())
 	}
 	for _, body := range []any{
-		map[string]any{"locale": "pt"},
+		map[string]any{"locale": "nl"},
+		map[string]any{"locale": "pt-BR"},
 		map[string]any{"locale": "fr-CA"},
 		map[string]any{"locale": "français"},
 		map[string]any{},

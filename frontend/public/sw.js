@@ -47,10 +47,10 @@ self.addEventListener('activate', (event) => {
 // the push wording, and tests/unit/public/sw.spec.js keeps its languages in
 // step with src/locales and every language to the same keys and placeholders.
 
-const LANGUAGES = ['en', 'fr', 'it', 'de', 'es'];
+const LANGUAGES = ['en', 'fr', 'it', 'de', 'es', 'pt'];
 const DEFAULT_LANGUAGE = 'en';
 // English formats with en-US, as the rest of the app does.
-const INTL_TAG = { en: 'en-US', fr: 'fr-FR', it: 'it-IT', de: 'de-DE', es: 'es-ES' };
+const INTL_TAG = { en: 'en-US', fr: 'fr-FR', it: 'it-IT', de: 'de-DE', es: 'es-ES', pt: 'pt-BR' };
 
 // "fr", "fr-CA", "FR_ca" -> "fr" when the app speaks it, else null.
 function matchLanguage(tag) {
@@ -268,6 +268,44 @@ const TEXT = {
       gif: 'GIF',
     },
     fallbackBody: 'Novedades en tu grupo.',
+    colon: ': ',
+    listAnd: ' & ',
+  },
+  pt: {
+    registrationOpen: { title: 'As inscrições estão abertas', body: '{prefix}partida em {kickoff}. Garanta sua vaga.' },
+    teamAssigned: { title: 'Seu time: {team}', body: '{prefix}partida em {kickoff}.' },
+    predictionsOpen: { title: 'Os palpites estão abertos', body: '{prefix}partida em {kickoff}. Dê seu palpite.' },
+    kickoffReminder: { title: 'A partida começa em breve', body: 'Início às {time}.', bodyTeam: 'Início às {time}. Seu time: {team}.' },
+    resultRecorded: { title: 'Placar final: {score}', titleNoScore: 'O resultado saiu', body: 'Vote no seu ' + MVP_NAME + '.' },
+    predictionsSettled: {
+      title: 'Palpites apurados',
+      won: '{team} venceu! ',
+      draw: 'Deu empate! ',
+      earned: { one: 'Você ganhou {n}\u00a0ponto.', other: 'Você ganhou {n}\u00a0pontos.' },
+      lost: { one: 'Você perdeu {n}\u00a0ponto.', other: 'Você perdeu {n}\u00a0pontos.' },
+    },
+    motm: { winnerTitle: 'Você é o ' + MVP_NAME + '!', voterTitle: MVP_NAME + ': {names}', body: 'Ver a partida.' },
+    test: {
+      title: 'Notificação de teste',
+      body: 'Se você está lendo isto, este aparelho recebe as notificações do Agoran.',
+    },
+    memberJoined: {
+      title: '{player} entrou em {group}',
+      titleNoGroup: '{player} entrou no seu grupo',
+      someone: 'Alguém',
+      body: 'Não conhece essa pessoa? Remova-a e gere um novo código de convite.',
+    },
+    chat: {
+      groupChat: AGORA_NAME,
+      message: '{player}: {text}',
+      mention: '{player} mencionou você',
+      reply: '{player} respondeu você',
+      reaction: '{player} reagiu à sua mensagem',
+      someone: 'Alguém',
+      // What a GIF reads as in a push (the message has no text).
+      gif: 'GIF',
+    },
+    fallbackBody: 'Novidades no seu grupo.',
     colon: ': ',
     listAnd: ' & ',
   },

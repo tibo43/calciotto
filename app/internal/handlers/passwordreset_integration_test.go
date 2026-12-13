@@ -296,7 +296,8 @@ func TestPasswordResetEndpoints_Integration_EmailFollowsTheBrowserLanguage(t *te
 
 	for _, tt := range []struct{ header, want string }{
 		{"de-DE,de;q=0.9,en;q=0.5", "de"},
-		{"pt-BR,pt;q=0.9", "en"},
+		{"pt-BR,pt;q=0.9", "pt"},
+		{"nl-NL,nl;q=0.9", "en"},
 		{"", "en"},
 	} {
 		var locale string
