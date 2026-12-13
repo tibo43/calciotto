@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/subtle"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -39,22 +40,27 @@ func (h *NotificationHandler) GetPublicKey(c *gin.Context) {
 func (h *NotificationHandler) Subscribe(c *gin.Context) {
 	playerID, ok := playerIDFromContext(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing authentication"})
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
 		return
 	}
 	var input services.PushSubscriptionInput
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, errorBody(err))
 		return
 	}
 	if err := h.Service.Subscribe(playerID, input); err != nil {
 		switch {
 		case errors.Is(err, services.ErrInvalidPushSubscription):
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			c.JSON(http.StatusBadRequest, errorBody(err))
 		default:
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(http.StatusInternalServerError, errorBody(err))
 		}
 		return
+	}
+	// Only the known reasons are logged verbatim: the field comes from the client.
+	switch input.Reason {
+	case "enable", "restore", "resync":
+		log.Printf("[push] subscription saved for player %s (%s)", playerID, input.Reason)
 	}
 	c.JSON(http.StatusOK, gin.H{"subscribed": true})
 }
@@ -63,21 +69,58 @@ func (h *NotificationHandler) Subscribe(c *gin.Context) {
 func (h *NotificationHandler) Unsubscribe(c *gin.Context) {
 	playerID, ok := playerIDFromContext(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing authentication"})
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
 		return
 	}
 	var req struct {
 		Endpoint string `json:"endpoint" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, errorBody(err))
 		return
 	}
 	if err := h.Service.Unsubscribe(playerID, req.Endpoint); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"unsubscribed": true})
+}
+
+// SendTest pushes a test notification to the caller's device named by its
+// endpoint (hidden feature push-test) and answers the push service's verdict:
+// {"service": "apple", "status": 201}.
+func (h *NotificationHandler) SendTest(c *gin.Context) {
+	playerID, ok := playerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
+		return
+	}
+	var req struct {
+		Endpoint string `json:"endpoint" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, errorBody(err))
+		return
+	}
+	result, err := h.Service.SendTest(playerID, req.Endpoint)
+	switch {
+	case err == nil:
+		c.JSON(http.StatusOK, result)
+	case errors.Is(err, services.ErrPushTestNotEnabled):
+		c.JSON(http.StatusForbidden, errorBody(err))
+	case errors.Is(err, services.ErrPushDeviceNotSubscribed):
+		c.JSON(http.StatusNotFound, errorBody(err))
+	case errors.Is(err, services.ErrPushSubscriptionGone):
+		c.JSON(http.StatusGone, errorBody(err))
+	case errors.Is(err, services.ErrPushNotConfigured):
+		c.JSON(http.StatusServiceUnavailable, errorBody(err))
+	default:
+		// The push service refused or could not be reached: its status, if
+		// any, is the useful part.
+		body := messageBody("the push service refused the test")
+		body["service"], body["status"] = result.Service, result.Status
+		c.JSON(http.StatusBadGateway, body)
+	}
 }
 
 // GetPreferences returns all six notification types for the caller, each
@@ -85,7 +128,7 @@ func (h *NotificationHandler) Unsubscribe(c *gin.Context) {
 func (h *NotificationHandler) GetPreferences(c *gin.Context) {
 	playerID, ok := playerIDFromContext(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing authentication"})
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
 		return
 	}
 	prefs, err := h.Service.GetPreferences(playerID)
@@ -102,18 +145,18 @@ func (h *NotificationHandler) GetPreferences(c *gin.Context) {
 func (h *NotificationHandler) UpdatePreferences(c *gin.Context) {
 	playerID, ok := playerIDFromContext(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing authentication"})
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
 		return
 	}
 	var req struct {
 		Preferences map[string]bool `json:"preferences"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, errorBody(err))
 		return
 	}
 	if req.Preferences == nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "preferences is required"})
+		c.JSON(http.StatusBadRequest, messageBody("preferences is required"))
 		return
 	}
 	prefs, err := h.Service.UpdatePreferences(playerID, req.Preferences)
@@ -127,23 +170,25 @@ func (h *NotificationHandler) UpdatePreferences(c *gin.Context) {
 func writePreferenceError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, services.ErrUnknownNotificationType):
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, errorBody(err))
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 	}
 }
 
 // Tick sends the time-driven notifications that are due. cron-job.org calls
 // POST https://api.agoran.app/internal/notifications/tick every
 // minute with `Authorization: Bearer <NOTIFICATIONS_TICK_SECRET>`, compared
-// in constant time; anything else is a 401 that says nothing more.
+// in constant time; anything else is a 401 that says nothing more. Until the
+// next notification is due it answers {"skipped": true} without querying the
+// database, so Neon can suspend between notifications (TickIfDue).
 func (h *NotificationHandler) Tick(c *gin.Context) {
 	token, found := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !found || h.TickSecret == "" || subtle.ConstantTimeCompare([]byte(token), []byte(h.TickSecret)) != 1 {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		c.JSON(http.StatusUnauthorized, messageBody("unauthorized"))
 		return
 	}
-	result, err := h.Service.Tick(time.Now())
+	result, err := h.Service.TickIfDue(time.Now())
 	if err != nil {
 		// Still a 500, so the scheduler reports it, but every other step ran:
 		// sent says what went out anyway.

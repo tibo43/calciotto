@@ -26,11 +26,14 @@ server forwards them to the local API using `DEV_API_PROXY_TARGET`. Include
 the exact frontend origin in the API's `CORS_ALLOWED_ORIGINS` and run the
 deployed API with `GIN_MODE=release` for secure cookies.
 
-New browser sessions last seven days from login or signup. Their access
-tokens last up to 15 minutes and the client renews them on demand with a
-rotating HttpOnly cookie. Successful renewal and temporary errors preserve
-push subscriptions. The client uses its existing device cleanup when
-renewal confirms the session has ended or the player logs out. Access
+A browser session ends after 30 days without use, and at most 90 days
+after login or signup: each renewal pushes the expiry 30 days out, up to
+that cap. Access tokens last up to 15 minutes and the client renews them
+on demand with a rotating HttpOnly cookie. Successful renewal and
+temporary errors preserve push subscriptions. When renewal confirms the
+session has ended, the device's subscription is dropped but remembered
+for that player, who gets notifications back on signing in again; a
+logout forgets it. Access
 tokens issued before the change remain valid until their original expiry.
 
 Group administrators can generate and revoke invitations in group settings.

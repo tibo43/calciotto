@@ -50,7 +50,7 @@ func main() {
 	r.Use(cors.New(cors.Config{
 		AllowOrigins:     origins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "Last-Event-ID"},
 		ExposeHeaders:    []string{"Content-Length", "X-Next-Cursor"},
 		AllowCredentials: true,
 	}))
@@ -66,8 +66,16 @@ func main() {
 	// Initialize handlers
 	groupService := services.NewGroupService(db)
 	groupMembershipService := services.NewGroupMembershipService(db)
+	// Group chat: stored in the database, delivered live from memory (see
+	// services/chat.go). A player who leaves or is removed from a group is
+	// dropped from its open streams at once.
+	chatHub := services.NewChatHub()
+	groupMembershipService.MemberRemoved = chatHub.DisconnectMember
 	authService := services.NewAuthService(db, jwtSecret)
-	playerHandler := handlers.NewPlayerHandler(services.NewPlayerService(db))
+	playerService := services.NewPlayerService(db)
+	playerHandler := handlers.NewPlayerHandler(playerService)
+	chatService := services.NewChatService(db, chatHub)
+	chatHandler := handlers.NewChatHandler(chatService)
 	groupHandler := handlers.NewGroupHandler(groupService, groupMembershipService)
 	teamHandler := handlers.NewTeamHandler(services.NewTeamService(db))
 	matchService := services.NewMatchService(db)
@@ -84,16 +92,34 @@ func main() {
 	}
 	notificationService := services.NewNotificationService(db, pushSender, matchService)
 	matchService.Notifier = notificationService
+	// Writes that can move a notification's due time make the next tick read
+	// the database again; between them the tick queries nothing, so Neon can
+	// suspend (services/notifications_schedule.go).
+	matchService.ScheduleChanged = notificationService.InvalidateSchedule
 	authService.Notifier = notificationService
+	groupHandler.Notifier = notificationService
+	chatService.Notifier = notificationService
 	notificationHandler := handlers.NewNotificationHandler(notificationService, vapidPublicKey, os.Getenv("NOTIFICATIONS_TICK_SECRET"))
 	matchHandler := handlers.NewMatchHandler(matchService, groupMembershipService)
-	matchRegistrationHandler := handlers.NewMatchRegistrationHandler(services.NewMatchRegistrationService(db))
+	matchRegistrationService := services.NewMatchRegistrationService(db)
+	matchRegistrationService.ScheduleChanged = notificationService.InvalidateSchedule
+	matchRegistrationHandler := handlers.NewMatchRegistrationHandler(matchRegistrationService)
 	matchVoteHandler := handlers.NewMatchVoteHandler(services.NewMatchVoteService(db))
 	matchPredictionHandler := handlers.NewMatchPredictionHandler(services.NewMatchPredictionService(db, matchService))
 	standingsHandler := handlers.NewStandingsHandler(services.NewStandingsService(db, groupMembershipService), groupMembershipService)
 	authHandler := handlers.NewAuthHandler(authService)
 	authHandler.SessionOrigins = origins
 	authHandler.SecureCookies = gin.Mode() == gin.ReleaseMode
+	// Production never opens an account without confirming its address: with
+	// no mailer, signup answers 503 there rather than skipping the email.
+	authHandler.RequireEmailVerification = gin.Mode() == gin.ReleaseMode
+	if authService.SignupMailer == nil {
+		if authHandler.RequireEmailVerification {
+			log.Println("BREVO_API_KEY/BREVO_SENDER_EMAIL not set: signup is unavailable")
+		} else {
+			log.Println("no mailer configured: signup creates accounts without confirming the email address (development only)")
+		}
+	}
 	passkeyService, err := services.NewPasskeyService(authService, origins)
 	if err != nil {
 		log.Fatal(err)
@@ -133,10 +159,15 @@ func main() {
 	// Account page. Same scoping as above: only ever the JWT's own player.
 	r.GET("/players/me/positions", authRequired, playerHandler.GetMyPositions)
 	r.PUT("/players/me/positions", authRequired, playerHandler.UpdateMyPositions)
+	// The caller's own language (null = follow the phone), set from the Account
+	// page's language selector. Same scoping as above.
+	r.GET("/players/me/locale", authRequired, playerHandler.GetMyLocale)
+	r.PUT("/players/me/locale", authRequired, playerHandler.UpdateMyLocale)
 	// Push notifications for the caller's own devices.
 	r.GET("/push/public-key", authRequired, notificationHandler.GetPublicKey)
 	r.POST("/players/me/push-subscription", authRequired, notificationHandler.Subscribe)
 	r.DELETE("/players/me/push-subscription", authRequired, notificationHandler.Unsubscribe)
+	r.POST("/players/me/push-test", authRequired, handlers.PlayerRateLimit(rate.Every(5*time.Second), 3), notificationHandler.SendTest)
 	// Which notifications this player wants.
 	r.GET("/players/me/notification-preferences", authRequired, notificationHandler.GetPreferences)
 	r.PUT("/players/me/notification-preferences", authRequired, notificationHandler.UpdatePreferences)
@@ -162,15 +193,10 @@ func main() {
 	r.DELETE("/players/me/passkeys/:id", authRequired, passkeyHandler.Remove)
 
 	// Groups
-	// POST /groups and POST /groups/join are temporarily disabled (both
-	// handlers always answer 403 — see GroupHandler.CreateGroup/JoinGroup): a
-	// player can no longer self-service creating or joining a group.
-	// authRequired stays so an unauthenticated caller still gets 401 before
-	// reaching that 403. The only way into a group now is an admin sharing the
-	// invite-code link (GroupSettingsModal.vue) that pre-fills the mandatory
-	// invite code on POST /auth/signup — see CLAUDE.md.
-	r.POST("/groups", authRequired, groupHandler.CreateGroup)
-	r.POST("/groups/join", authRequired, groupHandler.JoinGroup)
+	// Any signed-in player can create a group (becoming its admin, at most
+	// services.MaxGroupsCreatedPerPlayer) or join one with its invite code.
+	r.POST("/groups", authRequired, handlers.PlayerRateLimit(rate.Every(time.Minute), 3), groupHandler.CreateGroup)
+	r.POST("/groups/join", authRequired, handlers.PlayerRateLimit(rate.Every(10*time.Second), 5), groupHandler.JoinGroup)
 	r.GET("/groups", authRequired, groupHandler.GetGroups)
 	r.GET("/groups/me", authRequired, groupHandler.GetMyGroups)
 	r.GET("/groups/:id", authRequired, requireGroupMemberByPathID, groupHandler.GetGroupByID)
@@ -179,16 +205,15 @@ func main() {
 	r.POST("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.ChangeInvitation)
 	r.DELETE("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.ChangeInvitation)
 	r.GET("/groups/:id/teams", authRequired, requireGroupMemberByPathID, teamHandler.GetTeamsByGroup)
-	// Admin-only "rename/recolour a team" — same admin gate as the member-role
+	// Admin-only "rename a team" — same admin gate as the member-role
 	// and invite routes above; TeamService.UpdateTeam additionally scopes the
 	// lookup to :id so :teamId can't reach into another group.
 	r.PATCH("/groups/:id/teams/:teamId", authRequired, requireGroupAdminByPathID, teamHandler.UpdateTeam)
 	// Adding another player to a group is **admin-only**: the body names an
 	// arbitrary player id, so under plain membership any member could enrol
 	// anyone they knew the id of, with no invite code and no admin rights —
-	// which contradicts the invite-only model the rest of this file enforces
-	// (POST /groups and POST /groups/join are disabled precisely so that the
-	// only way in is an admin's invite link). No frontend code calls this
+	// which contradicts the invite-only model of every group (the way in is
+	// its invite code). No frontend code calls this
 	// route today; it is kept, gated, rather than removed, since it is the
 	// only server-side way an admin can enrol an existing player directly.
 	r.POST("/groups/:id/players", authRequired, requireGroupAdminByPathID, groupHandler.AddPlayerToGroup)
@@ -206,6 +231,42 @@ func main() {
 	// admin besides its creator, so it has to be reachable by any existing
 	// admin, and by no one else.
 	r.PATCH("/groups/:id/members/:playerId/role", authRequired, requireGroupAdminByPathID, groupHandler.UpdateMemberRole)
+
+	// Group chat (the Agora), open to every member: any member reads and
+	// posts; the group always comes from the path. The stream only checks
+	// auth and membership when it opens: delivering new messages to it reads
+	// nothing from the database.
+	// Each kind of write has its own per-player budget: posting, changing a
+	// message (edit, delete, react, pin), typing, searching.
+	chatPostLimit := handlers.PlayerRateLimit(rate.Every(time.Second), 5)
+	chatChangeLimit := handlers.PlayerRateLimit(rate.Every(500*time.Millisecond), 10)
+	chatTypingLimit := handlers.PlayerRateLimit(rate.Every(2*time.Second), 3)
+	chatSearchLimit := handlers.PlayerRateLimit(rate.Every(time.Second), 5)
+	chatRoute := func(limit gin.HandlerFunc, handler gin.HandlerFunc) []gin.HandlerFunc {
+		chain := []gin.HandlerFunc{authRequired}
+		if limit != nil {
+			chain = append(chain, limit)
+		}
+		return append(chain, requireGroupMemberByPathID, handler)
+	}
+	r.GET("/groups/:id/chat/messages", chatRoute(nil, chatHandler.History)...)
+	r.POST("/groups/:id/chat/messages", chatRoute(chatPostLimit, chatHandler.Post)...)
+	r.PATCH("/groups/:id/chat/messages/:messageId", chatRoute(chatChangeLimit, chatHandler.Edit)...)
+	r.DELETE("/groups/:id/chat/messages/:messageId", chatRoute(chatChangeLimit, chatHandler.Delete)...)
+	r.PUT("/groups/:id/chat/messages/:messageId/reaction", chatRoute(chatChangeLimit, chatHandler.React)...)
+	r.DELETE("/groups/:id/chat/messages/:messageId/reaction", chatRoute(chatChangeLimit, chatHandler.Unreact)...)
+	r.POST("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, chatHandler.Pin)
+	r.DELETE("/groups/:id/chat/messages/:messageId/pin", authRequired, chatChangeLimit, requireGroupAdminByPathID, chatHandler.Unpin)
+	r.GET("/groups/:id/chat/pinned", chatRoute(nil, chatHandler.Pinned)...)
+	r.GET("/groups/:id/chat/search", chatRoute(chatSearchLimit, chatHandler.Search)...)
+	r.POST("/groups/:id/chat/typing", chatRoute(chatTypingLimit, chatHandler.Typing)...)
+	r.GET("/groups/:id/chat/mute", chatRoute(nil, chatHandler.Mute)...)
+	r.PUT("/groups/:id/chat/mute", chatRoute(chatChangeLimit, chatHandler.SetMute)...)
+	r.GET("/groups/:id/chat/stream", chatRoute(nil, chatHandler.Stream)...)
+	// Unread counts for every group at once (the header bubble and the
+	// Agora's group picker): one query, asked at most every 2 minutes by
+	// the client.
+	r.POST("/players/me/chat/unread", authRequired, handlers.PlayerRateLimit(rate.Every(10*time.Second), 6), chatHandler.Unread)
 
 	// Matches
 	// Creating a match and editing its scores are admin-only; reading them
@@ -284,6 +345,7 @@ func main() {
 	r.GET("/standings/scorers", authRequired, requireGroupMember, standingsHandler.GetScorers)
 	r.GET("/standings/motm", authRequired, requireGroupMember, standingsHandler.GetMotmStandings)
 	r.GET("/standings/predictions", authRequired, requireGroupMember, standingsHandler.GetPredictionStandings)
+	r.GET("/standings/agoranking", authRequired, requireGroupMember, standingsHandler.GetAgoranking)
 	r.GET("/standings/seasons", authRequired, requireGroupMember, standingsHandler.GetSeasons)
 
 	// Auth entry points are unauthenticated by necessity (a caller signing up,
@@ -307,6 +369,9 @@ func main() {
 	resetPasswordRateLimit := handlers.ProxiedRateLimit(rate.Every(3*time.Minute), 20)  // ~20/hour, burst 20 — tokens are unguessable 32-byte values, this is a courtesy cap, not the real defense
 
 	r.POST("/auth/signup", signupRateLimit, authHandler.Signup)
+	// The page the confirmation email opens; the token is an unguessable
+	// 32-byte value, so this is a courtesy cap like reset-password's.
+	r.POST("/auth/signup/verify", handlers.ProxiedRateLimit(rate.Every(time.Minute), 20), authHandler.VerifySignup)
 	r.POST("/auth/login", loginRateLimit, authHandler.Login)
 	r.POST("/auth/passkeys/options", handlers.ProxiedRateLimit(rate.Every(6*time.Second), 10), passkeyHandler.LoginOptions)
 	r.POST("/auth/passkeys/login", handlers.ProxiedRateLimit(rate.Every(6*time.Second), 10), passkeyHandler.Login)

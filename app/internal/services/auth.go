@@ -34,7 +34,17 @@ var (
 	// second one has to name the length to be actionable.
 	// The message is built from minPasswordLength rather than restating "8",
 	// so raising the floor can never leave the wording behind.
-	ErrPasswordTooShort     = fmt.Errorf("password must be at least %d characters long", minPasswordLength)
+	ErrPasswordTooShort = fmt.Errorf("password must be at least %d characters long", minPasswordLength)
+	// ErrPasswordTooLong rejects a password longer than maxPasswordLength
+	// characters. The real limit is bcrypt's 72 bytes (bcrypt refuses to hash
+	// more, which would otherwise surface as a server failure); 36 characters
+	// stay under it for every letter of the app's languages, accented or not,
+	// and a number in characters is one a player can understand.
+	ErrPasswordTooLong = fmt.Errorf("password must be at most %d characters long", maxPasswordLength)
+	// ErrPasswordTooManyBytes is the safety net under it: 36 characters can
+	// still exceed 72 bytes with emoji (4 bytes each) or other 3-byte
+	// characters (€, typographic quotes, Chinese, Japanese, Korean).
+	ErrPasswordTooManyBytes = errors.New("password has too many emoji or special characters")
 	ErrPlayerNotFound       = errors.New("player not found")
 	ErrPlayerAlreadyClaimed = errors.New("player already has an account")
 	ErrEmailAlreadyUsed     = errors.New("email already in use")
@@ -46,11 +56,8 @@ var (
 	// mot de passe".
 	ErrInvalidResetToken        = errors.New("invalid or expired reset token")
 	ErrPasswordResetUnavailable = errors.New("password reset is temporarily unavailable")
-	// ErrInviteCodeRequired is SignupNewPlayer's rejection when no invite code
-	// is supplied at all: signing up without joining a group is no longer
-	// allowed — every player must land in a group the moment they sign up, per
-	// a deliberate business decision (self-service group creation/joining is
-	// itself disabled, see GroupHandler.CreateGroup/JoinGroup).
+	// ErrInviteCodeRequired is a signup that neither joins a group with an
+	// invite code nor creates one: every new account lands in a group.
 	ErrInviteCodeRequired = errors.New("invite code is required")
 )
 
@@ -59,6 +66,20 @@ const tokenTTL = 7 * 24 * time.Hour
 // minPasswordLength is the floor for a password the caller is *choosing*.
 // Login also limits attempts by IP and by account.
 const minPasswordLength = 8
+
+// MinPasswordLength is the shortest password a player can choose, for the API
+// error that names it.
+const MinPasswordLength = minPasswordLength
+
+// maxPasswordLength is the longest password a player can choose, in
+// characters, and maxPasswordBytes the longest bcrypt will hash.
+const (
+	maxPasswordLength = 36
+	maxPasswordBytes  = 72
+)
+
+// MaxPasswordLength is maxPasswordLength, for the API error that names it.
+const MaxPasswordLength = maxPasswordLength
 
 // validateNewPassword is the whole policy, in the one place both paths that
 // let a caller choose a password go through (SignupNewPlayer and
@@ -80,6 +101,12 @@ func validateNewPassword(password string) error {
 	}
 	if utf8.RuneCountInString(password) < minPasswordLength {
 		return ErrPasswordTooShort
+	}
+	if utf8.RuneCountInString(password) > maxPasswordLength {
+		return ErrPasswordTooLong
+	}
+	if len(password) > maxPasswordBytes {
+		return ErrPasswordTooManyBytes
 	}
 	return nil
 }
@@ -118,10 +145,17 @@ type AuthService struct {
 	secret []byte
 	// PasswordResetMailer delivers the reset link to its intended recipient.
 	// Nil means recovery is unavailable for every account.
-	PasswordResetMailer func(email, link string) error
+	PasswordResetMailer func(email, link, locale string) error
+	// SignupMailer sends the signup emails (see RequestSignup). Nil means
+	// signup by email confirmation is unavailable.
+	SignupMailer func(email string, message SignupEmail) error
 	// Notifier hears about every player who joined a group by signing up
 	// with its invite code. Nil unless main.go wires one in.
 	Notifier MemberJoinedNotifier
+
+	// lastSeen remembers when this process last wrote each player's
+	// LastSeenAt, so TouchLastSeen skips the database between two writes.
+	lastSeen lastSeenCache
 }
 
 // MemberJoinedNotifier is told, after the signup has committed, that a new
@@ -135,7 +169,8 @@ type MemberJoinedNotifier interface {
 // when the env var is missing, and tests can pass a fixed secret without
 // depending on the environment.
 func NewAuthService(db *gorm.DB, secret string) *AuthService {
-	return &AuthService{DB: db, secret: []byte(secret), PasswordResetMailer: newPasswordResetMailer()}
+	send := newBrevoSender()
+	return &AuthService{DB: db, secret: []byte(secret), PasswordResetMailer: passwordResetMailer(send), SignupMailer: signupMailer(send)}
 }
 
 // Signup attaches email/password credentials to an existing Player. It never
@@ -181,91 +216,19 @@ func (s *AuthService) Signup(playerID uuid.UUID, email, password string) error {
 	return s.DB.Save(&player).Error
 }
 
-// SignupNewPlayer is the public signup flow: it creates a brand-new Player
-// and attaches email/password credentials to it in a single step, for
-// someone who has never been added to a group before and has no existing
-// Player row to claim.
+// SignupNewPlayer creates a brand-new Player with email/password credentials
+// and makes them a member of the group owning inviteCode, in one transaction,
+// with no email confirmation. The HTTP signup goes through RequestSignup and
+// CompleteSignup instead (or SignupSessionWith when no mailer is configured
+// outside production); this stays for the tests, the seeds and the
+// performance fixtures.
 //
-// Unlike Signup, it never checks Player.Name for uniqueness — a display
-// name may legitimately collide with another unrelated player's, and since
-// a player only ever has one account name shared across every group they
-// belong to, per-group uniqueness wouldn't make sense either. That's a
-// deliberate product decision, not an oversight: do not add a duplicate-name
-// check here.
-//
-// The account and its membership are created in one transaction after the
-// invitation is rechecked under the group lock.
+// It never checks Player.Name for uniqueness — a display name may
+// legitimately collide with another unrelated player's. That's a deliberate
+// product decision, not an oversight: do not add a duplicate-name check here.
 func (s *AuthService) SignupNewPlayer(name, email, password, inviteCode string) (uuid.UUID, error) {
-	return s.signupNewPlayer(name, email, password, inviteCode, nil)
-}
-
-func (s *AuthService) signupNewPlayer(name, email, password, inviteCode string, complete func(*gorm.DB, models.Player) error) (uuid.UUID, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return uuid.Nil, ErrEmptyPlayerName
-	}
-
-	email = normalizeEmail(email)
-	if email == "" {
-		return uuid.Nil, ErrEmailRequired
-	}
-	if err := validateNewPassword(password); err != nil {
-		return uuid.Nil, err
-	}
-
-	normalizedInviteCode := normalizeInviteCode(inviteCode)
-	if normalizedInviteCode == "" {
-		return uuid.Nil, ErrInviteCodeRequired
-	}
-	if _, err := groupForActiveInvite(s.DB, normalizedInviteCode); err != nil {
-		return uuid.Nil, err
-	}
-
-	var existing models.Player
-	result := s.DB.Where("email = ?", email).First(&existing)
-	if result.Error == nil {
-		return uuid.Nil, ErrEmailAlreadyUsed
-	}
-	if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
-		return uuid.Nil, result.Error
-	}
-
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	if err != nil {
-		return uuid.Nil, err
-	}
-
-	player := models.Player{
-		Name:         name,
-		Email:        &email,
-		PasswordHash: string(hash),
-	}
-	var groupID uuid.UUID
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&player).Error; err != nil {
-			return err
-		}
-
-		group, err := groupForActiveInvite(tx.Clauses(clause.Locking{Strength: "UPDATE"}), normalizedInviteCode)
-		if err != nil {
-			return err
-		}
-		groupID = group.ID
-		if err := addGroupMembership(tx, group.ID, player.ID, models.RoleMember); err != nil {
-			return err
-		}
-		if complete != nil {
-			return complete(tx, player)
-		}
-		return nil
-	})
-	if err != nil {
-		return uuid.Nil, err
-	}
-	if s.Notifier != nil {
-		s.Notifier.MemberJoined(groupID, player.ID, player.Name)
-	}
-	return player.ID, nil
+	result, err := s.signup(SignupSpec{Name: name, Email: email, Password: password, InviteCode: inviteCode}, nil)
+	return result.PlayerID, err
 }
 
 // Login checks email/password and returns a signed JWT on success. The error
@@ -302,7 +265,7 @@ func validPassword(player models.Player, password string) bool {
 // ForgotPassword issues and emails a reset link for the registered account,
 // on FRONTEND_BASE_URL. See ForgotPasswordFrom.
 func (s *AuthService) ForgotPassword(email string) error {
-	return s.ForgotPasswordFrom(email, "")
+	return s.ForgotPasswordFrom(email, "", "")
 }
 
 // ResetLinkBase is the frontend the reset link points at: the origin the
@@ -323,7 +286,9 @@ func ResetLinkBase(frontendOrigin string) string {
 
 // ForgotPasswordFrom issues and emails a reset link for the registered
 // account, on frontendOrigin (already checked against the allowed origins)
-// or, when it is empty, on FRONTEND_BASE_URL.
+// or, when it is empty, on FRONTEND_BASE_URL. The email is written in the
+// language the player saved, else the request's Accept-Language (see
+// EmailLocale).
 //
 // An unknown email returns nil, not an error: answering differently would turn
 // this endpoint into an email-enumeration oracle, the very thing Login avoids
@@ -331,7 +296,7 @@ func ResetLinkBase(frontendOrigin string) string {
 // the unknown-email path still generates a token it throws away, so the two
 // branches cost roughly the same time — a best effort, not a constant-time
 // guarantee.
-func (s *AuthService) ForgotPasswordFrom(email, frontendOrigin string) error {
+func (s *AuthService) ForgotPasswordFrom(email, frontendOrigin, acceptLanguage string) error {
 	if s.PasswordResetMailer == nil {
 		return ErrPasswordResetUnavailable
 	}
@@ -359,7 +324,7 @@ func (s *AuthService) ForgotPasswordFrom(email, frontendOrigin string) error {
 	link := fmt.Sprintf("%s/reset-password?token=%s", ResetLinkBase(frontendOrigin), url.QueryEscape(rawToken))
 	// Keep the same caller-visible response when delivery to a registered
 	// account fails. Mail transport errors may contain the recipient or link.
-	if err := s.PasswordResetMailer(email, link); err != nil {
+	if err := s.PasswordResetMailer(email, link, EmailLocale(player.Locale, acceptLanguage)); err != nil {
 		log.Print("[password reset] email delivery failed")
 	}
 	return nil
@@ -634,6 +599,17 @@ func (s *AuthService) DeleteAccount(playerID uuid.UUID, password string) error {
 		if err := tx.Where("player_id = ?", playerID).Delete(&models.NotificationPreference{}).Error; err != nil {
 			return err
 		}
+		// Chat: their reactions go, like a vote cast, and so do their mutes.
+		// Their messages stay, shown as "Deleted account" (see
+		// models.ChatMessage). The messages they reacted to keep their
+		// revision: a client holding one drops the reaction on its next
+		// reload.
+		if err := tx.Where("player_id = ?", playerID).Delete(&models.ChatReaction{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("player_id = ?", playerID).Delete(&models.ChatMute{}).Error; err != nil {
+			return err
+		}
 
 		return tx.Model(&models.Player{}).
 			Where("id = ?", playerID).
@@ -643,6 +619,8 @@ func (s *AuthService) DeleteAccount(playerID uuid.UUID, password string) error {
 				"password_hash":      "",
 				"token_version":      gorm.Expr("token_version + 1"),
 				"guide_completed_at": nil,
+				"last_seen_at":       nil,
+				"locale":             nil,
 			}).Error
 	})
 }

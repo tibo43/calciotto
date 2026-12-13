@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"app/internal/models"
@@ -29,9 +30,10 @@ import (
 //   - kickoff_reminder: kick-off is at most KickoffReminderLead away (the
 //     roster once composed, otherwise the confirmed sign-ups).
 //   - motm_announced: the Man of the Match vote has closed, announced at
-//     MotmAnnounceAt (09:00 in Rome on the closing day): the winners, ties
-//     included, and every other player who voted (once per match, sent by
-//     the tick; see notifications_motm.go).
+//     MotmAnnounceAt (at the close for a scheduled match, else 09:00 in
+//     Rome on the closing day): the winners, ties included, and every other
+//     player who voted (once per match, sent by the tick; see
+//     notifications_motm.go).
 //   - result_recorded: an admin saved the score for the first time, so the
 //     result is in and Man of the Match voting is open (the roster, who are
 //     the only ones allowed to vote).
@@ -51,7 +53,9 @@ import (
 // every minute with Authorization: Bearer <NOTIFICATIONS_TICK_SECRET>,
 // which runs Tick. Each match records when each of the time-driven ones went
 // out, so however many ticks see it, it is sent once, and a tick that runs
-// late still sends what is due.
+// late still sends what is due. The route calls TickIfDue, which skips the
+// database entirely until the next notification is due, so Neon can suspend
+// between notifications (notifications_schedule.go).
 //
 // Every player can subscribe (models.FeaturePushNotifications is launched,
 // see models.LaunchedFeatures), and each can turn any of them off
@@ -75,6 +79,7 @@ const (
 	// PushTypeMemberJoined goes to a group's admins only, so an invite code
 	// that reached the wrong person shows up the moment it is used.
 	PushTypeMemberJoined = "member_joined"
+	// The three chat types are in notifications_chat.go.
 )
 
 // AllPushTypes is every notification a player can turn off, in the order the
@@ -88,6 +93,9 @@ var AllPushTypes = []string{
 	PushTypePredictionsSettled,
 	PushTypeKickoffReminder,
 	PushTypeMemberJoined,
+	PushTypeChatMessage,
+	PushTypeChatMention,
+	PushTypeChatReaction,
 }
 
 // KickoffReminderLead is how long before kick-off the reminder becomes due.
@@ -142,9 +150,18 @@ type PushMessage struct {
 	GroupName string     `json:"groupName,omitempty"`
 	KickoffAt *time.Time `json:"kickoffAt,omitempty"`
 	TeamName  string     `json:"teamName,omitempty"`
-	// PlayerName is set only on member_joined: who joined the group.
-	PlayerName string      `json:"playerName,omitempty"`
-	Score      []PushScore `json:"score,omitempty"`
+	// PlayerName is who joined the group (member_joined), wrote the message
+	// (chat_message, chat_mention) or reacted (chat_reaction).
+	PlayerName string `json:"playerName,omitempty"`
+	// Text is the start of the chat message concerned (chat types only).
+	Text string `json:"text,omitempty"`
+	// Reply is set on a chat_mention sent because the message replies to
+	// one of the recipient's messages rather than mentioning them.
+	Reply bool `json:"reply,omitempty"`
+	// Gif is set when the chat message concerned is a GIF (Text is then
+	// empty): the push says so instead of quoting it.
+	Gif   bool        `json:"gif,omitempty"`
+	Score []PushScore `json:"score,omitempty"`
 	// Points is set only on predictions_settled: what this recipient earned
 	// on their one prediction (the odds minus the implicit token, or −1).
 	// A pointer so the field is absent on every other notification.
@@ -154,6 +171,10 @@ type PushMessage struct {
 	// several on a tie.
 	Winner  bool     `json:"winner,omitempty"`
 	Winners []string `json:"winners,omitempty"`
+	// Locale is the language the recipient chose in the app (players.locale),
+	// set by send, never by a trigger. Absent when they follow their phone:
+	// the service worker then reads the phone's own languages.
+	Locale string `json:"locale,omitempty"`
 }
 
 // PushScore is one team's line of a recorded result.
@@ -169,6 +190,12 @@ type PushSubscriptionInput struct {
 		P256dh string `json:"p256dh"`
 		Auth   string `json:"auth"`
 	} `json:"keys"`
+	// Reason says why the frontend is sending it (pushNotifications.js):
+	// "enable" (the player turned them on), "restore" (Chrome had dropped
+	// the subscription and the app put it back, permission still granted) or
+	// "resync" (the daily re-send of a live one). Only logged, so a lost
+	// subscription can be told apart from one the player turned back on.
+	Reason string `json:"reason"`
 }
 
 // PushSender delivers one encrypted payload to one subscription. It returns
@@ -189,6 +216,9 @@ type NotificationService struct {
 	// goroutine, so an admin saving a roster never waits on push services;
 	// tests replace it to run inline.
 	Dispatch func(func())
+	// schedule is what TickIfDue remembers about the next notification due
+	// (notifications_schedule.go).
+	schedule tickSchedule
 }
 
 func NewNotificationService(db *gorm.DB, sender PushSender, matches *MatchService) *NotificationService {
@@ -313,8 +343,10 @@ func (s *NotificationService) send(groupID uuid.UUID, messages map[uuid.UUID]Pus
 		log.Printf("[push] could not load subscriptions: %v", err)
 		return
 	}
+	locales := s.chosenLocales(playerIDs)
 	for _, sub := range subs {
 		message := messages[sub.PlayerID]
+		message.Locale = locales[sub.PlayerID]
 		if optedOut[sub.PlayerID][message.Type] {
 			log.Printf("[push] %s skipped for player %s subscription %s: turned off", message.Type, sub.PlayerID, sub.ID)
 			continue
@@ -324,21 +356,40 @@ func (s *NotificationService) send(groupID uuid.UUID, messages map[uuid.UUID]Pus
 			log.Printf("[push] could not encode message: %v", err)
 			continue
 		}
-		// Logged by ids only: the endpoint and keys are credentials.
+		// Logged by ids and push service only: the endpoint and keys are
+		// credentials.
 		status, err := s.Sender.Send(sub, payload)
 		if err != nil {
 			// A subscription whose endpoint is no longer allowed would fail
 			// on every dispatch, so it goes the same way as a gone one.
 			if errors.Is(err, ErrPushSubscriptionGone) || errors.Is(err, ErrInvalidPushSubscription) {
-				log.Printf("[push] %s to player %s subscription %s: HTTP %d, subscription no longer valid, deleted", message.Type, sub.PlayerID, sub.ID, status)
+				log.Printf("[push] %s to player %s subscription %s via %s: HTTP %d, subscription no longer valid, deleted", message.Type, sub.PlayerID, sub.ID, pushServiceName(sub.Endpoint), status)
 				s.DB.Delete(&models.PushSubscription{}, "id = ?", sub.ID)
 				continue
 			}
-			log.Printf("[push] %s to player %s subscription %s failed: HTTP %d: %v", message.Type, sub.PlayerID, sub.ID, status, err)
+			log.Printf("[push] %s to player %s subscription %s via %s failed: HTTP %d: %v", message.Type, sub.PlayerID, sub.ID, pushServiceName(sub.Endpoint), status, err)
 			continue
 		}
-		log.Printf("[push] %s sent to player %s subscription %s: HTTP %d", message.Type, sub.PlayerID, sub.ID, status)
+		log.Printf("[push] %s sent to player %s subscription %s via %s: HTTP %d", message.Type, sub.PlayerID, sub.ID, pushServiceName(sub.Endpoint), status)
 	}
+}
+
+// chosenLocales is the language each player chose in the app. A player who
+// follows their phone (no saved language) is absent. A failed lookup is not an
+// error worth dropping the push for: the worker then uses the phone's language.
+func (s *NotificationService) chosenLocales(playerIDs []uuid.UUID) map[uuid.UUID]string {
+	out := make(map[uuid.UUID]string)
+	var players []models.Player
+	if err := s.DB.Select("id", "locale").Where("id IN ? AND locale IS NOT NULL", playerIDs).Find(&players).Error; err != nil {
+		log.Printf("[push] could not load languages: %v", err)
+		return out
+	}
+	for _, player := range players {
+		if player.Locale != nil && slices.Contains(models.SupportedLocales, *player.Locale) {
+			out[player.ID] = *player.Locale
+		}
+	}
+	return out
 }
 
 // optedOut is the set of types each player has turned off. A player with no
@@ -479,8 +530,11 @@ func (s *NotificationService) rosterSaved(event RosterSavedEvent, now time.Time)
 	// The first save that places anyone starts the predictions_open clock
 	// (see PredictionsOpenDelay). Later saves only move players: they still
 	// tell them, but the clock keeps its first value.
-	if _, err := s.claim(match.ID, "team_assigned_notified_at", now); err != nil {
+	if claimed, err := s.claim(match.ID, "team_assigned_notified_at", now); err != nil {
 		log.Printf("[push] could not record the first team notification for match %s: %v", match.ID, err)
+	} else if claimed {
+		// predictions_open now falls due PredictionsOpenDelay from here.
+		s.InvalidateSchedule()
 	}
 	s.send(match.GroupID, messages)
 	return nil
@@ -634,6 +688,13 @@ type TickResult struct {
 	KickoffReminders   int `json:"kickoff_reminders"`
 	PredictionsSettled int `json:"predictions_settled"`
 	MotmAnnounced      int `json:"motm_announced"`
+	// Skipped is set by TickIfDue when nothing could be due, so the tick
+	// answered without querying the database.
+	Skipped bool `json:"skipped,omitempty"`
+	// retry is set when a match that was due could not be read, so it was
+	// left unclaimed for the next tick: TickIfDue then keeps no due time and
+	// the next tick runs in full, as every tick did before it.
+	retry bool
 }
 
 // Tick sends every time-driven notification that is due at now. Each type is
@@ -651,11 +712,7 @@ func (s *NotificationService) Tick(now time.Time) (TickResult, error) {
 		{PushTypePredictionsOpen, func() error { return s.tickPredictionsOpen(now, &result) }},
 		{PushTypePredictionsSettled, func() error { return s.tickPredictionsSettled(now, &result) }},
 		{PushTypeKickoffReminder, func() error { return s.tickKickoffReminders(now, &result) }},
-		{PushTypeMotmAnnounced, func() error {
-			sent, err := s.tickMotm(now)
-			result.MotmAnnounced = sent
-			return err
-		}},
+		{PushTypeMotmAnnounced, func() error { return s.tickMotm(now, &result) }},
 	}
 	var errs []error
 	for _, step := range steps {
@@ -707,6 +764,7 @@ func (s *NotificationService) tickPredictionsOpen(now time.Time, result *TickRes
 		sent, err := s.notifyPredictionsOpen(match, now)
 		if err != nil {
 			log.Printf("[push] predictions-open notification for match %s failed: %v", match.ID, err)
+			result.retry = true
 			continue
 		}
 		if sent {
@@ -731,6 +789,7 @@ func (s *NotificationService) tickPredictionsSettled(now time.Time, result *Tick
 		sent, err := s.notifyPredictionsSettled(match, now)
 		if err != nil {
 			log.Printf("[push] predictions-settled notification for match %s failed: %v", match.ID, err)
+			result.retry = true
 			continue
 		}
 		if sent {

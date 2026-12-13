@@ -12,6 +12,7 @@ vi.mock('@/services/api', () => ({
 }));
 
 const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
 const dayAgo = (n) => new Date(Date.now() - n * DAY).toISOString().slice(0, 10);
 const played = (id, daysAgo) => ({
   ID: id, Date: dayAgo(daysAgo),
@@ -67,7 +68,7 @@ describe('HomeV2.vue with nothing scheduled', () => {
   it('shows the MOTM line only while the header match vote is open', async () => {
     const yesterday = { ...played('y', 1), ResultRecordedAt: new Date(Date.now() - DAY).toISOString() };
     const open = await mountHome([yesterday]);
-    expect(open.find('.motm-row').text()).toBe('Star of the Match vote open · Vote in match details');
+    expect(open.find('.motm-row').text()).toBe('MVP vote open · Vote in match details');
     expect(JSON.parse(open.find('.motm-row').attributes('data-to')).params.id).toBe('y');
     const closed = await mountHome([played('last', 3)]);
     expect(closed.find('.motm-row').exists()).toBe(false);
@@ -109,7 +110,7 @@ describe('HomeV2.vue Latest matches rows', () => {
     const wrapper = await mountHome([next, yesterday, played('old', 9)]);
     const [row, old] = wrapper.findAll('.list .row');
     expect(row.attributes('aria-describedby')).toBe('row-sub-y');
-    expect(row.find('#row-sub-y').text()).toBe('Star of the Match vote open');
+    expect(row.find('#row-sub-y').text()).toBe('MVP vote open');
     expect(old.attributes('aria-describedby')).toBeUndefined();
   });
 });
@@ -174,9 +175,10 @@ describe('HomeV2.vue with a match scheduled', () => {
     expect(getMatchVotes).not.toHaveBeenCalled();
   });
 
-  it('marks that match row « Star of the Match vote open » in grey, in place of its kick-off time, while its vote is open', async () => {
+  it('marks that match row « MVP vote open » in grey, in place of its kick-off time, while its vote is open', async () => {
+    // Kicked off 20 hours ago: inside the 24-hour vote window.
     const yesterday = {
-      ...played('y', 1), ScheduledAt: new Date(Date.now() - DAY).toISOString(),
+      ...played('y', 1), ScheduledAt: new Date(Date.now() - 20 * HOUR).toISOString(),
       ResultRecordedAt: new Date(Date.now() - DAY).toISOString(),
     };
     const before = { ...played('before', 8), ScheduledAt: new Date(Date.now() - 8 * DAY).toISOString() };
@@ -184,7 +186,7 @@ describe('HomeV2.vue with a match scheduled', () => {
     const [row, older] = wrapper.findAll('.list .row');
     expect(JSON.parse(row.attributes('data-to')).params.id).toBe('y');
     expect(row.findAll('.row-sub')).toHaveLength(1);
-    expect(row.find('.row-sub').text()).toBe('Star of the Match vote open');
+    expect(row.find('.row-sub').text()).toBe('MVP vote open');
     expect(row.find('.row-sub').classes()).toContain('row-sub-vote');
     expect(older.find('.row-sub').text()).toMatch(/^\w+ \d{2}:\d{2}$/);
     expect(older.find('.row-sub-vote').exists()).toBe(false);
@@ -244,5 +246,83 @@ describe('HomeV2.vue match button', () => {
     expect(kids).toHaveLength(2);
     expect(kids.at(0).text()).toBe('View match');
     expect(kids.at(1).classes()).toContain('hero-manage');
+  });
+});
+
+describe('HomeV2.vue places left', () => {
+  const open = (max) => ({
+    ...played('next', -3), Teams: [], ScheduledAt: new Date(Date.now() + 3 * DAY).toISOString(),
+    RegistrationOpensAt: new Date(Date.now() - DAY).toISOString(), MaxPlayers: max,
+  });
+
+  it.each([[1, 'place left'], [2, 'places left'], [16, 'places left']])('with %s place(s) free reads « %s »', async (max, label) => {
+    const wrapper = await mountHome([open(max)]);
+    expect(wrapper.find('.hero-spots .num').text()).toBe(String(max));
+    expect(wrapper.find('.hero-spots .cap-line').text()).toBe(label);
+  });
+});
+
+describe('HomeV2.vue while sign-ups are not open yet', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
+
+  // The creator signed themselves up at creation: one sign-up already.
+  const notOpen = (extra = {}) => ({
+    ...played('next', -5), ScheduledAt: new Date(Date.now() + 5 * DAY).toISOString(),
+    RegistrationOpensAt: '2099-01-01T00:00:00Z', MaxPlayers: 16, RegistrationCount: 1,
+    Teams: [{ ID: 'a', Name: 'Black', Score: 0, Players: [] }, { ID: 'b', Name: 'White', Score: 0, Players: [] }], ...extra
+  });
+
+  it('shows only when sign-ups open, in place of the places, the bar and the buttons', async () => {
+    getToken.mockReturnValue(`x.${btoa(JSON.stringify({ player_id: 'me' }))}.y`);
+    getMatchRegistrations.mockResolvedValueOnce([{ PlayerID: 'me', IsWaiting: false, Position: 1 }]);
+    const opensAt = new Date(Date.now() + 2 * DAY);
+    opensAt.setHours(12, 0, 0, 0);
+    const wrapper = await mountHome([notOpen({ RegistrationOpensAt: opensAt.toISOString() })], true);
+    const hero = wrapper.find('.hero');
+    expect(hero.find('.label').text()).toBe('Next match');
+    expect(hero.find('.hero-status-btn').text()).toBe('View match');
+    expect(hero.find('.hero-manage').exists()).toBe(true);
+    expect(hero.find('.signup-opens-label').text()).toBe('Sign-ups open');
+    expect(hero.find('.signup-opens-time').text()).toBe('12:00');
+    expect(hero.find('.signup-opens-day').text()).toMatch(/^\w{3} \d{1,2} \w{3}$/);
+    expect(hero.find('.hero-spots').exists()).toBe(false);
+    expect(hero.find('.bar').exists()).toBe(false);
+    expect(hero.find('.actions').exists()).toBe(false);
+    expect(hero.find('.reg-you').exists()).toBe(false);
+    expect(hero.text()).not.toMatch(/places|signed up|Sign up|Withdraw/i);
+    getToken.mockReturnValue('');
+  });
+
+  it('says only that sign-ups are not open yet when the opening has no time', async () => {
+    const wrapper = await mountHome([notOpen({ RegistrationOpensAt: '2099-01-01' })]);
+    expect(wrapper.find('.signup-opens-label').text()).toBe('Sign-ups not open yet');
+    expect(wrapper.find('.signup-opens-at').exists()).toBe(false);
+    expect(wrapper.find('.hero-spots').exists()).toBe(false);
+  });
+
+  it('keeps the places once the list is open', async () => {
+    const wrapper = await mountHome([notOpen({ RegistrationOpensAt: new Date(Date.now() - DAY).toISOString() })]);
+    expect(wrapper.find('.signup-opens').exists()).toBe(false);
+    expect(wrapper.find('.hero-spots').exists()).toBe(true);
+  });
+
+  it('reloads when sign-ups open, and stops waiting once unmounted', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const wrapper = await mountHome([notOpen({ RegistrationOpensAt: new Date(Date.now() + 60 * 1000).toISOString() })]);
+    expect(getMatchesDetails).toHaveBeenCalledTimes(1);
+    getMatchesDetails.mockResolvedValue([notOpen({ RegistrationOpensAt: new Date(Date.now() - 1000).toISOString() })]);
+    await vi.advanceTimersByTimeAsync(61 * 1000 + 100);
+    await flushPromises();
+    expect(getMatchesDetails).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.signup-opens').exists()).toBe(false);
+    expect(wrapper.find('.hero .actions .btn').text()).toBe('Sign up');
+
+    getMatchesDetails.mockResolvedValue([notOpen({ RegistrationOpensAt: new Date(Date.now() + 60 * 1000).toISOString() })]);
+    await wrapper.vm.load();
+    await flushPromises();
+    expect(vi.getTimerCount()).toBe(1);
+    wrapper.unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

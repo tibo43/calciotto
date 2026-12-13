@@ -1,5 +1,4 @@
-// Profile, group, notifications, group settings, and account with design-v2
-// on. The flag stays off in every other spec.
+// Profile, group, notifications, group settings, and account.
 
 const { test, expect } = require('@playwright/test');
 const data = require('./fixtures/data');
@@ -14,7 +13,7 @@ stats.Email = 'thibaut@example.com';
 
 // push-notifications too: the Notifications row and page only exist for
 // players with that feature, as on today's profile.
-const V2 = { features: ['design-v2', 'push-notifications'], playerStats: stats };
+const V2 = { features: ['push-notifications'], playerStats: stats };
 const GROUP = `/profile/groups/${data.GROUP_ID}`;
 const WEBSITE_LABEL = 'Request to join our group chat';
 const groupsWithDetails = data.groups.map((group) => group.id === data.GROUP_ID ? {
@@ -46,7 +45,7 @@ test.describe('design v2 profile', () => {
   test('profile', async ({ page }) => {
     const { unstubbed } = await openProfile(page, '/profile');
     await expect(page.getByRole('heading', { name: 'Thibaut Fabre' })).toBeVisible();
-    await expect(page.locator('label.ctx')).toHaveCount(0);
+    await expect(page.locator('button.ctx')).toHaveCount(0);
     await expect(page.getByText('2 groups combined')).toBeVisible();
     await expect(page).toHaveScreenshot('v2-profile.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
@@ -72,7 +71,7 @@ test.describe('design v2 profile', () => {
     const { unstubbed } = await openProfile(page, GROUP, { groups: groupsWithDetails });
     await expect(page.getByRole('link', { name: 'Group settings' })).toBeVisible();
     await expect(page.getByRole('link', { name: WEBSITE_LABEL })).toHaveAttribute('href', 'https://example.test/football-group');
-    await expect(page.locator('label.ctx')).toHaveCount(0);
+    await expect(page.locator('button.ctx')).toHaveCount(0);
     await expect(page).toHaveScreenshot('v2-profile-group.png', { fullPage: true });
     expectEverythingStubbed(unstubbed);
   });
@@ -158,6 +157,23 @@ test.describe('design v2 profile', () => {
     expectEverythingStubbed(unstubbed);
   });
 
+  // Deleting the account: a pop-up centred over the page on a wide screen, a
+  // sheet from the bottom on a phone, whole wherever the page was scrolled.
+  for (const project of ['', ' @mobile']) {
+    test(`account deletion confirmation${project}`, async ({ page }) => {
+      const { unstubbed } = await openProfile(page, '/profile/account');
+      await page.locator('.danger .btn-danger').click();
+      const dialog = page.getByRole('dialog', { name: 'Confirm deletion' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.locator('#delete-password')).toBeFocused();
+      const box = await dialog.boundingBox();
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height + 1);
+      await expect(page).toHaveScreenshot(`v2-profile-delete${project ? '-mobile' : ''}.png`);
+      expectEverythingStubbed(unstubbed);
+    });
+  }
+
   // Two positions ticked, one tap at a time, each saved with the toast.
   async function tickTwoPositions(page) {
     const group = page.getByRole('group', { name: 'Where you like to play' });
@@ -232,6 +248,21 @@ test.describe('design v2 profile', () => {
     await expect(page.locator('.invite-tiles')).toHaveCount(0);
     await expect(page).toHaveScreenshot('v2-profile-settings-no-invite-mobile.png', { fullPage: true });
     await expectNoHorizontalOverflow(page);
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test('renew code confirmation', async ({ page }) => {
+    const { unstubbed } = await openProfile(page, `${GROUP}/settings`, { groups: groupsWithDetails });
+    await openCard(page, 'Invite players');
+    await page.getByRole('button', { name: 'Renew', exact: true }).click();
+    const pop = page.locator('.confirm-pop');
+    await expect(pop.getByRole('heading', { name: 'Renew the code?' })).toBeVisible();
+    await pop.scrollIntoViewIfNeeded();
+    // Under the buttons, now on the card's right, and inside the card.
+    const card = await page.locator('.invitation-v2 .invite-body').boundingBox();
+    const box = await pop.boundingBox();
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    await expect(page).toHaveScreenshot('v2-profile-settings-renew.png');
     expectEverythingStubbed(unstubbed);
   });
 

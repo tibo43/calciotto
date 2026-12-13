@@ -27,12 +27,10 @@ const CURRENT_PLAYER_ID = '33333333-3333-4333-8333-333333333333';
 const TEAM_RED = {
   ID: 'aaaaaaaa-0000-4000-8000-000000000001',
   Name: 'Les Rouges',
-  Colour: 'red',
 };
 const TEAM_BLUE = {
   ID: 'aaaaaaaa-0000-4000-8000-000000000002',
   Name: 'Les Bleus',
-  Colour: 'blue',
 };
 
 const player = (n, name, goals) => ({
@@ -124,6 +122,18 @@ const scheduledClosedMatch = {
   RegistrationsClosedAt: '2026-09-04T09:00:00+02:00',
 };
 
+// A scheduled match whose sign-ups open on Sunday 6 Sep at 12:00, two days
+// after FIXED_NOW: its creator signed up when creating it, so one sign-up
+// already, which the page must not show yet.
+const scheduledNotOpenMatch = {
+  ...scheduledOpenMatch,
+  ID: 'cccccccc-0000-4000-8000-000000000005',
+  Date: '2026-09-10',
+  ScheduledAt: '2026-09-10T19:45:00+02:00',
+  RegistrationOpensAt: '2026-09-06T12:00:00+02:00',
+  RegistrationCount: 1,
+};
+
 // Newest last, as GetMatchesDetails returns them (ordered by date).
 const matches = [olderPlayedMatch, playedMatch, scheduledOpenMatch];
 
@@ -174,6 +184,27 @@ const motmStandings = [
   { PlayerID: 'e2', Name: 'Marco Rossi', Awards: 3, IsMember: true },
   { PlayerID: 'e6', Name: 'Davide Fontana', Awards: 1, IsMember: false },
 ];
+
+// GET /standings/agoranking — models.Agoranking, the same players as
+// pointsStandings above (with the same IsMember: false row). Ratings are
+// (points + N × average) ÷ (matches + N) with N = 3 and an average of 1.42.
+const agoranking = {
+  Matches: 9,
+  N: 3,
+  GroupAverage: 1.42,
+  Ranked: [
+    { PlayerID: 'e1', Name: 'Andrea Conti', Played: 9, Won: 6, Drawn: 2, Lost: 1, Points: 20, Rating: 2.0217, IsMember: true },
+    { PlayerID: 'e2', Name: 'Marco Rossi', Played: 9, Won: 5, Drawn: 2, Lost: 2, Points: 17, Rating: 1.7717, IsMember: true },
+    { PlayerID: 'e3', Name: 'Matteo Ricci', Played: 8, Won: 4, Drawn: 3, Lost: 1, Points: 15, Rating: 1.7509, IsMember: true },
+    { PlayerID: CURRENT_PLAYER_ID, Name: 'Thibaut Fabre', Played: 9, Won: 4, Drawn: 1, Lost: 4, Points: 13, Rating: 1.4383, IsMember: true },
+    { PlayerID: 'e5', Name: 'Luca Bianchi', Played: 7, Won: 3, Drawn: 1, Lost: 3, Points: 10, Rating: 1.426, IsMember: true },
+    { PlayerID: 'e6', Name: 'Davide Fontana', Played: 6, Won: 2, Drawn: 1, Lost: 3, Points: 7, Rating: 1.2511, IsMember: false },
+  ],
+  Unranked: [
+    { PlayerID: 'e7', Name: 'Paolo Ferrari', Played: 2, Won: 2, Drawn: 0, Lost: 0, Points: 6, Rating: 2.088, IsMember: true },
+    { PlayerID: 'e8', Name: 'Nicola Sanna', Played: 1, Won: 0, Drawn: 1, Lost: 0, Points: 1, Rating: 1.315, IsMember: true },
+  ],
+};
 
 // GET /matches/:id/votes — models.MatchVoteSummary. A single default tally
 // reused regardless of which match is selected, the same "only GET is
@@ -315,15 +346,17 @@ const predictionHistory = (flags) => flags.map((correct, index) => ({
   Points: correct ? 0.8 : -1,
 }));
 const predictionStandings = [
-  { PlayerID: 'e1', Name: 'Andrea Conti', Points: 8.4, IsMember: true, History: predictionHistory([true, true, false, true, true]) },
-  { PlayerID: CURRENT_PLAYER_ID, Name: 'Thibaut Fabre', Points: 6.1, IsMember: true, History: predictionHistory([true, false, true, true, false]) },
-  { PlayerID: 'e2', Name: 'Marco Rossi', Points: -0.9, IsMember: true, History: predictionHistory([false, true, true, false, true]) },
-  { PlayerID: 'e6', Name: 'Davide Fontana', Points: 0, IsMember: false, History: predictionHistory([false, false, true]) },
+  { PlayerID: 'e1', Name: 'Andrea Conti', Points: 8.4, IsMember: true, History: predictionHistory([true, true, false, true, true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'won', Points: 0.8 }] },
+  { PlayerID: CURRENT_PLAYER_ID, Name: 'Thibaut Fabre', Points: 6.1, IsMember: true, History: predictionHistory([true, false, true, true, false]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'lost', Points: -1 }] },
+  { PlayerID: 'e2', Name: 'Marco Rossi', Points: -0.9, IsMember: true, History: predictionHistory([false, true, true, false, true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'won', Points: 0.8 }] },
+  // One bet, on the first of the group's last five matches: "✓ – – – –".
+  { PlayerID: 'e7', Name: 'Claudio Salinas', Points: 0.8, IsMember: true, History: predictionHistory([true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'won', Points: 0.8 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000003', Result: 'none', Points: 0 }, { MatchID: 'ffffffff-0000-4000-8000-000000000004', Result: 'none', Points: 0 }] },
+  { PlayerID: 'e6', Name: 'Davide Fontana', Points: 0, IsMember: false, History: predictionHistory([false, false, true]), Last5: [{ MatchID: 'ffffffff-0000-4000-8000-000000000000', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000001', Result: 'lost', Points: -1 }, { MatchID: 'ffffffff-0000-4000-8000-000000000002', Result: 'won', Points: 0.8 }] },
 ];
 
 const teams = [
-  { id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Les Bleus', colour: 'blue' },
-  { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Les Rouges', colour: 'red' },
+  { id: 'aaaaaaaa-0000-4000-8000-000000000002', name: 'Les Bleus' },
+  { id: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Les Rouges' },
 ];
 
 const inviteCode = 'ABC23XYZ';
@@ -343,11 +376,83 @@ const notificationPreferences = {
   kickoff_reminder: true,
 };
 
+
+// GET /groups/:id/chat/messages — the active group's thread, oldest first, on
+// the three days before FIXED_NOW (Friday 4 Sep 2026, 10:00 in Paris). Ids
+// are the server's bigserial; the current player is `CURRENT_PLAYER_ID`.
+const CHAT_AUTHORS = {
+  me: [CURRENT_PLAYER_ID, 'Thibaut Fabre'],
+  marco: ['c1', 'Marco Pellegrini'],
+  damien: ['c2', 'Damien'],
+  jacopo: ['c3', 'Jacopo Mascagna'],
+  lorenzo: ['c4', 'Lorenzo'],
+  pierre: ['c5', 'Pierre Laurent'],
+  hassam: ['c6', 'Hassam'],
+  mathias: ['c7', 'Mathias'],
+};
+const chatAt = (day, time) => `2026-09-0${day}T${time}:00+02:00`;
+const chatMessage = (id, who, day, time, text, extra = {}) => ({
+  id, revision: id, author_id: CHAT_AUTHORS[who][0], author_name: CHAT_AUTHORS[who][1], text, created_at: chatAt(day, time),
+  mentions: [], reactions: [], ...extra,
+});
+const chatMessages = [
+  chatMessage(101, 'me', 2, '19:05', 'Teams for Thursday are up.'),
+  chatMessage(102, 'marco', 2, '19:12', 'Looks balanced, nice.'),
+  chatMessage(103, 'damien', 2, '19:20', 'I will bring the ball.'),
+  chatMessage(104, 'jacopo', 3, '22:38', 'Good game tonight, thanks all.'),
+  chatMessage(105, 'jacopo', 3, '22:41', 'Who has my blue bib?'),
+  chatMessage(106, 'damien', 3, '22:44', 'I think Lorenzo took it by mistake.'),
+  chatMessage(107, 'lorenzo', 3, '22:47', 'Got it, bringing it next Thursday.'),
+  chatMessage(108, 'me', 3, '22:50', 'Thanks Lorenzo! Teams for next week go up on Monday.'),
+  chatMessage(109, 'pierre', 4, '08:12', 'Anyone free for a kick-about on Sunday morning?'),
+  chatMessage(110, 'marco', 4, '08:19', 'I am in.'),
+  chatMessage(111, 'marco', 4, '08:20', 'River park?'),
+  chatMessage(112, 'hassam', 4, '08:31', 'Count me in. 10:30?'),
+  chatMessage(113, 'mathias', 4, '09:02', 'Cannot make Sunday, sorry. Next Thursday for sure.'),
+  chatMessage(114, 'jacopo', 4, '09:10', 'Sunday, 10:30, river park. Bring water.'),
+  chatMessage(115, 'me', 4, '09:12', 'See you there.'),
+];
+// The read marker that leaves three messages unread (112, 113, 114: 115 is
+// mine and never counts).
+const chatReadMarker = 111;
+// Chat v2 on one screen: a reply, reactions (mine included), an edited
+// message, one deleted by its author and one by an admin, a mention of me
+// with a link, and a pinned message.
+const quote = (message) => ({ id: message.id, author_id: message.author_id, author_name: message.author_name, text: message.text, deleted: false });
+const chatPinnedMessage = chatMessage(301, 'jacopo', 4, '08:40', 'Sunday, 10:30, river park. Bring water.', { pinned_at: chatAt(4, '08:45'), pinned_by: CURRENT_PLAYER_ID });
+const chatAsk = chatMessage(302, 'pierre', 4, '08:50', 'Who brings the ball on Sunday?');
+const chatMessagesRich = [
+  chatPinnedMessage,
+  chatAsk,
+  chatMessage(303, 'marco', 4, '08:52', 'I will.', {
+    reply_to: quote(chatAsk),
+    reactions: [{ reaction: 'like', player_ids: ['c5', CURRENT_PLAYER_ID] }, { reaction: 'great', player_ids: ['c3'] }],
+  }),
+  chatMessage(304, 'damien', 4, '08:55', '', { deleted_at: chatAt(4, '08:56'), deleted_by: 'c2' }),
+  chatMessage(305, 'hassam', 4, '09:01', '@Thibaut Fabre can you book the pitch? https://agoran.app/pitches', { mentions: [CURRENT_PLAYER_ID] }),
+  chatMessage(306, 'me', 4, '09:05', 'Booked for 10:30, see you there.', {
+    edited_at: chatAt(4, '09:06'),
+    reactions: [{ reaction: 'beer', player_ids: ['c1', 'c2', 'c6'] }, { reaction: 'fire', player_ids: ['c4'] }],
+  }),
+  chatMessage(307, 'lorenzo', 4, '09:08', '', { deleted_at: chatAt(4, '09:09'), deleted_by: CURRENT_PLAYER_ID }),
+];
+// The members the chat's mention autocomplete offers.
+const chatMembers = Object.values(CHAT_AUTHORS).map(([id, name]) => ({ id, name, has_account: true, role: id === CURRENT_PLAYER_ID ? 'admin' : 'member' }));
+// 50 unread messages from others, for the « 50+ » badge.
+const chatMessagesFull = Array.from({ length: 50 }, (_, index) => chatMessage(200 + index, index % 2 ? 'marco' : 'pierre', 4, `09:${String(10 + Math.floor(index / 5)).padStart(2, '0')}`, `Message ${index + 1}`));
+
 module.exports = {
+  chatMessages,
+  chatMessagesRich,
+  chatPinnedMessage,
+  chatMembers,
+  chatReadMarker,
+  chatMessagesFull,
   features,
   notificationPreferences,
   FIXED_NOW,
   GROUP_ID,
+  OTHER_GROUP_ID,
   CURRENT_PLAYER_ID,
   groups,
   seasons,
@@ -355,10 +460,12 @@ module.exports = {
   playedMatch,
   scheduledOpenMatch,
   scheduledClosedMatch,
+  scheduledNotOpenMatch,
   registrations,
   pointsStandings,
   topScorers,
   motmStandings,
+  agoranking,
   motmVotes,
   predictionMatches,
   predictionSummaries,

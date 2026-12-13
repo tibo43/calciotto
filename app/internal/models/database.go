@@ -37,11 +37,24 @@ func (bm *BaseModel) BeforeCreate(tx *gorm.DB) error {
 // bump changes anything.
 type Player struct {
 	BaseModel
-	Name             string        `gorm:"type:string" json:"name"`
-	Email            *string       `gorm:"type:string;uniqueIndex" json:"-"`
-	PasswordHash     string        `gorm:"type:string" json:"-"`
-	TokenVersion     int           `gorm:"not null;default:0" json:"-"`
-	GuideCompletedAt *time.Time    `json:"-"`
+	Name             string     `gorm:"type:string" json:"name"`
+	Email            *string    `gorm:"type:string;uniqueIndex" json:"-"`
+	PasswordHash     string     `gorm:"type:string" json:"-"`
+	TokenVersion     int        `gorm:"not null;default:0" json:"-"`
+	GuideCompletedAt *time.Time `json:"-"`
+	// Locale is the language the player chose for the app: one of
+	// SupportedLocales, or NULL for "follow the phone" (the default, and what
+	// every existing player has). Nullable with no default, so AutoMigrate adds
+	// the column to the existing table without touching a single row. Read and
+	// changed through GET/PUT /players/me/locale only; never in a JSON payload
+	// of another route.
+	Locale *string `gorm:"type:text" json:"-"`
+	// LastSeenAt is the last time the player used the app: refreshed by
+	// AuthMiddleware on an authenticated request, at most once every
+	// services.LastSeenThrottle (see AuthService.TouchLastSeen). NULL for a
+	// player not seen since the column was added. Not exposed by any route
+	// yet — read it in SQL.
+	LastSeenAt       *time.Time    `gorm:"type:timestamptz" json:"-"`
 	TeamCompositions []MatchPlayer `gorm:"foreignKey:PlayerID"`
 
 	// PreferredPositions (GK/DEF/MID/FWD, any number, canonical order) is
@@ -53,6 +66,11 @@ type Player struct {
 	// single row's data — every existing player simply has no position.
 	PreferredPositions PreferredPositions `gorm:"type:text[];not null;default:'{}'" json:"-"`
 }
+
+// SupportedLocales are the languages a player can save as Player.Locale: the
+// ones the frontend ships a bundle for (frontend/src/locales). A language is
+// added here when its bundle lands.
+var SupportedLocales = []string{"en", "fr", "it", "de", "es", "pt"}
 
 // PlayerFeature turns a hidden feature on for one player: one row per
 // (player, feature), the feature being a free-form key the frontend checks
@@ -80,20 +98,34 @@ const FeaturePWAInstall = "pwa-install"
 // Launched (see LaunchedFeatures).
 const FeaturePushNotifications = "push-notifications"
 
-// FeatureDesignV2 switches the signed-in shell onto the redesign. The
-// frontend adds a design-v2 class to the app root when this key comes back
-// from GET /players/me/features. Launched (see LaunchedFeatures).
+// FeatureDesignV2 used to switch the signed-in shell onto the redesign. It is
+// launched (see LaunchedFeatures) and the redesign is now the only shell: the
+// frontend no longer reads this key.
 const FeatureDesignV2 = "design-v2"
 
 // FeaturePasskeys enables passkey enrollment and sign-in. Still hidden: only
 // players with a row get it.
 const FeaturePasskeys = "passkeys"
 
+// FeaturePushTest shows a "Send a test notification" button on the
+// Notifications page, which pushes to the device it is pressed on only (see
+// NotificationService.SendTest). A diagnostic, hidden: only players with a
+// row get it.
+const FeaturePushTest = "push-test"
+
+// FeatureAgoranking showed the Agoranking tab in Rankings while it was
+// hidden. Launched (see LaunchedFeatures): the route no longer checks it.
+const FeatureAgoranking = "agoranking"
+
+// FeatureChat opened the group chat (the Agora) while it was hidden.
+// Launched (see LaunchedFeatures): the routes no longer check it.
+const FeatureChat = "chat"
+
 // LaunchedFeatures started as hidden features and are now on for every
 // player, row or no row. GET /players/me/features still lists them, so the
 // frontend's checks keep working unchanged, and the rows written while they
 // were hidden are simply redundant. To launch another feature, add it here.
-var LaunchedFeatures = []string{FeatureDesignV2, FeaturePWAInstall, FeaturePushNotifications}
+var LaunchedFeatures = []string{FeatureDesignV2, FeaturePWAInstall, FeaturePushNotifications, FeatureAgoranking, FeatureChat}
 
 // PushSubscription is one device a player receives push notifications on,
 // as the browser's PushManager hands it over: the push service's endpoint
@@ -109,6 +141,83 @@ type PushSubscription struct {
 	Auth      string    `gorm:"type:text;not null" json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	Player    Player    `gorm:"foreignKey:PlayerID" json:"-"`
+}
+
+// ChatMessage is one message posted in a group's chat: text, optionally a
+// reply to an earlier message and mentions of other members. No attachment
+// yet. ID is a bigserial rather than BaseModel's UUID because it orders the
+// thread: history pages with ?before=<id> / ?after=<id> / ?around=<id>.
+//
+// Revision is what a stream resumes from instead (see
+// ChatMessageRevisionSequence). Every write to a message (posting it,
+// editing, deleting, pinning, a reaction added or removed) gives it the next
+// value of one sequence shared by every group, so "everything that changed
+// since revision N" is one indexed range, new messages and changed old ones
+// alike.
+//
+// A deleted message is kept, as a placeholder in the thread: DeletedAt is
+// set, its text, mentions and reactions are cleared and it is unpinned. This
+// is not GORM's soft delete (which needs gorm.DeletedAt and would hide the
+// row from every query): the row stays readable on purpose.
+//
+// The author's name is not stored: it is joined from players at read time,
+// so a deleted account (anonymized, never removed) shows as "Deleted
+// account" on every message it ever posted, the same as in match history.
+type ChatMessage struct {
+	ID        int64     `gorm:"primaryKey;autoIncrement;index:idx_chat_messages_group_id,priority:2" json:"id"`
+	GroupID   uuid.UUID `gorm:"type:uuid;not null;index:idx_chat_messages_group_id,priority:1;index:idx_chat_messages_group_revision,priority:1" json:"group_id"`
+	AuthorID  uuid.UUID `gorm:"type:uuid;not null" json:"author_id"`
+	Text      string    `gorm:"type:text;not null" json:"text"`
+	ReplyToID *int64    `json:"reply_to_id,omitempty"`
+	Mentions  UUIDList  `gorm:"type:jsonb;not null;default:'[]'" json:"mentions"`
+	// Gif is set on a message that is a GIF (its Text is then empty), NULL
+	// otherwise. Cleared when the message is deleted.
+	Gif       *ChatGif     `gorm:"type:jsonb" json:"gif,omitempty"`
+	Revision  int64        `gorm:"not null;default:0;index:idx_chat_messages_group_revision,priority:2" json:"revision"`
+	EditedAt  *time.Time   `json:"edited_at,omitempty"`
+	DeletedAt *time.Time   `json:"deleted_at,omitempty"`
+	DeletedBy *uuid.UUID   `gorm:"type:uuid" json:"deleted_by,omitempty"`
+	PinnedAt  *time.Time   `json:"pinned_at,omitempty"`
+	PinnedBy  *uuid.UUID   `gorm:"type:uuid" json:"pinned_by,omitempty"`
+	CreatedAt time.Time    `gorm:"not null" json:"created_at"`
+	Group     Group        `gorm:"foreignKey:GroupID" json:"-"`
+	Author    Player       `gorm:"foreignKey:AuthorID" json:"-"`
+	ReplyTo   *ChatMessage `gorm:"foreignKey:ReplyToID" json:"-"`
+}
+
+// ChatMessageRevisionSequence hands out ChatMessage.Revision. Created (and,
+// on a database that had messages before revisions existed, backfilled) by
+// database.SetupChatRevisions.
+const ChatMessageRevisionSequence = "chat_message_revision_seq"
+
+// ChatReaction is one player's reaction to one message: at most one per
+// player and message, so reacting again with another key replaces it.
+// Reaction is one of ChatReactionKeys. The key says what the reaction means,
+// never how it is drawn: the frontend picks the icon and the label (and may
+// one day draw "great" differently per sport), so a drawing can change
+// without touching a stored row. A key, once shipped, is never renamed.
+type ChatReaction struct {
+	MessageID int64       `gorm:"primaryKey" json:"message_id"`
+	PlayerID  uuid.UUID   `gorm:"type:uuid;primaryKey" json:"player_id"`
+	Reaction  string      `gorm:"type:text;not null" json:"reaction"`
+	CreatedAt time.Time   `gorm:"not null" json:"created_at"`
+	Message   ChatMessage `gorm:"foreignKey:MessageID" json:"-"`
+	Player    Player      `gorm:"foreignKey:PlayerID" json:"-"`
+}
+
+// ChatReactionKeys is the closed list of reactions, in the order the
+// reaction bar shows them.
+var ChatReactionKeys = []string{"like", "great", "clap", "funny", "fire", "beer"}
+
+// ChatMute silences one group's chat for one player: no chat_message push
+// for that group while the row exists. Mentions and replies to their own
+// messages still notify (chat_mention), like a muted group on WhatsApp.
+type ChatMute struct {
+	PlayerID  uuid.UUID `gorm:"type:uuid;primaryKey" json:"player_id"`
+	GroupID   uuid.UUID `gorm:"type:uuid;primaryKey" json:"group_id"`
+	CreatedAt time.Time `gorm:"not null" json:"created_at"`
+	Player    Player    `gorm:"foreignKey:PlayerID" json:"-"`
+	Group     Group     `gorm:"foreignKey:GroupID" json:"-"`
 }
 
 // NotificationPreference is one player's choice for one push type
@@ -157,7 +266,11 @@ type AuthSession struct {
 	RefreshHash  string    `gorm:"not null" json:"-"`
 	PreviousHash string    `json:"-"`
 	RotatedAt    time.Time `json:"-"`
-	ExpiresAt    time.Time `gorm:"not null;index" json:"-"`
+	// ExpiresAt slides: each renewal moves it to 30 days out, never past
+	// MaxExpiresAt (90 days after the login). NULL MaxExpiresAt is a session
+	// created before the cap existed (see AuthService.RefreshSession).
+	ExpiresAt    time.Time  `gorm:"not null;index" json:"-"`
+	MaxExpiresAt *time.Time `json:"-"`
 }
 
 type GroupDetails struct {
@@ -180,6 +293,37 @@ type Group struct {
 	// expires (InviteNeverExpires); revoking it sets this to the moment of
 	// revocation.
 	InviteExpiresAt time.Time `gorm:"not null;default:'9999-12-31T00:00:00Z'" json:"-"`
+	// CreatedByID is the player who created the group through the app
+	// (POST /groups, or signing up with a new group). It is what caps how
+	// many groups one player can create (services.MaxGroupsCreatedPerPlayer).
+	// NULL for a group created before the column existed, by cmd/seed or by
+	// a test: those count for nobody.
+	CreatedByID *uuid.UUID `gorm:"type:uuid;index" json:"-"`
+}
+
+// PendingSignup is a signup waiting for its email to be confirmed. The
+// account itself (the Player row) only exists once the link in the email has
+// been opened (AuthService.CompleteSignup), so an address nobody confirmed is
+// never taken: anyone can ask for an account with someone else's address, but
+// only the owner of the inbox can finish it.
+//
+// It holds what the signup form sent, the password already hashed: the
+// player's name, and either the invite code of the group to join or the name
+// of the group to create with its two teams. Only the SHA-256 digest of the
+// token in the link is stored, like PasswordResetToken. A row is deleted when
+// it is used, and with every other pending row for the same address; expired
+// rows are swept on the next signup request.
+type PendingSignup struct {
+	BaseModel
+	Email        string    `gorm:"not null;index"`
+	Name         string    `gorm:"not null"`
+	PasswordHash string    `gorm:"not null"`
+	InviteCode   string    `gorm:"not null;default:''"`
+	GroupName    string    `gorm:"not null;default:''"`
+	FirstTeam    string    `gorm:"not null;default:''"`
+	SecondTeam   string    `gorm:"not null;default:''"`
+	TokenHash    string    `gorm:"not null;uniqueIndex"`
+	ExpiresAt    time.Time `gorm:"not null;index"`
 }
 
 // InviteNeverExpires is the InviteExpiresAt of a code that stays valid until
@@ -187,15 +331,20 @@ type Group struct {
 var InviteNeverExpires = time.Date(9999, time.December, 31, 0, 0, 0, 0, time.UTC)
 
 // Team représente une équipe. Chaque groupe a exactement deux équipes,
-// créées à la création du groupe à partir des deux noms/couleurs fournis par
-// l'admin qui le crée — voir GroupService.CreateGroup. Name est le nom
-// affiché (ex: "Les Rouges"), distinct de Colour qui reste la couleur du
-// maillot/swatch utilisée par le frontend.
+// créées à la création du groupe à partir des deux noms fournis par l'admin
+// qui le crée — voir GroupService.CreateGroup. Name est le nom affiché
+// (ex: "Les Rouges").
+//
+// Position (0 ou 1) est l'ordre des deux équipes d'un groupe : celui dans
+// lequel un match les liste, la première à gauche. Une équipe n'a plus de
+// couleur ; la colonne colour a été remplacée par celle-ci, remplie dans
+// l'ordre des couleurs qu'elle remplace (voir
+// database.ReplaceTeamColourWithPosition).
 type Team struct {
 	BaseModel
 	GroupID          uuid.UUID     `gorm:"type:uuid;index" json:"group_id"`
 	Name             string        `gorm:"type:string" json:"name"`
-	Colour           string        `gorm:"type:string" json:"colour"`
+	Position         int           `gorm:"not null;default:0" json:"-"`
 	TeamCompositions []MatchPlayer `gorm:"foreignKey:TeamID"`
 }
 
@@ -400,7 +549,7 @@ type MatchPlayer struct {
 //
 // Role distingue les administrateurs du groupe (RoleAdmin) des simples
 // membres (RoleMember) — c'est une simple string plutôt qu'un type enum Go
-// dédié, comme Team.Colour ci-dessus : le repo n'a pas de convention pour les
+// dédié : le repo n'a pas de convention pour les
 // enums et deux valeurs constantes suffisent ici.
 //
 // Un groupe peut avoir *plusieurs* administrateurs : le créateur en est le

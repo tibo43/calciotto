@@ -37,7 +37,8 @@ vi.mock('@/services/api', () => ({
 
 vi.mock('@/services/pushNotifications', async (importOriginal) => ({
   ...(await importOriginal()),
-  getPushState: vi.fn(() => Promise.resolve('off'))
+  getPushState: vi.fn(() => Promise.resolve('off')),
+  checkPushOnLoad: vi.fn(() => Promise.resolve())
 }));
 
 vi.mock('@/services/pwaInstall', async (importOriginal) => ({
@@ -48,11 +49,11 @@ vi.mock('@/services/pwaInstall', async (importOriginal) => ({
 const GROUP_ID = 'group-uuid';
 
 async function mountProfile({
-  routeName = 'Profile', features = [], installState = 'unavailable', members = [], groupRole = 'admin', groupDetails = {},
+  routeName = 'Profile', query = {}, features = [], installState = 'unavailable', members = [], groupRole = 'admin', groupDetails = {}, perGroup = { Played: 3, Points: 6 },
 } = {}) {
   getPlayerProfile.mockResolvedValue({
     Overall: { Name: 'Me' },
-    PerGroup: [{ GroupID: GROUP_ID, GroupName: 'Giovedi', Played: 3, Points: 6 }],
+    PerGroup: [{ GroupID: GROUP_ID, GroupName: 'Giovedi', ...perGroup }],
     Seasons: []
   });
   getMyGroups.mockResolvedValue([{ id: GROUP_ID, name: 'Giovedi', role: groupRole, is_favorite: true, ...groupDetails }]);
@@ -67,8 +68,8 @@ async function mountProfile({
   const wrapper = mount(ProfileV2, {
     global: {
       provide: { v2Context: context },
-      mocks: { $route: { name: routeName, params: { id: GROUP_ID }, fullPath: '/profile' }, $router: router },
-      stubs: { 'router-link': { template: '<a :data-to="to"><slot /></a>', props: ['to'] }, TeamColourPicker: true }
+      mocks: { $route: { name: routeName, params: { id: GROUP_ID }, query, fullPath: '/profile' }, $router: router },
+      stubs: { 'router-link': { template: '<a :data-to="to"><slot /></a>', props: ['to'] } }
     }
   });
   await flushPromises();
@@ -76,6 +77,50 @@ async function mountProfile({
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+afterEach(() => {
+  document.documentElement.style.overflow = '';
+});
+
+describe('ProfileV2.vue groups pop-up', () => {
+  it('opens creating or joining a group through the URL', async () => {
+    const { wrapper, router } = await mountProfile();
+    const [create, join] = wrapper.findAll('.group-actions button');
+    await create.trigger('click');
+    expect(router.replace).toHaveBeenCalledWith({ query: { group: 'create' } });
+    await join.trigger('click');
+    expect(router.replace).toHaveBeenLastCalledWith({ query: { group: 'join' } });
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+
+  it('shows the pop-up the URL asks for, and closes it by dropping it from the URL', async () => {
+    const { wrapper, router } = await mountProfile({ query: { group: 'join', code: 'A7FFYDMN' } });
+    expect(wrapper.find('.dialog-v2-title').text()).toBe('Join a group');
+    expect(wrapper.find('#join-code').element.value).toBe('A7FFYDMN');
+    await wrapper.find('.dialog-v2-close').trigger('click');
+    expect(router.replace).toHaveBeenCalledWith({ query: {} });
+  });
+});
+
+describe('ProfileV2.vue account deletion', () => {
+  it('asks for the password in a pop-up, and keeps it open with the refusal', async () => {
+    const { deleteMyAccount } = await import('@/services/api');
+    const { wrapper } = await mountProfile({ routeName: 'ProfileAccount' });
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    await wrapper.find('.danger .btn-danger').trigger('click');
+    const dialog = wrapper.find('.delete-dialog [role="dialog"]');
+    expect(dialog.exists()).toBe(true);
+    expect(wrapper.find('.dialog-v2-title').classes()).toContain('is-danger');
+    deleteMyAccount.mockRejectedValue({ response: { status: 400, data: { error: 'invalid credentials', code: 'invalid_credentials' } } });
+    await wrapper.find('#delete-password').setValue('wrong');
+    await dialog.find('form').trigger('submit');
+    await flushPromises();
+    expect(deleteMyAccount).toHaveBeenCalledWith('wrong');
+    expect(wrapper.find('.delete-dialog [role="alert"]').exists()).toBe(true);
+    await wrapper.findAll('.dialog-actions button').find((b) => b.text() === 'Cancel').trigger('click');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+  });
+});
 
 describe('ProfileV2.vue group details', () => {
   const details = {
@@ -170,12 +215,22 @@ describe('ProfileV2.vue notifications switch', () => {
     expect(wrapper.text()).toContain('Install the app first');
   });
 
-  it('lists Star of the Match right under Final score', async () => {
+  it('lists MVP announced right under Final score', async () => {
     const { wrapper } = await mountProfile({ routeName: 'ProfileNotifications', features: ['push-notifications'] });
     const text = wrapper.text();
-    expect(text).toContain('Star of the Match');
-    expect(text.indexOf('Final score')).toBeLessThan(text.indexOf('Star of the Match'));
-    expect(text.indexOf('Star of the Match')).toBeLessThan(text.indexOf('Predictions open'));
+    expect(text).toContain('MVP announced');
+    expect(text.indexOf('Final score')).toBeLessThan(text.indexOf('MVP announced'));
+    expect(text.indexOf('MVP announced')).toBeLessThan(text.indexOf('Predictions open'));
+  });
+
+  it('lists the chat notifications only with the chat feature', async () => {
+    const without = await mountProfile({ routeName: 'ProfileNotifications', features: ['push-notifications'] });
+    expect(without.wrapper.text()).not.toContain('Mentions and replies');
+    const { wrapper } = await mountProfile({ routeName: 'ProfileNotifications', features: ['push-notifications', 'chat'] });
+    const text = wrapper.text();
+    expect(text).toContain('New messages');
+    expect(text).toContain('Mentions and replies');
+    expect(text).toContain('Reactions to your messages');
   });
 });
 
@@ -342,17 +397,29 @@ describe('ProfileV2.vue preferred positions (Account)', () => {
   });
 });
 
-describe('ProfileV2.vue Star of the Match', () => {
-  it('labels the awards stat Stars', async () => {
+describe('ProfileV2.vue MVP', () => {
+  it('labels the awards stat MVP', async () => {
     const { wrapper } = await mountProfile();
     const labels = wrapper.findAll('.stat').map((stat) => stat.text());
-    expect(labels.some((text) => /Stars$/.test(text))).toBe(true);
+    expect(labels.some((text) => /MVP$/.test(text))).toBe(true);
     expect(wrapper.text()).not.toContain('MOTM');
-    expect(wrapper.find('.stats').text()).not.toContain('Star of the Match');
+    expect(wrapper.find('.stats').text()).not.toContain('MVP of the Match');
   });
 
-  it('names the titles Star of the Match in the account deletion text', async () => {
+  it('names the titles MVP of the Match in the account deletion text', async () => {
     const { wrapper } = await mountProfile({ routeName: 'ProfileAccount' });
-    expect(wrapper.find('.danger').text()).toContain('Match history (goals, Star of the Match titles) stays');
+    expect(wrapper.find('.danger').text()).toContain('Match history (goals, MVP of the Match titles) stays');
+  });
+});
+
+describe('ProfileV2.vue group counts', () => {
+  it.each([
+    [{ Played: 3, Points: 6 }, '3 matches · 6 pts'],
+    [{ Played: 1, Points: 1 }, '1 match · 1 pt'],
+    [{ Played: 0, Points: 0 }, '0 matches · 0 pts'],
+    [{ Played: 2, Points: 1 }, '2 matches · 1 pt'],
+  ])('writes %j as « %s »', async (perGroup, text) => {
+    const { wrapper } = await mountProfile({ perGroup });
+    expect(wrapper.find('.meta').text()).toBe(text);
   });
 });

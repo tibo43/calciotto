@@ -1,17 +1,12 @@
 .design-v2 .ctx-pair{display:flex;gap:8px;min-width:0;align-items:center;}
-.design-v2 label.ctx{position:relative;cursor:pointer;}
-/* The group/season selects: the visible text is a span (.ctx-name), and the
-   real <select> covers the whole box invisibly. A select sizes itself from
-   its text ignoring letter-spacing, so styling the select itself clipped the
-   tracked mono label ("2026-202") and never showed an ellipsis. */
-.design-v2 label.ctx .ctx-name{min-width:0;}
-.design-v2 label.ctx select{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;}
-.design-v2 label.ctx:focus-within{outline:2px solid var(--v2-accent);outline-offset:2px;}
-.design-v2 label.ctx.is-disabled{cursor:default;color:var(--v2-text-muted);border-color:var(--v2-text-muted);}
-.design-v2 label.ctx.is-disabled:focus-within{outline:none;}
-.design-v2 label.ctx.is-disabled select{cursor:default;}
-.design-v2 label.ctx.is-disabled .chev{display:none;}
-.design-v2 label.ctx .chev{pointer-events:none;}
+/* The group/season controls: buttons that open the shared drop-down list
+   (PickList.vue), the same as the Agora's group picker. The visible text is
+   a span (.ctx-name), so a long group name ends in an ellipsis. */
+.design-v2 .ctx-pair .ctx{position:relative;cursor:pointer;background:transparent;margin:0;}
+.design-v2 .ctx-pair .ctx .ctx-name{min-width:0;}
+.design-v2 .ctx-pair .ctx:focus-visible{outline:2px solid var(--v2-accent);outline-offset:2px;}
+.design-v2 .ctx-pair .ctx[aria-expanded="true"]{border-color:var(--v2-text);}
+.design-v2 .ctx-pair .ctx.is-disabled{cursor:default;color:var(--v2-text-muted);border-color:var(--v2-text-muted);}
 .design-v2 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 
 .design-v2 .main-content{padding:0 !important;margin:0;max-width:none;}
@@ -35,7 +30,7 @@
   text-align:center;width:auto;}
 /* Empty-state CTA: keep a 44px touch target on mobile even if Bootstrap's
    .btn padding would otherwise shrink an <a class="btn"> visually. */
-.design-v2 .state .btn{min-height:44px;box-sizing:border-box;padding:0 18px;}.design-v2 .btn-block{width:100%;}.design-v2 .btn-ghost{background:transparent;color:var(--v2-text);border-color:var(--v2-outline);}.design-v2 .btn-danger{background:transparent;color:var(--v2-danger);border-color:var(--v2-danger);}.design-v2 .btn[disabled], .design-v2 .btn.is-off{opacity:0.45;pointer-events:none;}.design-v2 .actions{display:flex;flex-wrap:wrap;gap:10px;}.design-v2 .actions .btn{flex:1 1 160px;}.design-v2 .hero{padding:8px 0 28px;border-bottom:1px solid var(--v2-rule);margin-bottom:28px;}.design-v2 .hero .label{margin-bottom:10px;}.design-v2 .hero-date{font-size:clamp(48px,12vw,96px);margin:0 0 6px;}.design-v2 .hero-time{font-size:clamp(48px,12vw,96px);color:var(--v2-accent);margin:0 0 16px;}.design-v2:not(.dark-mode) .hero-time{color:var(--v2-text);}.design-v2:not(.dark-mode) .hero-time::after{content:"";display:block;width:48px;height:4px;background:var(--v2-accent);margin-top:10px;}.design-v2 .hero-meta{font-size:15px;color:var(--v2-text-muted);margin-bottom:20px;}.design-v2 .hero-spots{display:flex;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap;}.design-v2 .hero-spots .big{font-size:clamp(56px,10vw,80px);line-height:0.85;color:var(--v2-text);}.design-v2 .hero-spots .cap{font-family:var(--v2-font-label);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--v2-text-muted);padding-bottom:8px;}.design-v2 .bar{height:4px;background:var(--v2-rule);width:100%;margin:0 0 20px;}.design-v2 .bar > i{display:block;height:100%;background:var(--v2-accent);width:var(--pct,80%);}.design-v2 .sec{margin-bottom:32px;}.design-v2 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;}.design-v2 .sec-head h2, .design-v2 .h2{font-family:var(--v2-font-display);font-weight:800;font-size:28px;text-transform:uppercase;letter-spacing:0.02em;line-height:1;}.design-v2 .list{border-top:1px solid var(--v2-rule);}.design-v2 .row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;
+.design-v2 .state .btn{min-height:44px;box-sizing:border-box;padding:0 18px;}.design-v2 .btn-block{width:100%;}.design-v2 .btn-ghost{background:transparent;color:var(--v2-text);border-color:var(--v2-outline);}.design-v2 .btn-danger{background:transparent;color:var(--v2-danger);border-color:var(--v2-danger);}.design-v2 .btn[disabled], .design-v2 .btn.is-off{opacity:0.45;pointer-events:none;}.design-v2 .actions{display:flex;flex-wrap:wrap;gap:10px;}.design-v2 .actions .btn{flex:1 1 160px;}.design-v2 .hero{padding:8px 0 28px;border-bottom:1px solid var(--v2-rule);margin-bottom:28px;}.design-v2 .hero .label{margin-bottom:10px;}.design-v2 .hero-date{font-size:clamp(48px,12vw,96px);margin:0 0 6px;}.design-v2 .hero-time{font-size:clamp(48px,12vw,96px);color:var(--v2-accent);margin:0 0 16px;}.design-v2:not(.dark-mode) .hero-time{color:var(--v2-text);}.design-v2:not(.dark-mode) .hero-time::after{content:"";display:block;width:48px;height:4px;background:var(--v2-accent);margin-top:10px;}.design-v2 .hero-meta{font-size:15px;color:var(--v2-text-muted);margin-bottom:20px;}.design-v2 .hero-spots{display:flex;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap;}.design-v2 .hero-spots .big{font-size:clamp(56px,10vw,80px);line-height:0.85;color:var(--v2-text);}.design-v2 .hero-spots .cap{display:flex;flex-direction:column;font-family:var(--v2-font-label);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;color:var(--v2-text-muted);padding-bottom:8px;}.design-v2 .hero-spots .cap-line{white-space:nowrap;}.design-v2 .bar{height:4px;background:var(--v2-rule);width:100%;margin:0 0 20px;}.design-v2 .bar > i{display:block;height:100%;background:var(--v2-accent);width:var(--pct,80%);}.design-v2 .sec{margin-bottom:32px;}.design-v2 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px;}.design-v2 .sec-head h2, .design-v2 .h2{font-family:var(--v2-font-display);font-weight:800;font-size:28px;text-transform:uppercase;letter-spacing:0.02em;line-height:1;}.design-v2 .list{border-top:1px solid var(--v2-rule);}.design-v2 .row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;align-items:center;
   min-height:64px;padding:12px 0;border-bottom:1px solid var(--v2-rule);color:inherit;}.design-v2 .row-date{font-family:var(--v2-font-label);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--v2-text-muted);}.design-v2 .row-main{min-width:0;}.design-v2 .row-title{font-weight:500;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.design-v2 .row-sub{font-size:13px;color:var(--v2-text-muted);}.design-v2 .score{font-family:var(--v2-font-display);font-weight:800;font-size:32px;letter-spacing:0.02em;line-height:1;white-space:nowrap;}.design-v2 .score .sep{display:inline-block;padding:0 0.12em;font-weight:700;}.design-v2 .chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 8px;
   font-family:var(--v2-font-label);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--v2-text-muted);}.design-v2 .team{display:inline-flex;align-items:center;gap:6px;font-weight:500;}.design-v2 .back{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:-8px 0 12px;color:var(--v2-text);
   font-family:var(--v2-font-label);font-size:11px;letter-spacing:0.12em;text-transform:uppercase;}.design-v2 .board{text-align:center;padding:8px 0 24px;border-bottom:1px solid var(--v2-rule);margin-bottom:28px;}.design-v2 .board-date{margin-bottom:8px;}.design-v2 .board-teams{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;}.design-v2 .board-team{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;}.design-v2 .board-team .name{font-family:var(--v2-font-display);font-weight:800;font-size:clamp(28px,6vw,44px);text-transform:uppercase;line-height:1;}.design-v2 .board-score{font-family:var(--v2-font-display);font-weight:800;font-size:clamp(72px,16vw,128px);line-height:0.85;color:var(--v2-accent);white-space:nowrap;}.design-v2:not(.dark-mode) .board-score{color:var(--v2-text);}.design-v2 .scorers{margin:16px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:14px;color:var(--v2-text-muted);}.design-v2 .scorers li{display:flex;gap:8px;justify-content:flex-start;}.design-v2 .scorers li.away{justify-content:flex-end;text-align:right;}.design-v2 .lineups{display:grid;gap:20px;}@media(min-width:700px){.design-v2 .lineups{grid-template-columns:1fr 1fr;}}.design-v2 .lineup h3{font-family:var(--v2-font-display);font-weight:800;font-size:24px;text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px;}.design-v2 .player{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:6px 8px;border:0;border-bottom:1px solid var(--v2-rule);font-size:15px;width:100%;text-align:left;background:transparent;color:inherit;border-radius:0;}.design-v2 .player .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}.design-v2 .player-meta{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:nowrap;}.design-v2 .player .goals{font-family:var(--v2-font-label);font-size:11px;letter-spacing:0.08em;color:var(--v2-accent);}.design-v2:not(.dark-mode) .player .goals{color:var(--v2-text-muted);}.design-v2 .player .votes{font-family:var(--v2-font-display);font-weight:800;font-size:18px;letter-spacing:0;color:var(--v2-text-muted);min-width:1.25ch;text-align:right;line-height:1;}.design-v2 .player.is-self{opacity:0.7;cursor:default;}.design-v2 button.player{cursor:pointer;font:inherit;appearance:none;-webkit-appearance:none;border-radius:0;}.design-v2 button.player:hover{background:var(--v2-surface);}.design-v2 .motm-line{font-size:13px;color:var(--v2-text-muted);margin:0 0 14px;line-height:1.4;}.design-v2 .motm-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:44px;padding:8px 0;border-bottom:1px solid var(--v2-rule);color:inherit;}.design-v2 .motm-row .main{font-weight:500;font-size:15px;}.design-v2 .motm-row .sub{font-size:13px;color:var(--v2-text-muted);}.design-v2 .actions-admin{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}.design-v2 .actions.actions-admin .btn.btn-slim{flex:0 1 auto;min-width:auto;padding:0 14px;}.design-v2:not(.dark-mode) .player .goals{color:var(--v2-text-muted);}.design-v2 .motm{margin-top:32px;padding-top:24px;border-top:1px solid var(--v2-rule);}.design-v2 .motm h2{margin-bottom:6px;}.design-v2 .motm p.lead{color:var(--v2-text-muted);margin-bottom:16px;font-size:15px;}.design-v2 .vote{display:grid;gap:8px;}.design-v2 .vote-opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 14px;border:1px solid var(--v2-outline);text-align:left;width:100%;}.design-v2 .vote-opt.is-on{background:var(--v2-accent);color:var(--v2-on-accent);border-color:var(--v2-accent);}.design-v2 .vote-opt.is-on .muted{color:var(--v2-on-accent);opacity:0.75;}.design-v2 .muted{color:var(--v2-text-muted);}.design-v2 .subnav{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 24px;padding-bottom:16px;border-bottom:1px solid var(--v2-rule);}.design-v2 .subnav a, .design-v2 .subnav span{font-size:clamp(28px,8vw,40px);line-height:1;min-height:44px;display:inline-flex;align-items:center;}.design-v2 .table-wrap{width:100%;overflow-x:auto;}.design-v2 table.stand{width:100%;border-collapse:collapse;font-size:15px;}.design-v2 table.stand th{font-family:var(--v2-font-label);font-weight:400;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--v2-text-muted);text-align:right;padding:8px 8px 12px;border-bottom:1px solid var(--v2-rule);}.design-v2 table.stand th:nth-child(2), .design-v2 table.stand td:nth-child(2){text-align:left;}.design-v2 table.stand td{padding:12px 8px;border-bottom:1px solid var(--v2-rule);text-align:right;white-space:nowrap;}.design-v2 table.stand td:nth-child(2){white-space:normal;}.design-v2 table.stand .rk{font-family:var(--v2-font-display);font-weight:800;font-size:22px;text-align:left;padding-left:0;width:36px;}.design-v2 table.stand .pts{font-family:var(--v2-font-display);font-weight:800;font-size:22px;color:var(--v2-accent);}.design-v2:not(.dark-mode) table.stand .pts{color:var(--v2-text);}.design-v2 table.stand tr.is-me td:first-child{box-shadow:inset 3px 0 0 var(--v2-accent);}.design-v2 .cards{display:flex;flex-direction:column;gap:0;}.design-v2 .pcard{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid var(--v2-rule);min-height:64px;}.design-v2 .pcard .rk{font-family:var(--v2-font-display);font-weight:800;font-size:28px;line-height:1;}.design-v2 .pcard .nm{font-weight:500;}.design-v2 .pcard .st{font-family:var(--v2-font-label);font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--v2-text-muted);margin-top:2px;}.design-v2 .pcard .pts{font-family:var(--v2-font-display);font-weight:800;font-size:32px;line-height:1;color:var(--v2-accent);}.design-v2:not(.dark-mode) .pcard .pts{color:var(--v2-text);}.design-v2 .pcard.is-me{box-shadow:inset 2px 0 0 var(--v2-accent);}
@@ -79,15 +74,17 @@
 .design-v2 .pred-title .team{font-family:var(--v2-font-body);}
 .design-v2 .pred-score,.design-v2 .pred-vs{white-space:pre;}
 .design-v2 .pred-score{font-family:var(--v2-font-display);font-weight:800;font-size:22px;line-height:1;letter-spacing:0.02em;}
-.design-v2 .form{display:inline-flex;align-items:center;white-space:nowrap;font-family:var(--v2-font-label);letter-spacing:0;text-transform:uppercase;}
+.design-v2 .form{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;vertical-align:middle;font-family:var(--v2-font-label);text-transform:uppercase;}
 .design-v2 table.stand .form-k{display:none;}
 .design-v2 table.stand tr.is-me td.rk{padding-left:8px;}
-.design-v2 .form-k{margin-right:0.45em;}
-.design-v2 .form-k::after{content:":";}
-.design-v2 .form-cell{display:inline-flex;align-items:center;justify-content:center;width:1.15em;flex:none;}
-.design-v2 .form-cell.is-pad{color:var(--v2-text-muted);}
-.design-v2 .pcard .st .form-cell:not(.is-pad){color:var(--v2-text);}
-.design-v2 .pcard.is-left .st .form-cell:not(.is-pad){color:var(--v2-text-muted);}
+.design-v2 .form-k{white-space:nowrap;}
+.design-v2 .form-dots{display:inline-flex;align-items:center;gap:6px;flex:none;}
+.design-v2 .form-cell{display:block;width:12px;height:12px;flex:none;}
+/* Won: the accent text tint (#a3461a in light for contrast on the page, the accent in dark). */
+.design-v2 .form-cell.is-won{fill:var(--chat-accent-text);}
+.design-v2 .pcard.is-left .form-cell.is-won,.design-v2 tr.is-left .form-cell.is-won{fill:var(--v2-text-muted);}
+.design-v2 .form-cell.is-lost{fill:none;stroke:var(--v2-text-muted);stroke-width:1.5;}
+.design-v2 .form-cell.is-none,.design-v2 .form-cell.is-pad{fill:var(--v2-text-muted);opacity:0.7;}
 .design-v2 .pick .who{overflow-wrap:anywhere;}
 .design-v2 tr.is-left,
 .design-v2 tr.is-left .pts,
@@ -102,9 +99,9 @@
   .design-v2 .topbar{gap:8px;padding:8px 12px;}
   .design-v2 .topbar-left{min-width:0;flex:1;}
   .design-v2 .ctx-pair{min-width:0;flex:1;}
-  .design-v2 label.ctx{min-width:0;max-width:none;}
-  .design-v2 label.ctx:first-child{flex:1 1 auto;min-width:0;overflow:hidden;}
-  .design-v2 label.ctx:last-child{flex:0 0 auto;}
+  .design-v2 .ctx-pair .ctx{min-width:0;max-width:none;}
+  .design-v2 .ctx-pair .ctx:first-of-type{flex:1 1 auto;min-width:0;overflow:hidden;}
+  .design-v2 .ctx-pair .ctx:last-of-type{flex:0 0 auto;}
   .design-v2 .pcard>div:nth-child(2){min-width:0;}
   .design-v2 .pcard .nm,.design-v2 .pcard .st{overflow-wrap:anywhere;}
 }/* The shared action toast (AppToast.vue) in v2: flat surface, a hairline
@@ -112,8 +109,8 @@
    mono label carries the type. Above the tab bar on a phone. */
 .design-v2 .toast-message{gap:12px;align-items:baseline;border-radius:0;box-shadow:none;backdrop-filter:none;background:var(--v2-surface);color:var(--v2-text);border:1px solid var(--v2-rule);border-left:3px solid var(--v2-accent);font-family:var(--v2-font-body);font-weight:500;font-size:15px;padding:14px 48px 14px 16px;}
 .design-v2 .toast-message.error{border-left-color:var(--v2-danger);}
-.design-v2 .toast-message::before{content:'Done';flex:none;font-family:var(--v2-font-label);font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--v2-accent);}
-.design-v2 .toast-message.error::before{content:'Error';color:var(--v2-danger);}
+.design-v2 .toast-message::before{content:attr(data-label);flex:none;font-family:var(--v2-font-label);font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--v2-accent);}
+.design-v2 .toast-message.error::before{color:var(--v2-danger);}
 .design-v2 .toast-message .toast-close{color:var(--v2-text-muted);border-radius:0;}
 .design-v2 .toast-message .toast-close:hover{background:var(--v2-skel);color:var(--v2-text);}
 @media (max-width:899px){.design-v2 .toast-container.toast-bottom{left:12px;right:12px;width:auto;bottom:calc(var(--v2-tabbar-h) + 12px);}.design-v2 .toast-message{min-width:0;max-width:none;width:100%;}}
@@ -210,8 +207,8 @@
      gives way (ellipsis), as on a phone; the season stays whole. */
   .design-v2 .dnav{flex:none;}
   .design-v2 .ctx-pair{flex:1;min-width:0;}
-  .design-v2 label.ctx:first-child{flex:0 1 auto;min-width:0;overflow:hidden;}
-  .design-v2 label.ctx:last-child{flex:none;}
+  .design-v2 .ctx-pair .ctx:first-of-type{flex:0 1 auto;min-width:0;overflow:hidden;}
+  .design-v2 .ctx-pair .ctx:last-of-type{flex:none;}
 }
 @media (min-width:900px){
   .design-v2 .sticky-cta{padding-left:0;padding-right:0;}
@@ -361,3 +358,137 @@
 .design-v2 .pos-tag{flex:none;font-family:var(--v2-font-label);font-size:10px;letter-spacing:0.06em;color:var(--v2-text-muted);white-space:nowrap;}
 .design-v2 .p-row.has-tag{grid-template-columns:28px minmax(0,1fr) auto;}
 .design-v2 .pos-summary{font-family:var(--v2-font-label);font-size:10px;letter-spacing:0.06em;color:var(--v2-text-muted);margin:-2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* Agoranking tab (RankingsV2.vue): title, lead sentence, two folds ruled
+   top and bottom ("How it's calculated" and "Not ranked yet"), closed by
+   default, and a six-column table / mobile cards. */
+.design-v2 .agr{--agr-me:rgba(232,116,59,0.10);}
+.design-v2:not(.dark-mode) .agr{--agr-me:rgba(232,116,59,0.12);}
+.design-v2 .agr-title{font-family:var(--v2-font-display);font-weight:800;font-size:34px;line-height:1;text-transform:uppercase;letter-spacing:0.01em;margin:4px 0 10px;}
+.design-v2 .agr-lead{max-width:56ch;margin:0;line-height:1.45;}
+.design-v2 .agr-lead b,.design-v2 .agr-fold-body b{font-weight:600;}
+.design-v2 .agr-fold{border-top:1px solid var(--v2-rule);border-bottom:1px solid var(--v2-rule);}
+.design-v2 .agr-how{margin-top:14px;}
+.design-v2 .agr-unranked{margin-top:28px;}
+.design-v2 .agr-fold-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:0;background:transparent;border:0;border-radius:0;color:var(--v2-text);font-family:var(--v2-font-label);font-weight:700;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;text-align:left;cursor:pointer;}
+.design-v2 .agr-unranked .agr-fold-head{min-height:60px;}
+.design-v2 .agr-fold-head::after{content:"+";flex:none;font-family:var(--v2-font-label);font-weight:400;font-size:20px;line-height:1;color:var(--v2-accent);}
+.design-v2 .agr-fold.is-open>.agr-fold-head::after{content:"–";}
+.design-v2 .agr-how .agr-fold-body{padding:2px 0 16px;}
+.design-v2 .agr-how .agr-fold-body p{margin:0 0 10px;line-height:1.45;}
+.design-v2 .agr-formula{font-family:var(--v2-font-label);font-size:13px;line-height:1.6;background:var(--v2-surface);border-radius:8px;padding:12px 14px;margin:4px 0 12px;overflow-wrap:anywhere;}
+.design-v2 .agr-formula b{color:var(--v2-accent);font-weight:700;}
+/* Darker orange in light mode: the accent itself is 2.6:1 on the light
+   background, below WCAG AA for text this small. */
+.design-v2:not(.dark-mode) .agr-formula b{color:#a3461a;}
+.design-v2 .agr-how .agr-fold-body .agr-note{margin:0;color:var(--v2-text-muted);font-size:14px;}
+.design-v2 .agr .table-wrap{margin-top:18px;}
+.design-v2 .agr-unranked .table-wrap{margin-top:0;}
+.design-v2 table.agr-table{table-layout:fixed;}
+.design-v2 table.agr-table th:nth-child(1),.design-v2 table.agr-table td:nth-child(1){width:40px;text-align:center;padding-left:0;padding-right:0;}
+.design-v2 table.agr-table th:nth-child(3),.design-v2 table.agr-table td:nth-child(3){width:56px;}
+.design-v2 table.agr-table th:nth-child(4),.design-v2 table.agr-table td:nth-child(4){width:90px;}
+.design-v2 table.agr-table th:nth-child(5),.design-v2 table.agr-table td:nth-child(5){width:56px;}
+.design-v2 table.agr-table th:nth-child(6),.design-v2 table.agr-table td:nth-child(6){width:120px;}
+.design-v2 table.agr-table td{padding-top:0;padding-bottom:0;height:46px;font-variant-numeric:tabular-nums;}
+.design-v2 table.agr-table td.n{font-family:var(--v2-font-label);font-size:12.5px;color:var(--v2-text-muted);}
+.design-v2 table.agr-table td.pts{font-size:24px;}
+.design-v2 table.agr-table tr.is-me td{background:var(--agr-me);}
+.design-v2 table.agr-table tr.is-me td:first-child{box-shadow:none;}
+.design-v2 table.agr-table tr.is-me td.rk{padding-left:0;}
+.design-v2 table.agr-table tr.is-me td.pl{font-weight:600;}
+.design-v2 .agr-you{font-family:var(--v2-font-label);font-weight:700;font-size:10px;letter-spacing:0.08em;color:var(--v2-accent);margin-left:6px;}
+.design-v2:not(.dark-mode) .agr-you{color:#a3461a;}
+.design-v2 table.agr-unranked-table td{height:40px;color:var(--v2-text-muted);}
+.design-v2 table.agr-unranked-table td.rk{font-family:var(--v2-font-label);font-weight:400;font-size:12px;}
+.design-v2 table.agr-unranked-table tr:last-child td{border-bottom:0;}
+.design-v2 .agr .cards{margin-top:14px;}
+.design-v2 .agr-unranked .cards{margin-top:0;}
+.design-v2 .pcard.agr-card{grid-template-columns:36px 1fr auto;padding:12px 0;}
+.design-v2 .pcard.agr-card .rk{font-size:26px;}
+.design-v2 .pcard.agr-card .pts{font-size:30px;}
+.design-v2 .pcard.agr-card.is-me{box-shadow:none;background:var(--agr-me);margin:0 -20px;padding:12px 20px;}
+.design-v2 .pcard.agr-card.is-me .rk{padding-left:0;}
+.design-v2 .pcard.agr-card.is-me .nm{font-weight:600;}
+.design-v2 .agr-ucard{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 0;min-height:44px;border-bottom:1px solid var(--v2-rule);}
+.design-v2 .agr-ucard:last-child{border-bottom:0;}
+.design-v2 .agr-ucard>div:first-child{min-width:0;}
+.design-v2 .agr-ucard .nm{color:var(--v2-text-muted);font-size:15px;overflow-wrap:anywhere;}
+.design-v2 .agr-ucard .st,.design-v2 .agr-ucard .m{font-family:var(--v2-font-label);font-size:10.5px;letter-spacing:0.06em;text-transform:uppercase;color:var(--v2-text-muted);}
+.design-v2 .agr-ucard .st{margin-top:2px;}
+.design-v2 .agr-ucard .m{white-space:nowrap;letter-spacing:0.04em;font-size:11px;}
+/* Four Rankings tabs on one line at 360 px. */
+@media(max-width:699px){.design-v2 .subnav.rank-tabs{column-gap:20px;}}
+
+/* Translated languages (fr, it, de, es). Longer words than English: a title may
+   break inside a word, hyphenated where the browser has the language's
+   dictionary (<html lang> is kept in step by services/locale.js), and a button
+   may take two centred lines rather than overflow. Scoped away from English so
+   its rendering stays exactly as designed. */
+html:not([lang|="en"]) .design-v2 :is(h1, h2, h3, .h2){overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto;}
+html:not([lang|="en"]) .design-v2 .btn{text-align:center;padding-top:6px;padding-bottom:6px;}
+html:not([lang|="en"]) .design-v2 :is(.hero-status-btn, .signup-controls > .actions .btn){white-space:normal;}
+html:not([lang|="en"]) .design-v2 .step-i{overflow-wrap:anywhere;}
+
+/* ---- Chat: header bubble (ChatLink.vue), chat page header ----
+   Only rendered for a player with the hidden `chat` feature: without it the
+   header is exactly as before (no .has-chat, no bubble). */
+.design-v2{--chat-accent-text:#a3461a;}
+.design-v2.dark-mode{--chat-accent-text:var(--v2-accent);}
+.design-v2 .chat-link{position:relative;width:44px;height:44px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--v2-text);border-radius:8px;}
+.design-v2 .chat-link svg{width:24px;height:24px;}
+.design-v2 .chat-link.is-on{color:var(--chat-accent-text);background:var(--v2-surface);}
+.design-v2 .chat-link:focus-visible{outline:2px solid var(--chat-accent-text);outline-offset:2px;}
+.design-v2 .chat-badge{position:absolute;top:-8px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--v2-accent);color:var(--v2-on-accent);font:700 11px/18px var(--v2-font-label);text-align:center;border:2px solid var(--v2-bg);box-sizing:content-box;white-space:nowrap;}
+.design-v2 .chat-badge.is-capped{right:-8px;}
+.design-v2 .chat-sep{display:none;width:1px;height:24px;background:var(--v2-rule);flex:none;}
+.design-v2 .ctx-name .season-short{display:none;}
+/* The Agora's top bar: the group box alone (no season), a dot on it when
+   another group has unread messages; on a phone, back before it and the
+   search and mute buttons after it. */
+.design-v2 .ctx-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--v2-accent);}
+/* A back arrow in the top bar (sub-pages, the Agora on a phone): the
+   generic .back margin (-8px 0 12px) is for one at the top of a page and
+   would lift it above the title; here it only steps 8px into the gutter. */
+.design-v2 .topbar-left > .back{margin:0 0 0 -8px;}
+.design-v2 .topbar-left > .chat-head-tools.chat-mobile-only{margin-left:auto;}
+@media(min-width:900px){
+  .design-v2 .topbar.has-chat .chat-sep{display:block;margin:0 -4px 0 -2px;}
+  .design-v2 .chat-mobile-only{display:none !important;}
+}
+@media(max-width:899px){
+  .design-v2 .topbar.has-chat{gap:8px;}
+  .design-v2 .topbar.has-chat .topbar-left{gap:8px;}
+  .design-v2 .topbar.has-chat .ctx-pair{gap:6px;}
+  .design-v2 .topbar.has-chat .ctx{padding:0 10px;}
+  .design-v2 .chat-web-only{display:none !important;}
+  .design-v2 .ctx-pair.is-chat{flex:0 1 auto;}
+}
+@media(max-width:399px){
+  .design-v2 .topbar.has-chat .ctx-name .season-full{display:none;}
+  .design-v2 .topbar.has-chat .ctx-name .season-short{display:inline;}
+}
+/* Sign-ups not open yet (SignupOpensBlock): the label in the hero's label face, then the opening day and, in the accent text tint, its time. */
+.design-v2 .signup-opens{margin:0 0 20px;}.design-v2 .signup-opens .signup-opens-label{margin-bottom:8px;}.design-v2 .signup-opens-at{font-size:36px;line-height:1;color:var(--v2-text);overflow-wrap:anywhere;}.design-v2 .signup-opens-time{color:var(--chat-accent-text);white-space:nowrap;}
+/* 28px from the kick-off time (its orange underline in light) to the block, so it reads as a separate fact. Match page: collapses with .hero-time's 16px bottom margin to 28px. Wide home: a grid item, margins add up (16px + 12px). Narrow home: the block sits under View match, unchanged. */
+.design-v2 .hero-time + .signup-opens{margin-top:28px;}@media (min-width:900px){.design-v2 .hero-home > .signup-opens{margin-top:12px;}}
+
+/* Agoranking: a player's own calculation (RankingsV2's pop-up). The name is
+   a button so the keyboard reaches it; a tap anywhere on the row opens it too. */
+.design-v2 .agr-hint{margin:8px 0 0;color:var(--v2-text-muted);font-size:14px;line-height:1.4;}
+.design-v2 .agr-row{cursor:pointer;}
+.design-v2 .agr-who{display:inline;padding:0;margin:0;background:transparent;border:0;border-radius:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--v2-rule);text-underline-offset:3px;cursor:pointer;}
+.design-v2 .agr-row:hover .agr-who{text-decoration-color:currentColor;}
+.design-v2 .agr-who:focus-visible{outline:2px solid var(--v2-accent);outline-offset:2px;}
+.design-v2 .agr-steps{margin:0;}
+.design-v2 .agr-step{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--v2-rule);}
+.design-v2 .agr-step dt{font-weight:500;font-size:15px;line-height:1.3;}
+.design-v2 .agr-step-how{display:block;margin-top:2px;font-family:var(--v2-font-label);font-weight:400;font-size:12px;line-height:1.4;color:var(--v2-text-muted);}
+.design-v2 .agr-step dd{margin:0;font-family:var(--v2-font-display);font-weight:700;font-size:22px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.design-v2 .agr-step.is-rating{border-bottom:0;}
+.design-v2 .agr-step.is-rating dt{font-weight:700;}
+.design-v2 .agr-step.is-rating dd{font-size:30px;color:var(--v2-accent);}
+.design-v2:not(.dark-mode) .agr-step.is-rating dd{color:#a3461a;}
+.design-v2 .agr-why{margin:12px 0 0;color:var(--v2-text-muted);font-size:14px;line-height:1.45;}
+.design-v2 .agr-why.is-invite{color:var(--v2-accent);font-weight:600;font-size:15px;}
+.design-v2:not(.dark-mode) .agr-why.is-invite{color:#a3461a;}

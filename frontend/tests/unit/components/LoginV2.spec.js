@@ -55,7 +55,7 @@ describe('LoginV2.vue', () => {
     expect(wrapper.find('form button[type="submit"]').text()).toBe('Log in');
     expect(wrapper.findAll('.auth-links a').map((a) => [a.text(), a.attributes('href')])).toEqual([
       ['Forgot password?', '/forgot-password'],
-      ['No account yet? Sign up with an invite code', '/signup'],
+      ['No account yet? Sign up', '/signup'],
     ]);
     expect(wrapper.find('.theme-toggle').exists()).toBe(false);
   });

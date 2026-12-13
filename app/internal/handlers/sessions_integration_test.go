@@ -95,8 +95,8 @@ func TestBrowserSession_Integration_RotationAndRevocation(t *testing.T) {
 		t.Fatalf("logout with another tab's session ID returned %d, want 409", res.Code)
 	}
 	next, rotated := readCredentials(sendSessionRequest("/auth/refresh", origin, cookie, id))
-	if rotated.Value == cookie.Value || !rotated.Expires.Equal(cookie.Expires) {
-		t.Fatal("renewal must rotate the credential within the fixed session lifetime")
+	if rotated.Value == cookie.Value || rotated.Expires.Before(cookie.Expires) {
+		t.Fatal("renewal must rotate the credential and never shorten the session")
 	}
 	if res := sendSessionRequest("/auth/refresh", origin, cookie, id); res.Code != http.StatusConflict {
 		t.Fatalf("previous refresh credential status = %d, want 409", res.Code)

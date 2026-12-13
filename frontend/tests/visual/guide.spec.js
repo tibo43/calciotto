@@ -1,8 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { gotoApp, expectEverythingStubbed, expectNoHorizontalOverflow } = require('./fixtures/app');
 
-const guideOptions = { features: ['design-v2'] };
-
 async function expectStep(guide, title, theme, image) {
   await expect(guide.getByRole('heading', { name: title, exact: true })).toBeVisible();
   const src = `/guide/${theme}/${image}.jpg`;
@@ -24,7 +22,7 @@ async function reachLastStep(guide, theme) {
 test('first-run guide saves completion before opening the requested page @mobile', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   const destination = '/rankings?tab=scorers';
-  const { unstubbed } = await gotoApp(page, destination, { ...guideOptions, guideCompleted: false, theme: 'light' });
+  const { unstubbed } = await gotoApp(page, destination, { guideCompleted: false, theme: 'light' });
   const guide = page.locator('.player-guide');
   await expectStep(guide, 'Welcome to Agoran', 'light', 'welcome');
   await expect(page.locator('.main-content')).toHaveCount(0);
@@ -55,7 +53,7 @@ test('first-run guide saves completion before opening the requested page @mobile
 
 test('the profile reopens the guide in the system theme without a saved preference', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  const { unstubbed } = await gotoApp(page, '/profile', { ...guideOptions, theme: null });
+  const { unstubbed } = await gotoApp(page, '/profile', { theme: null });
   await page.getByRole('button', { name: 'Replay app guide' }).click();
   const guide = page.locator('.player-guide');
   await expectStep(guide, 'Welcome to Agoran', 'dark', 'welcome');

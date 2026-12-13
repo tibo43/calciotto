@@ -17,10 +17,8 @@ import (
 
 const testAuthJWTSecret = "zzz-integration-test-secret"
 
-// newSignupInviteCode creates a throwaway group (bypassing the disabled
-// POST /groups route — see GroupHandler.CreateGroup) purely to get a valid
-// invite code: signup now requires one on every call, since self-service
-// group creation/joining is disabled and signup is the only way left in.
+// newSignupInviteCode creates a throwaway group purely to get a valid invite
+// code for a signup that joins a group.
 func newSignupInviteCode(t *testing.T, tx *gorm.DB) string {
 	t.Helper()
 	group, err := services.NewGroupService(tx).CreateGroup("Zzz Auth Handler Group", services.DefaultTeamSpecs)
@@ -342,12 +340,18 @@ func TestAuthHandler_Integration_SignupPasswordTooShort(t *testing.T) {
 	if shortRec.Code != http.StatusBadRequest {
 		t.Fatalf("signup with a 7-character password returned status %d, want 400, body: %s", shortRec.Code, shortRec.Body.String())
 	}
-	var errBody map[string]string
+	var errBody map[string]any
 	if err := json.Unmarshal(shortRec.Body.Bytes(), &errBody); err != nil {
 		t.Fatalf("failed to unmarshal the error body: %v", err)
 	}
 	if errBody["error"] != services.ErrPasswordTooShort.Error() {
 		t.Errorf("error body = %q, want %q", errBody["error"], services.ErrPasswordTooShort.Error())
+	}
+	if errBody["code"] != "password_too_short" {
+		t.Errorf("error code = %v, want password_too_short", errBody["code"])
+	}
+	if params, _ := errBody["params"].(map[string]any); params["min"] != float64(services.MinPasswordLength) {
+		t.Errorf("error params = %v, want the minimum length", errBody["params"])
 	}
 
 	if okRec := signup("handler-eight-pass@example.com", "8chars!!"); okRec.Code != http.StatusOK {

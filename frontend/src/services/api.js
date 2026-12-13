@@ -55,6 +55,16 @@ function sessionID(token) {
   }
 }
 
+// The player a token belongs to ('' when there is none or it can't be read).
+export function playerIdOfToken(token) {
+  try {
+    const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return claims.player_id || '';
+  } catch {
+    return '';
+  }
+}
+
 // The session id stays the same when a short-lived access token is renewed.
 export function getSessionKey() {
   const token = getToken();
@@ -113,7 +123,9 @@ async function discardExpiredSession(token, generation) {
   const clearedGeneration = sessionGeneration;
   const { forgetPushOnThisBrowser } = await import('@/services/pushNotifications');
   if (clearedGeneration !== sessionGeneration || getToken()) return;
-  await forgetPushOnThisBrowser();
+  // The device stops receiving, but remembers whose notifications they were:
+  // the same player signing in again gets them back without a click.
+  await forgetPushOnThisBrowser(window, { keepFor: playerIdOfToken(token) });
   if (clearedGeneration === sessionGeneration && !getToken() && window.location.pathname !== '/login') {
     window.location.href = '/login';
   }
@@ -209,8 +221,26 @@ export const removeMyPasskey = async (id) => {
   await api.delete(`/players/me/passkeys/${id}`);
 };
 
-export const signup = async (name, email, password, inviteCode = '') => {
-  const response = await sessionAPI.post('/auth/signup', { name, email, password, invite_code: inviteCode });
+// POST /auth/signup: a new account that joins a group with its invite code
+// (`inviteCode`) or creates one (`group`, { name, teams: [first, second] }).
+// In production the answer is `{ verification_sent: true }`: the account is
+// created when the emailed link is opened (verifySignup). Without a mailer,
+// outside production, it is `{ id, token }`, a session straight away.
+export const signup = async ({ name, email, password, inviteCode = '', group = null }) => {
+  const body = { name, email, password };
+  if (group) {
+    body.group = { name: group.name, teams: group.teams.map((team) => ({ name: team })) };
+  } else {
+    body.invite_code = inviteCode;
+  }
+  const response = await sessionAPI.post('/auth/signup', body);
+  return response.data;
+};
+
+// The page the confirmation email opens: creates the account and starts its
+// session (`{ id, token, invite_no_longer_valid }`).
+export const verifySignup = async (token) => {
+  const response = await sessionAPI.post('/auth/signup/verify', { token });
   return response.data;
 };
 
@@ -644,6 +674,19 @@ export const getMotmStandings = async (season, groupId) => {
   }
 };
 
+export const getAgoranking = async (season, groupId) => {
+  try {
+    const response = await api.get(`/standings/agoranking${query({ season, group_id: groupId })}`);
+    if (response.status !== 200) {
+      throw new Error('Failed to fetch the Agoranking');
+    }
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching the Agoranking:', error);
+    throw error;
+  }
+};
+
 export const getSeasons = async (groupId) => {
   try {
     const response = await api.get(`/standings/seasons${query({ group_id: groupId })}`);
@@ -710,6 +753,19 @@ export const updateMyPositions = async (positions) => {
   return Array.isArray(response.data?.PreferredPositions) ? response.data.PreferredPositions : [];
 };
 
+// The player's own language (design v2 Account selector): a language code, or
+// null for "follow the phone". A refused PUT rejects with the server's reason
+// in error.response.data.error, as everywhere else.
+export const getMyLocale = async () => {
+  const response = await api.get('/players/me/locale');
+  return typeof response.data?.locale === 'string' ? response.data.locale : null;
+};
+
+export const updateMyLocale = async (locale) => {
+  const response = await api.put('/players/me/locale', { locale });
+  return typeof response.data?.locale === 'string' ? response.data.locale : null;
+};
+
 // Every position set in the match's group, as [{ PlayerID, PreferredPositions }].
 // Admin-only on the server (a member gets 403): only call it for an admin.
 export const getMatchPositions = async (matchId) => {
@@ -727,6 +783,13 @@ export const getPushPublicKey = async () => {
 // `subscription` is the browser's PushSubscription.toJSON(): { endpoint, keys }.
 export const savePushSubscription = async (subscription) => {
   const response = await api.post('/players/me/push-subscription', subscription);
+  return response.data;
+};
+
+// A test notification to the device subscribed with `endpoint` (hidden
+// feature push-test): { service, status } as the push service answered.
+export const sendPushTest = async (endpoint) => {
+  const response = await api.post('/players/me/push-test', { endpoint });
   return response.data;
 };
 
@@ -778,37 +841,18 @@ export const getMyGroups = async () => {
   }
 };
 
-// The caller becomes the new group's first member, server-side. teams must
-// be exactly the group's two team specs, e.g.
-// [{ name: 'Les Rouges', colour: 'red' }, { name: 'Les Bleus', colour: 'blue' }]
-// — the backend rejects anything but exactly 2.
+// POST /groups: the caller creates a group and becomes its admin. teams are
+// the two team names, in the order they are shown. Answers the group.
 export const createGroup = async (name, teams) => {
-  try {
-    const response = await api.post(`/groups`, { name, teams });
-    if (response.status !== 200) {
-      throw new Error('Failed to create group');
-    }
-    return response.data;
-  } catch (error) {
-    console.error('Error creating group:', error);
-    throw error;
-  }
+  const response = await api.post('/groups', { name, teams: teams.map((team) => ({ name: team })) });
+  return response.data.group;
 };
 
-// 404 means "unknown code", 400 means "already a member" — callers are
-// expected to surface the backend's own message rather than flatten both into
-// one generic failure.
+// POST /groups/join: `{ group, already_member }`. An unknown, revoked or
+// replaced code is a 404; joining a group you are in is not an error.
 export const joinGroup = async (inviteCode) => {
-  try {
-    const response = await api.post(`/groups/join`, { invite_code: inviteCode });
-    if (response.status !== 200) {
-      throw new Error('Failed to join group');
-    }
-    return response.data;
-  } catch (error) {
-    console.error('Error joining group:', error);
-    throw error;
-  }
+  const response = await api.post('/groups/join', { invite_code: inviteCode });
+  return response.data;
 };
 
 // The invite code never rides along in the group JSON (it's json:"-" on the
@@ -925,11 +969,10 @@ export const getTeamsByGroup = async (groupId) => {
   }
 };
 
-// Admin-only: renames a team and/or changes its colour. The backend replaces
-// both fields wholesale (no partial patch), so both must always be sent.
-export const updateTeam = async (groupId, teamId, name, colour) => {
+// Admin-only: renames a team.
+export const updateTeam = async (groupId, teamId, name) => {
   try {
-    const response = await api.patch(`/groups/${groupId}/teams/${teamId}`, { name, colour });
+    const response = await api.patch(`/groups/${groupId}/teams/${teamId}`, { name });
     if (response.status !== 200) {
       throw new Error('Failed to update team');
     }
@@ -939,3 +982,149 @@ export const updateTeam = async (groupId, teamId, name, colour) => {
     throw error;
   }
 };
+
+// Group chat (hidden `chat` feature). Every call but the stream goes through
+// the shared axios instance (token refresh included); the live stream
+// cannot, see services/chatStream.js. A message is the backend's
+// ChatMessageEntry (see services/chatThread.js); every write answers with the
+// message in full, at its new revision.
+
+// One page of messages, oldest first. `cursor` is a message id to page
+// above (a number: the older form), or { before | after | around } (at most
+// one). hasMore: older messages remain above; hasNewer: newer ones remain
+// below (only after a jump with `around`, or a page loaded with `after`).
+export const getChatMessages = async (groupId, cursor) => {
+  let params;
+  if (typeof cursor === 'number' && cursor > 0) params = { before: cursor };
+  else if (cursor && typeof cursor === 'object') {
+    params = {};
+    for (const key of ['before', 'after', 'around']) {
+      if (cursor[key]) params[key] = cursor[key];
+    }
+  }
+  const response = await api.get(`/groups/${groupId}/chat/messages`, { params });
+  return {
+    messages: Array.isArray(response.data?.messages) ? response.data.messages : [],
+    hasMore: Boolean(response.data?.has_more),
+    hasNewer: Boolean(response.data?.has_newer),
+  };
+};
+
+// options: replyToId (the message replied to), mentions (player ids of the
+// members written as "@Name" in the text). Both are sent only when set.
+// `gif` ({ id, width, height, title }, from GIPHY) sends a GIF; text is then ''.
+export const postChatMessage = async (groupId, text, { replyToId, mentions, gif } = {}) => {
+  const body = { text };
+  if (gif) body.gif = gif;
+  if (replyToId) body.reply_to_id = replyToId;
+  if (Array.isArray(mentions) && mentions.length) body.mentions = mentions;
+  const response = await api.post(`/groups/${groupId}/chat/messages`, body);
+  return response.data;
+};
+
+// My own message only (403 chat_not_author otherwise). The mentions replace
+// the old ones.
+export const editChatMessage = async (groupId, messageId, text, mentions = []) => {
+  const response = await api.patch(`/groups/${groupId}/chat/messages/${messageId}`, { text, mentions });
+  return response.data;
+};
+
+// My own message, or anyone's as a group admin. Answers the placeholder.
+export const deleteChatMessage = async (groupId, messageId) => {
+  const response = await api.delete(`/groups/${groupId}/chat/messages/${messageId}`);
+  return response.data;
+};
+
+// One reaction per player and message: this replaces mine. `reaction` is one
+// of CHAT_REACTIONS (services/chatThread.js).
+export const reactToChatMessage = async (groupId, messageId, reaction) => {
+  const response = await api.put(`/groups/${groupId}/chat/messages/${messageId}/reaction`, { reaction });
+  return response.data;
+};
+
+export const removeChatReaction = async (groupId, messageId) => {
+  const response = await api.delete(`/groups/${groupId}/chat/messages/${messageId}/reaction`);
+  return response.data;
+};
+
+// Group admins only (403 otherwise).
+export const pinChatMessage = async (groupId, messageId) => {
+  const response = await api.post(`/groups/${groupId}/chat/messages/${messageId}/pin`);
+  return response.data;
+};
+
+export const unpinChatMessage = async (groupId, messageId) => {
+  const response = await api.delete(`/groups/${groupId}/chat/messages/${messageId}/pin`);
+  return response.data;
+};
+
+// The pinned messages, the most recently pinned first.
+export const getPinnedChatMessages = async (groupId) => {
+  const response = await api.get(`/groups/${groupId}/chat/pinned`);
+  return Array.isArray(response.data?.messages) ? response.data.messages : [];
+};
+
+// At least CHAT_SEARCH_MIN_LENGTH runes (400 chat_search_too_short below).
+// Newest first, at most 20.
+export const searchChatMessages = async (groupId, query) => {
+  const response = await api.get(`/groups/${groupId}/chat/search`, { params: { q: query } });
+  return Array.isArray(response.data?.messages) ? response.data.messages : [];
+};
+
+// Tells the others with the chat open that I am typing (see
+// CHAT_TYPING_SEND_EVERY_MS). Fire and forget: a failure only means one
+// indicator fewer.
+export const sendChatTyping = async (groupId) => {
+  await api.post(`/groups/${groupId}/chat/typing`);
+};
+
+export const getChatMute = async (groupId) => {
+  const response = await api.get(`/groups/${groupId}/chat/mute`);
+  return Boolean(response.data?.muted);
+};
+
+export const setChatMute = async (groupId, muted) => {
+  const response = await api.put(`/groups/${groupId}/chat/mute`, { muted: Boolean(muted) });
+  return Boolean(response.data?.muted);
+};
+
+// POST /players/me/chat/unread: every group's unread count in one request.
+// `markers` maps a group id to the last message id this device has seen
+// there; the answer maps each of the caller's groups to { count, capped,
+// latest_id }.
+export const getChatUnread = async (markers) => {
+  const response = await api.post('/players/me/chat/unread', { markers: markers || {} });
+  return response.data?.groups || {};
+};
+
+// The chat stream is read with fetch (EventSource cannot send
+// Authorization), on the API's own origin: never through a Vercel rewrite,
+// which would buffer it.
+export const apiBaseUrl = API_BASE_URL;
+
+// fetch with the access token, renewed once on a 401 the way the axios
+// interceptor above does (fetch does not go through it). A session that
+// cannot be renewed is discarded like everywhere else (back to /login).
+export async function authorizedFetch(url, init = {}) {
+  const send = (token) => fetch(url, {
+    ...init,
+    headers: { ...(init.headers || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  const token = getToken();
+  const generation = sessionGeneration;
+  const response = await send(token);
+  if (response.status !== 401 || !token) return response;
+  if (!sessionID(token)) {
+    await discardExpiredSession(token, generation);
+    return response;
+  }
+  let renewed;
+  try {
+    renewed = await renewAccessToken(token, generation);
+  } catch (error) {
+    if (error.response?.status === 401) await discardExpiredSession(token, generation);
+    return response;
+  }
+  if (!renewed || generation !== sessionGeneration) return response;
+  return send(renewed);
+}

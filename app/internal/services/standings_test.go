@@ -13,8 +13,8 @@ func newPlayer(id uuid.UUID, name string, goals int) models.PlayerCustom {
 	return models.PlayerCustom{ID: id, Name: name, GoalsScored: goals}
 }
 
-func newTeam(id uuid.UUID, colour string, score int, players ...models.PlayerCustom) models.TeamWithPlayers {
-	return models.TeamWithPlayers{ID: id, Colour: colour, Score: score, Players: players}
+func newTeam(id uuid.UUID, score int, players ...models.PlayerCustom) models.TeamWithPlayers {
+	return models.TeamWithPlayers{ID: id, Score: score, Players: players}
 }
 
 func newMatch(teams ...models.TeamWithPlayers) models.MatchWithDetails {
@@ -33,8 +33,8 @@ func TestComputePointsStandings_WinLoss(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
 
 	match := newMatch(
-		newTeam(uuid.New(), "black", 2, newPlayer(alice, "alice", 2)),
-		newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 1)),
+		newTeam(uuid.New(), 2, newPlayer(alice, "alice", 2)),
+		newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
 	)
 
 	got := pointsRowsByID(ComputePointsStandings([]models.MatchWithDetails{match}))
@@ -51,8 +51,8 @@ func TestComputePointsStandings_Draw(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
 
 	match := newMatch(
-		newTeam(uuid.New(), "black", 1, newPlayer(alice, "alice", 1)),
-		newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 1)),
+		newTeam(uuid.New(), 1, newPlayer(alice, "alice", 1)),
+		newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
 	)
 
 	got := pointsRowsByID(ComputePointsStandings([]models.MatchWithDetails{match}))
@@ -70,8 +70,8 @@ func TestComputePointsStandings_SkipsMatchWithAnEmptyTeam(t *testing.T) {
 	// White has no players yet: the match isn't "played" — it shouldn't count
 	// as a win for black, nor a 0-0 draw for anyone.
 	match := newMatch(
-		newTeam(uuid.New(), "black", 0, newPlayer(alice, "alice", 0)),
-		newTeam(uuid.New(), "white", 0),
+		newTeam(uuid.New(), 0, newPlayer(alice, "alice", 0)),
+		newTeam(uuid.New(), 0),
 	)
 
 	rows := ComputePointsStandings([]models.MatchWithDetails{match})
@@ -83,7 +83,7 @@ func TestComputePointsStandings_SkipsMatchWithAnEmptyTeam(t *testing.T) {
 func TestComputePointsStandings_SkipsMatchWithoutExactlyTwoTeams(t *testing.T) {
 	alice := uuid.New()
 
-	match := newMatch(newTeam(uuid.New(), "black", 1, newPlayer(alice, "alice", 1)))
+	match := newMatch(newTeam(uuid.New(), 1, newPlayer(alice, "alice", 1)))
 
 	rows := ComputePointsStandings([]models.MatchWithDetails{match})
 	if len(rows) != 0 {
@@ -95,12 +95,12 @@ func TestComputePointsStandings_AccumulatesAcrossMatches(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
 
 	match1 := newMatch(
-		newTeam(uuid.New(), "black", 2, newPlayer(alice, "alice", 2)),
-		newTeam(uuid.New(), "white", 0, newPlayer(bob, "bob", 0)),
+		newTeam(uuid.New(), 2, newPlayer(alice, "alice", 2)),
+		newTeam(uuid.New(), 0, newPlayer(bob, "bob", 0)),
 	)
 	match2 := newMatch(
-		newTeam(uuid.New(), "black", 1, newPlayer(alice, "alice", 1)),
-		newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 1)),
+		newTeam(uuid.New(), 1, newPlayer(alice, "alice", 1)),
+		newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
 	)
 
 	got := pointsRowsByID(ComputePointsStandings([]models.MatchWithDetails{match1, match2}))
@@ -119,12 +119,12 @@ func TestComputePointsStandings_SortOrder(t *testing.T) {
 	alice, bob, carol := uuid.New(), uuid.New(), uuid.New()
 
 	match1 := newMatch(
-		newTeam(uuid.New(), "black", 3, newPlayer(alice, "alice", 3)),
-		newTeam(uuid.New(), "white", 0, newPlayer(carol, "carol", 0)),
+		newTeam(uuid.New(), 3, newPlayer(alice, "alice", 3)),
+		newTeam(uuid.New(), 0, newPlayer(carol, "carol", 0)),
 	)
 	match2 := newMatch(
-		newTeam(uuid.New(), "black", 1, newPlayer(bob, "bob", 1)),
-		newTeam(uuid.New(), "white", 0, newPlayer(carol, "carol", 0)),
+		newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
+		newTeam(uuid.New(), 0, newPlayer(carol, "carol", 0)),
 	)
 
 	rows := ComputePointsStandings([]models.MatchWithDetails{match1, match2})
@@ -140,12 +140,12 @@ func TestComputeScorers_SumsGoalsAcrossMatches(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
 
 	match1 := newMatch(
-		newTeam(uuid.New(), "black", 2, newPlayer(alice, "alice", 2)),
-		newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 1)),
+		newTeam(uuid.New(), 2, newPlayer(alice, "alice", 2)),
+		newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
 	)
 	match2 := newMatch(
-		newTeam(uuid.New(), "black", 1, newPlayer(alice, "alice", 1)),
-		newTeam(uuid.New(), "white", 3, newPlayer(bob, "bob", 3)),
+		newTeam(uuid.New(), 1, newPlayer(alice, "alice", 1)),
+		newTeam(uuid.New(), 3, newPlayer(bob, "bob", 3)),
 	)
 
 	rows := ComputeScorers([]models.MatchWithDetails{match1, match2})
@@ -164,8 +164,8 @@ func TestComputeScorers_TieBrokenByName(t *testing.T) {
 	alice, zack := uuid.New(), uuid.New()
 
 	match := newMatch(
-		newTeam(uuid.New(), "black", 1, newPlayer(zack, "zack", 1)),
-		newTeam(uuid.New(), "white", 1, newPlayer(alice, "alice", 1)),
+		newTeam(uuid.New(), 1, newPlayer(zack, "zack", 1)),
+		newTeam(uuid.New(), 1, newPlayer(alice, "alice", 1)),
 	)
 
 	rows := ComputeScorers([]models.MatchWithDetails{match})
@@ -187,8 +187,8 @@ func TestComputePointsStandings_OwnGoalsDoNotCountAsPersonalGoals(t *testing.T) 
 	// Alice concedes an own goal (credited to white's Score, hence white
 	// shows 1-0 here) but scores nothing herself.
 	match := newMatch(
-		newTeam(uuid.New(), "black", 0, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 0, OwnGoals: 1}),
-		newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 0)),
+		newTeam(uuid.New(), 0, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 0, OwnGoals: 1}),
+		newTeam(uuid.New(), 1, newPlayer(bob, "bob", 0)),
 	)
 
 	got := pointsRowsByID(ComputePointsStandings([]models.MatchWithDetails{match}))
@@ -205,12 +205,12 @@ func TestComputePointsStandings_OwnGoalsAccumulateAcrossMatches(t *testing.T) {
 	alice := uuid.New()
 
 	match1 := newMatch(
-		newTeam(uuid.New(), "black", 0, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 1, OwnGoals: 1}),
-		newTeam(uuid.New(), "white", 1, newPlayer(uuid.New(), "bob", 0)),
+		newTeam(uuid.New(), 0, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 1, OwnGoals: 1}),
+		newTeam(uuid.New(), 1, newPlayer(uuid.New(), "bob", 0)),
 	)
 	match2 := newMatch(
-		newTeam(uuid.New(), "black", 2, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 2, OwnGoals: 2}),
-		newTeam(uuid.New(), "white", 0, newPlayer(uuid.New(), "carol", 0)),
+		newTeam(uuid.New(), 2, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 2, OwnGoals: 2}),
+		newTeam(uuid.New(), 0, newPlayer(uuid.New(), "carol", 0)),
 	)
 
 	got := pointsRowsByID(ComputePointsStandings([]models.MatchWithDetails{match1, match2}))
@@ -224,8 +224,8 @@ func TestComputeScorers_OwnGoalsExcludedFromPersonalTally(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
 
 	match := newMatch(
-		newTeam(uuid.New(), "black", 0, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 0, OwnGoals: 1}),
-		newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 0)),
+		newTeam(uuid.New(), 0, models.PlayerCustom{ID: alice, Name: "alice", GoalsScored: 0, OwnGoals: 1}),
+		newTeam(uuid.New(), 1, newPlayer(bob, "bob", 0)),
 	)
 
 	rows := ComputeScorers([]models.MatchWithDetails{match})
@@ -261,7 +261,7 @@ func motmRowsByID(rows []models.MotmStandingRow) map[uuid.UUID]models.MotmStandi
 // who was in the tally but not the eventual winner earns nothing that match.
 func TestComputeMotmStandings_CountsOneAwardPerMatch(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
-	match := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(alice, "alice", 0), newPlayer(bob, "bob", 0)))
+	match := newMatch(newTeam(uuid.New(), 0, newPlayer(alice, "alice", 0), newPlayer(bob, "bob", 0)))
 
 	votes := map[uuid.UUID][]models.MatchVoteTally{
 		match.ID: {candidate(alice, "alice", 3), candidate(bob, "bob", 1)},
@@ -281,7 +281,7 @@ func TestComputeMotmStandings_CountsOneAwardPerMatch(t *testing.T) {
 // tie-inclusive rule.
 func TestComputeMotmStandings_TieAwardsEveryone(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
-	match := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(alice, "alice", 0), newPlayer(bob, "bob", 0)))
+	match := newMatch(newTeam(uuid.New(), 0, newPlayer(alice, "alice", 0), newPlayer(bob, "bob", 0)))
 
 	votes := map[uuid.UUID][]models.MatchVoteTally{
 		match.ID: {candidate(alice, "alice", 2), candidate(bob, "bob", 2)},
@@ -300,8 +300,8 @@ func TestComputeMotmStandings_TieAwardsEveryone(t *testing.T) {
 // award counts as 2, not a new row each time.
 func TestComputeMotmStandings_AccumulatesAcrossMatches(t *testing.T) {
 	alice := uuid.New()
-	match1 := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(alice, "alice", 0)))
-	match2 := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(alice, "alice", 0)))
+	match1 := newMatch(newTeam(uuid.New(), 0, newPlayer(alice, "alice", 0)))
+	match2 := newMatch(newTeam(uuid.New(), 0, newPlayer(alice, "alice", 0)))
 
 	votes := map[uuid.UUID][]models.MatchVoteTally{
 		match1.ID: {candidate(alice, "alice", 1)},
@@ -318,7 +318,7 @@ func TestComputeMotmStandings_AccumulatesAcrossMatches(t *testing.T) {
 // from the votesByMatch map (nobody voted) must not blow up or fabricate a
 // row.
 func TestComputeMotmStandings_MatchWithNoVotesContributesNothing(t *testing.T) {
-	match := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(uuid.New(), "alice", 0)))
+	match := newMatch(newTeam(uuid.New(), 0, newPlayer(uuid.New(), "alice", 0)))
 
 	rows := ComputeMotmStandings([]models.MatchWithDetails{match}, map[uuid.UUID][]models.MatchVoteTally{})
 	if len(rows) != 0 {
@@ -331,9 +331,9 @@ func TestComputeMotmStandings_MatchWithNoVotesContributesNothing(t *testing.T) {
 // convention.
 func TestComputeMotmStandings_SortOrder(t *testing.T) {
 	alice, bob, carol := uuid.New(), uuid.New(), uuid.New()
-	match1 := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(alice, "alice", 0)))
-	match2 := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(bob, "bob", 0)))
-	match3 := newMatch(newTeam(uuid.New(), "black", 0, newPlayer(carol, "carol", 0)))
+	match1 := newMatch(newTeam(uuid.New(), 0, newPlayer(alice, "alice", 0)))
+	match2 := newMatch(newTeam(uuid.New(), 0, newPlayer(bob, "bob", 0)))
+	match3 := newMatch(newTeam(uuid.New(), 0, newPlayer(carol, "carol", 0)))
 
 	votes := map[uuid.UUID][]models.MatchVoteTally{
 		match1.ID: {candidate(alice, "alice", 1)},
@@ -395,16 +395,16 @@ func TestFilterCompletedMatches_ExcludesAComposedButUpcomingMatch(t *testing.T) 
 		ID:   uuid.New(),
 		Date: models.Date(now), // today — not completed until tomorrow
 		Teams: []models.TeamWithPlayers{
-			newTeam(uuid.New(), "black", 2, newPlayer(alice, "alice", 2)),
-			newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 1)),
+			newTeam(uuid.New(), 2, newPlayer(alice, "alice", 2)),
+			newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
 		},
 	}
 	played := models.MatchWithDetails{
 		ID:   uuid.New(),
 		Date: models.Date(now.AddDate(0, 0, -2)),
 		Teams: []models.TeamWithPlayers{
-			newTeam(uuid.New(), "black", 2, newPlayer(alice, "alice", 2)),
-			newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 1)),
+			newTeam(uuid.New(), 2, newPlayer(alice, "alice", 2)),
+			newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
 		},
 	}
 
@@ -447,8 +447,8 @@ func TestComputePredictionStandings_CorrectPredictionNetsOddsMinusOne(t *testing
 		ID:   uuid.New(),
 		Date: models.Date(time.Now()),
 		Teams: []models.TeamWithPlayers{
-			{ID: teamAID, Colour: "black", Score: 2, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "scorer"}}},
-			{ID: teamBID, Colour: "white", Score: 0, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "other"}}},
+			{ID: teamAID, Score: 2, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "scorer"}}},
+			{ID: teamBID, Score: 0, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "other"}}},
 		},
 	}
 	predictions := map[uuid.UUID][]models.MatchPredictionEntry{
@@ -477,8 +477,8 @@ func TestComputePredictionStandings_WrongPredictionNetsMinusOne(t *testing.T) {
 		ID:   uuid.New(),
 		Date: models.Date(time.Now()),
 		Teams: []models.TeamWithPlayers{
-			{ID: teamAID, Colour: "black", Score: 2, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "scorer"}}},
-			{ID: teamBID, Colour: "white", Score: 0, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "other"}}},
+			{ID: teamAID, Score: 2, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "scorer"}}},
+			{ID: teamBID, Score: 0, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "other"}}},
 		},
 	}
 	// alice backs team B, but team A wins.
@@ -504,8 +504,8 @@ func TestComputePredictionStandings_CorrectDrawPrediction(t *testing.T) {
 		ID:   uuid.New(),
 		Date: models.Date(time.Now()),
 		Teams: []models.TeamWithPlayers{
-			{ID: teamAID, Colour: "black", Score: 1, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "a"}}},
-			{ID: teamBID, Colour: "white", Score: 1, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "b"}}},
+			{ID: teamAID, Score: 1, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "a"}}},
+			{ID: teamBID, Score: 1, Players: []models.PlayerCustom{{ID: uuid.New(), Name: "b"}}},
 		},
 	}
 	predictions := map[uuid.UUID][]models.MatchPredictionEntry{
@@ -687,25 +687,30 @@ func TestIsMatchCounted(t *testing.T) {
 	}
 }
 
-// TestIsMotmVoteClosed uses VotingWindowError's own deadline: midnight two
-// days after the match day.
+// TestIsMotmVoteClosed uses VotingWindowError's own deadline
+// (MotmVotingDeadline): midnight two days after the match day without a
+// kick-off, kick-off + 24h with one.
 func TestIsMotmVoteClosed(t *testing.T) {
 	day := time.Date(2026, 9, 3, 0, 0, 0, 0, time.UTC)
-	match := models.MatchWithDetails{Date: models.Date(day)}
+	kickoff := day.Add(19*time.Hour + 45*time.Minute)
 	for _, tt := range []struct {
-		name string
-		now  time.Time
-		want bool
+		name        string
+		scheduledAt *time.Time
+		now         time.Time
+		want        bool
 	}{
-		{"the day after", day.AddDate(0, 0, 1).Add(12 * time.Hour), false},
-		{"one second before the deadline", day.AddDate(0, 0, 2).Add(-time.Second), false},
-		{"at the deadline", day.AddDate(0, 0, 2), true},
+		{"the day after", nil, day.AddDate(0, 0, 1).Add(12 * time.Hour), false},
+		{"one second before the deadline", nil, day.AddDate(0, 0, 2).Add(-time.Second), false},
+		{"at the deadline", nil, day.AddDate(0, 0, 2), true},
+		{"scheduled, one second before kick-off + 24h", &kickoff, kickoff.Add(24*time.Hour - time.Second), false},
+		{"scheduled, at kick-off + 24h", &kickoff, kickoff.Add(24 * time.Hour), true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			match := models.MatchWithDetails{Date: models.Date(day), ScheduledAt: tt.scheduledAt}
 			if got := IsMotmVoteClosed(match, tt.now); got != tt.want {
 				t.Errorf("IsMotmVoteClosed() = %v, want %v", got, tt.want)
 			}
-			if gotErr := VotingWindowError(models.Match{Date: models.Date(day)}, tt.now) != nil; gotErr != tt.want {
+			if gotErr := VotingWindowError(models.Match{Date: models.Date(day), ScheduledAt: tt.scheduledAt}, tt.now) != nil; gotErr != tt.want {
 				t.Errorf("VotingWindowError closed = %v, IsMotmVoteClosed = %v: the two deadlines disagree", gotErr, tt.want)
 			}
 		})
@@ -722,8 +727,8 @@ func TestFilterCountedMatches_CountsARecordedScoreAtOnce(t *testing.T) {
 	recordedAt := now.Add(-10 * time.Minute)
 	teams := func() []models.TeamWithPlayers {
 		return []models.TeamWithPlayers{
-			newTeam(uuid.New(), "black", 2, newPlayer(alice, "alice", 2)),
-			newTeam(uuid.New(), "white", 1, newPlayer(bob, "bob", 1)),
+			newTeam(uuid.New(), 2, newPlayer(alice, "alice", 2)),
+			newTeam(uuid.New(), 1, newPlayer(bob, "bob", 1)),
 		}
 	}
 	recorded := models.MatchWithDetails{ID: uuid.New(), Date: models.Date(kickoff), ScheduledAt: &kickoff, ResultRecordedAt: &recordedAt, Teams: teams()}
@@ -764,8 +769,8 @@ func TestFilterMotmCountedMatches(t *testing.T) {
 	if got := FilterMotmCountedMatches(all, recordedAt.Add(time.Hour)); len(got) != 0 {
 		t.Errorf("vote open on match night: got %d matches, want none", len(got))
 	}
-	if got := FilterMotmCountedMatches(all, day.AddDate(0, 0, 2).Add(-time.Second)); len(got) != 0 {
-		t.Errorf("vote still open the day after: got %d matches, want none", len(got))
+	if got := FilterMotmCountedMatches(all, kickoff.Add(24*time.Hour-time.Second)); len(got) != 0 {
+		t.Errorf("vote still open the next evening: got %d matches, want none", len(got))
 	}
 	got := ids(FilterMotmCountedMatches(all, day.AddDate(0, 0, 2)))
 	if !got[recorded.ID] || !got[unscheduled.ID] || got[pending.ID] || len(got) != 2 {
@@ -778,5 +783,172 @@ func TestFilterMotmCountedMatches(t *testing.T) {
 	}
 	if rows := ComputeMotmStandings(FilterMotmCountedMatches(all, day.AddDate(0, 0, 2)), votes); len(rows) != 1 || rows[0].Awards != 1 {
 		t.Errorf("ComputeMotmStandings with the vote closed = %+v, want alice's award", rows)
+	}
+}
+
+// formMatches builds n settled matches, one per day, oldest first, where
+// team A always wins 1-0 (so a pick of team A is right, a draw is wrong).
+// The returned slice is newest first, like GetMatchesDetails.
+func formMatches(n int) (newestFirst []models.MatchWithDetails, teamA []uuid.UUID) {
+	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	for i := 0; i < n; i++ {
+		a, b := uuid.New(), uuid.New()
+		teamA = append(teamA, a)
+		newestFirst = append([]models.MatchWithDetails{{
+			ID:   uuid.New(),
+			Date: models.Date(base.AddDate(0, 0, i)),
+			Teams: []models.TeamWithPlayers{
+				newTeam(a, 1, newPlayer(uuid.New(), "a", 1)),
+				newTeam(b, 0, newPlayer(uuid.New(), "b", 0)),
+			},
+		}}, newestFirst...)
+	}
+	return newestFirst, teamA
+}
+
+// formOf runs the standings over matches (newest first) and returns player's
+// Last5; bets maps the oldest-first index of a match to the pick (nil = draw).
+func formOf(t *testing.T, matches []models.MatchWithDetails, teamA []uuid.UUID, player uuid.UUID, bets map[int]*uuid.UUID, others map[int]bool) []models.PredictionFormSlot {
+	t.Helper()
+	predictions := map[uuid.UUID][]models.MatchPredictionEntry{}
+	n := len(matches)
+	for idx, pick := range bets {
+		id := matches[n-1-idx].ID
+		predictions[id] = append(predictions[id], models.MatchPredictionEntry{PlayerID: player, Name: "claudio", PredictedTeamID: pick})
+	}
+	for idx := range others {
+		id := matches[n-1-idx].ID
+		predictions[id] = append(predictions[id], models.MatchPredictionEntry{PlayerID: uuid.New(), Name: "other", PredictedTeamID: nil})
+	}
+	rows := predictionRowsByID(ComputePredictionStandings(matches, matches, predictions))
+	row, ok := rows[player]
+	if !ok {
+		t.Fatalf("player has no row")
+	}
+	return row.Last5
+}
+
+func wantForm(t *testing.T, got []models.PredictionFormSlot, want ...string) {
+	t.Helper()
+	results := make([]string, len(got))
+	for i, slot := range got {
+		results[i] = slot.Result
+	}
+	if len(results) != len(want) {
+		t.Fatalf("Last5 = %v, want %v", results, want)
+	}
+	for i := range want {
+		if results[i] != want[i] {
+			t.Fatalf("Last5 = %v, want %v", results, want)
+		}
+		// A slot's points follow its result: the bet's own figure, 0 for none.
+		switch want[i] {
+		case won:
+			if got[i].Points <= 0 {
+				t.Errorf("slot %d won with %.2f points, want > 0", i, got[i].Points)
+			}
+		case lost:
+			if got[i].Points != -1 {
+				t.Errorf("slot %d lost with %.2f points, want -1", i, got[i].Points)
+			}
+		default:
+			if got[i].Points != 0 {
+				t.Errorf("slot %d (no bet) has %.2f points, want 0", i, got[i].Points)
+			}
+		}
+	}
+}
+
+const (
+	won  = models.PredictionFormWon
+	lost = models.PredictionFormLost
+	none = models.PredictionFormNone
+)
+
+// Claudio's case: five matches played, he bet only on the first (and won).
+// The old form took his last five bets, so that lone win showed in the
+// newest slot ("– – – – V"); it must sit on the oldest match instead.
+func TestComputePredictionStandings_Last5_OneEarlyBetStaysOnItsMatch(t *testing.T) {
+	matches, teamA := formMatches(5)
+	claudio := uuid.New()
+	got := formOf(t, matches, teamA, claudio, map[int]*uuid.UUID{0: &teamA[0]}, nil)
+	wantForm(t, got, won, none, none, none, none)
+}
+
+// Each new match pushes that win one slot towards the old end, then off.
+func TestComputePredictionStandings_Last5_SlidesOutAsMatchesArePlayed(t *testing.T) {
+	claudio := uuid.New()
+	for played, want := range map[int][]string{
+		1: {won},
+		2: {won, none},
+		4: {won, none, none, none},
+		5: {won, none, none, none, none},
+		6: {none, none, none, none, none},
+		7: {none, none, none, none, none},
+	} {
+		matches, teamA := formMatches(played)
+		got := formOf(t, matches, teamA, claudio, map[int]*uuid.UUID{0: &teamA[0]}, map[int]bool{played - 1: true})
+		wantForm(t, got, want...)
+	}
+}
+
+// An irregular bettor: wins and losses mixed with skipped matches, over more
+// than five matches — only the group's last five count, in date order.
+func TestComputePredictionStandings_Last5_IrregularBettorOverMoreThanFiveMatches(t *testing.T) {
+	matches, teamA := formMatches(8)
+	player := uuid.New()
+	bets := map[int]*uuid.UUID{
+		0: &teamA[0], // outside the window
+		3: &teamA[3], // won
+		4: nil,       // draw picked, team A won: lost
+		6: &teamA[6], // won
+		// 5 and 7 skipped
+	}
+	got := formOf(t, matches, teamA, player, bets, nil)
+	wantForm(t, got, won, lost, none, won, none)
+}
+
+// A match nobody predicted still takes a slot: the window is the group's
+// matches, not the matches somebody bet on.
+func TestComputePredictionStandings_Last5_MatchWithoutAnyPredictionTakesASlot(t *testing.T) {
+	matches, teamA := formMatches(3)
+	player := uuid.New()
+	got := formOf(t, matches, teamA, player, map[int]*uuid.UUID{0: &teamA[0], 1: &teamA[1]}, nil)
+	wantForm(t, got, won, won, none)
+}
+
+// A match without a derivable result (an empty roster) is not one of the
+// group's settled matches, same rule as the points: it takes no slot.
+func TestComputePredictionStandings_Last5_IgnoresMatchWithoutRoster(t *testing.T) {
+	matches, teamA := formMatches(2)
+	matches[0].Teams[1].Players = nil // the newest one
+	player := uuid.New()
+	got := formOf(t, matches, teamA, player, map[int]*uuid.UUID{0: &teamA[0]}, nil)
+	wantForm(t, got, won)
+}
+
+// The window is built from the season-filtered counted matches, not from all
+// of the group's history (which only feeds Elo).
+func TestComputePredictionStandings_Last5_UsesCountedMatchesOnly(t *testing.T) {
+	matches, teamA := formMatches(4)
+	counted := matches[:2] // the two newest: "this season"
+	player := uuid.New()
+	predictions := map[uuid.UUID][]models.MatchPredictionEntry{
+		matches[3].ID: {{PlayerID: player, Name: "p", PredictedTeamID: &teamA[0]}},
+		matches[1].ID: {{PlayerID: player, Name: "p", PredictedTeamID: &teamA[2]}},
+	}
+	rows := predictionRowsByID(ComputePredictionStandings(matches, counted, predictions))
+	wantForm(t, rows[player].Last5, won, none)
+}
+
+// Each slot names its match, oldest first, whichever order the matches came in.
+func TestComputePredictionStandings_Last5_SlotsCarryTheirMatchIDOldestFirst(t *testing.T) {
+	matches, teamA := formMatches(3) // newest first
+	player := uuid.New()
+	got := formOf(t, matches, teamA, player, map[int]*uuid.UUID{0: &teamA[0]}, nil)
+	for i := range got {
+		if want := matches[len(matches)-1-i].ID; got[i].MatchID != want {
+			t.Errorf("slot %d MatchID = %v, want %v", i, got[i].MatchID, want)
+		}
 	}
 }

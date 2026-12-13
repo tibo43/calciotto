@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"html"
 	"net/http"
 	"os"
 	"strings"
@@ -30,7 +29,11 @@ type brevoSendEmailRequest struct {
 	HTMLContent string         `json:"htmlContent"`
 }
 
-func newPasswordResetMailer() func(email, link string) error {
+// EmailSender sends one email. newBrevoSender returns nil when Brevo is not
+// configured, and every mailer built on it is then nil too.
+type EmailSender func(to, subject, htmlContent string) error
+
+func newBrevoSender() EmailSender {
 	apiKey := strings.TrimSpace(os.Getenv("BREVO_API_KEY"))
 	senderEmail := strings.TrimSpace(os.Getenv("BREVO_SENDER_EMAIL"))
 	if apiKey == "" || senderEmail == "" {
@@ -47,17 +50,40 @@ func newPasswordResetMailer() func(email, link string) error {
 			return http.ErrUseLastResponse
 		},
 	}
-	return func(email, link string) error {
-		escapedLink := html.EscapeString(link)
+	return func(to, subject, htmlContent string) error {
 		return sendViaBrevo(client, apiKey, brevoSendEmailRequest{
-			Sender:  brevoContact{Name: senderName, Email: senderEmail},
-			To:      []brevoContact{{Email: email}},
-			Subject: "Reset your Agoran password",
-			HTMLContent: fmt.Sprintf(
-				`<p>Click the link below to reset your Agoran password:</p><p><a href="%s">%s</a></p><p>This link expires in one hour. If you didn't request this, you can ignore this email.</p>`,
-				escapedLink, escapedLink,
-			),
+			Sender:      brevoContact{Name: senderName, Email: senderEmail},
+			To:          []brevoContact{{Email: to}},
+			Subject:     subject,
+			HTMLContent: htmlContent,
 		})
+	}
+}
+
+func passwordResetMailer(send EmailSender) func(email, link, locale string) error {
+	if send == nil {
+		return nil
+	}
+	return func(email, link, locale string) error {
+		subject, htmlContent := PasswordResetEmail(locale, link)
+		return send(email, subject, htmlContent)
+	}
+}
+
+// SignupEmail is the email that confirms a new account's address: the link
+// that finishes the account, and its language.
+type SignupEmail struct {
+	Link   string
+	Locale string
+}
+
+func signupMailer(send EmailSender) func(email string, message SignupEmail) error {
+	if send == nil {
+		return nil
+	}
+	return func(email string, message SignupEmail) error {
+		subject, htmlContent := SignupEmailContent(message)
+		return send(email, subject, htmlContent)
 	}
 }
 

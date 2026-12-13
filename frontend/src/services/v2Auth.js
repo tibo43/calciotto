@@ -1,4 +1,13 @@
+import { t } from '@/i18n';
+import { hasApiErrorCode } from './apiError';
 import { actionErrorMessage } from './v2Match';
+
+// The backend's password limits (services.MinPasswordLength and
+// MaxPasswordLength), for the hint under the password fields. The backend
+// still checks them, and bcrypt's 72 bytes too (only reachable with emoji or
+// other special characters, so not shown).
+export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 36;
 
 // The backend's auth messages are lower-case fragments ("no group matches
 // this invite code"). The v2 pages show them as sentences: a capital first
@@ -19,13 +28,14 @@ export function authErrorMessage(error, fallback) {
 // What ResetPasswordV2 says for a link without a token, and for the
 // backend's one answer to an unknown, expired or used token
 // (ErrInvalidResetToken).
-export const EXPIRED_RESET_LINK = 'This link has expired. Request a new one.';
+export const expiredResetLink = () => t('auth.reset.expired');
 const INVALID_RESET_TOKEN = 'invalid or expired reset token';
 
 export function resetErrorMessage(error) {
   const reason = error?.response?.data?.error;
-  if (typeof reason === 'string' && reason.trim().toLowerCase() === INVALID_RESET_TOKEN) {
-    return EXPIRED_RESET_LINK;
+  if (hasApiErrorCode(error, 'invalid_reset_token')
+    || (typeof reason === 'string' && reason.trim().toLowerCase() === INVALID_RESET_TOKEN)) {
+    return expiredResetLink();
   }
-  return authErrorMessage(error, 'Could not reset the password. Please try again.');
+  return authErrorMessage(error, t('auth.reset.failed'));
 }

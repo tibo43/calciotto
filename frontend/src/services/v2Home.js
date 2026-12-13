@@ -1,41 +1,43 @@
+import { t } from '@/i18n';
+import { apiErrorMessage } from './apiError';
+import en from '@/locales/en.json';
 import { parseCalendarDay } from './datetime';
+import { activeTag, dateLabel, monthName, weekdayName } from './intl';
+import { getLocale } from './locale';
 import { deriveRegistrationState, REGISTRATION_NOT_OPEN_YET, REGISTRATION_OPEN } from './matchRegistration';
-import { isMotmVotingOpen } from './motmVoting';
+import { isMotmVotingOpen, motmVotingDeadlineMs } from './motmVoting';
 
-// What the design v2 calls the Man of the Match award, everywhere it shows
-// it (the code keeps the motm names, and v1 keeps "Man of the Match" and
-// "MOTM"). One place, so the name can change here alone: the settings
-// label (notificationLabels.js) imports it. public/sw.js, outside the
-// bundle, keeps a copy (MOTM_TEXT.name) that tests/unit/public/sw.spec.js
-// pins to this one.
-export const STAR_OF_THE_MATCH = 'Star of the Match';
-// The short label, where space is tight: the Rankings tab and the profile
-// stat. Sentences keep the full name.
-export const STARS = 'Stars';
-export const VOTE_OPEN_LINE = `${STAR_OF_THE_MATCH} vote open`;
+// The award's short name, the same in every language (glossary.mvp, never
+// translated, never a plural « s »). The code keeps the motm identifiers
+// (MotmAwards, tab=motm, motm_announced…). public/sw.js is served as is
+// from public/, outside the bundle, so it cannot import this: its
+// MOTM_TEXT.name is a copy, and tests/unit/public/sw.spec.js fails if the
+// two differ. Every sentence around it is a message (match.vote.*…).
+export const MVP = en.glossary.mvp;
+
+// « MVP vote open »: a Latest matches row's sub-line while its vote is open.
+export const voteOpenLine = () => t('match.vote.open');
 
 const OLD_AWARD_NAME = /\bm[ae]n[\s_-]+of[\s_-]+the[\s_-]+match\b/gi;
 const OLD_AWARD_LEFT = /\bmotm\b|\bm[ae]n[\s_-]+of[\s_-]+the[\s_-]+match\b/i;
-const VOTE_ERROR_FALLBACK = `Error updating your ${STAR_OF_THE_MATCH} vote.`;
 
-// The toast text after a failed vote. The backend's own reason is kept, but
-// its messages say "man of the match" (shared with v1, so not changed
-// there): that name becomes STAR_OF_THE_MATCH, and a reason that would
-// still show the old name in any other form (MOTM…) gives way to the
-// generic message, as does no reason at all. The reason is shown as a
-// sentence: capital first letter, full stop at the end.
+// The toast text after a failed vote. The backend's own reason is kept; an
+// older "man of the match" wording is rewritten to MVP. A reason that would
+// still show the award the old way (MOTM…), or no reason at all, gives way to
+// the generic message. The reason is shown as a
+// sentence: a capital first letter, full stop at the end.
 export function voteErrorMessage(error) {
-  const reason = error?.response?.data?.error;
-  if (typeof reason !== 'string' || !reason.trim()) return VOTE_ERROR_FALLBACK;
-  const renamed = reason.trim().replace(OLD_AWARD_NAME, STAR_OF_THE_MATCH);
-  if (OLD_AWARD_LEFT.test(renamed)) return VOTE_ERROR_FALLBACK;
+  const reason = apiErrorMessage(error, '');
+  if (typeof reason !== 'string' || !reason.trim()) return t('match.vote.errorFallback');
+  const renamed = reason.trim().replace(OLD_AWARD_NAME, MVP);
+  if (OLD_AWARD_LEFT.test(renamed)) return t('match.vote.errorFallback');
   // As a sentence: a capital first letter and a closing full stop.
   const sentence = renamed.charAt(0).toUpperCase() + renamed.slice(1);
   return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Weekday and month names come from Intl in the active language ('short':
+// « Sun », « Sep » in English); the order of a label is its date.* message.
 
 const completedAt = (match) => {
   const day = parseCalendarDay(match && match.Date);
@@ -74,36 +76,36 @@ export function splitHomeMatches(matches, nowMs) {
 
 const hasKickoff = (value) => Boolean(value) && !/^\d{4}-\d{2}-\d{2}$/.test(String(value));
 
+const WEEKDAY_TIME = { weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+
 function localParts(value) {
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return null;
   // No timeZone option, on purpose: a kick-off is one instant shown in the
   // viewer's own zone, the same rule as formatDateTimeShort in datetime.js.
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(at);
+  return new Intl.DateTimeFormat(activeTag(), WEEKDAY_TIME).formatToParts(at);
 }
 
 export function heroDateLabel(date) {
   const day = parseCalendarDay(date);
   if (!day) return '';
-  return `${WEEKDAYS[day.getDay()]} ${day.getDate()} ${MONTHS[day.getMonth()]}`;
+  return dateLabel(day, { weekday: 'short', day: 'numeric', month: 'short' },
+    () => t('date.hero', { weekday: weekdayName(day), day: day.getDate(), month: monthName(day) }));
 }
 
 export function rowDateLabel(date) {
   const day = parseCalendarDay(date);
   if (!day) return '';
-  return `${String(day.getDate()).padStart(2, '0')} ${MONTHS[day.getMonth()]}`;
+  return dateLabel(day, { day: '2-digit', month: 'short' },
+    () => t('date.row', { day: String(day.getDate()).padStart(2, '0'), month: monthName(day) }));
 }
 
 // « 4 Sep »: the day as read out in a Latest matches row's name.
 export function dayMonthLabel(date) {
   const day = parseCalendarDay(date);
   if (!day) return '';
-  return `${day.getDate()} ${MONTHS[day.getMonth()]}`;
+  return dateLabel(day, { day: 'numeric', month: 'short' },
+    () => t('date.dayMonth', { day: day.getDate(), month: monthName(day) }));
 }
 
 // A calendar day with no kick-off returns nothing, so a played match never
@@ -118,19 +120,50 @@ export function kickoffLabel(scheduledAt) {
   return `${hour.value}:${minute.value}`;
 }
 
+// When sign-ups open, as the « not open yet » block reads it: the day
+// (« Sat 6 Sep ») and the clock (« 12:00 ») apart, so the clock can take the
+// accent. Both are in the viewer's own zone, 24-hour. null when the opening
+// has no usable time — a bare day, or nothing parseable — and the block then
+// says only that sign-ups are not open yet.
+export function signupOpensLabel(opensAt) {
+  if (!hasKickoff(opensAt)) return null;
+  const at = new Date(opensAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const day = dateLabel(at, { weekday: 'short', day: 'numeric', month: 'short' },
+    () => t('date.hero', { weekday: weekdayName(at), day: at.getDate(), month: monthName(at) }));
+  const time = kickoffLabel(opensAt);
+  return day && time ? { day, time } : null;
+}
+
+// setTimeout's ceiling (a signed 32-bit count of ms, about 24.8 days): a
+// longer delay fires at once. A page left open that long just re-arms.
+export const MAX_TIMER_MS = 2 ** 31 - 1;
+
+// How long until a match that is not open yet opens, so the page can reload
+// right then and show the sign-up button; null when there is nothing to wait
+// for. Capped at MAX_TIMER_MS, plus a second so the reload lands after the
+// server's own clock has passed the opening.
+export function signupOpensInMs(match, nowMs) {
+  if (deriveRegistrationState(match, nowMs) !== REGISTRATION_NOT_OPEN_YET) return null;
+  const opensAt = Date.parse(match.RegistrationOpensAt);
+  if (Number.isNaN(opensAt)) return null;
+  return Math.min(MAX_TIMER_MS, Math.max(0, opensAt - nowMs) + 1000);
+}
+
 export function weekdayTimeLabel(scheduledAt) {
   const time = kickoffLabel(scheduledAt);
   if (!time) return '';
+  if (getLocale() !== 'en') return dateLabel(scheduledAt, WEEKDAY_TIME);
   const parts = localParts(scheduledAt);
   const weekday = parts && parts.find((part) => part.type === 'weekday');
-  return weekday ? `${weekday.value} ${time}` : time;
+  return weekday ? t('date.weekdayTime', { weekday: weekday.value, time }) : time;
 }
 
 export function registrationMeta(match, nowMs) {
   const state = deriveRegistrationState(match, nowMs);
-  if (state === REGISTRATION_OPEN) return 'Sign-ups open';
-  if (state === REGISTRATION_NOT_OPEN_YET) return 'Sign-ups not open yet';
-  if (state === 'closed-by-admin' || state === 'closed-at-kickoff') return 'Sign-ups closed';
+  if (state === REGISTRATION_OPEN) return t('home.signups.open');
+  if (state === REGISTRATION_NOT_OPEN_YET) return t('home.signups.notOpenYet');
+  if (state === 'closed-by-admin' || state === 'closed-at-kickoff') return t('home.signups.closed');
   return '';
 }
 
@@ -140,13 +173,23 @@ export function placesLeft(match, confirmedCount) {
   return Math.max(0, cap - confirmedCount);
 }
 
-// Last calendar day a vote can still be cast: the match date plus one,
-// closing at midnight as that day ends.
+// When the vote closes, as read in « vote open until … ». A scheduled match
+// closes 24 hours after kick-off, at a clock time in the viewer's zone
+// (« 27 Nov 19:45 »); one without a kick-off is open through the day after
+// its Date (« 4 Sep midnight »). See motmVotingDeadlineMs.
 export function voteDeadlineLabel(match) {
-  const day = parseCalendarDay(match && match.Date);
-  if (!day) return '';
-  const last = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
-  return `${last.getDate()} ${MONTHS[last.getMonth()]}`;
+  const deadline = motmVotingDeadlineMs(match);
+  if (Number.isNaN(deadline)) return '';
+  if (hasKickoff(match.ScheduledAt)) {
+    const at = new Date(deadline);
+    const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    return dateLabel(at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+      () => t('date.deadline', { day: at.getDate(), month: monthName(at), time }));
+  }
+  const last = new Date(deadline - 1);
+  const date = dateLabel(last, { day: 'numeric', month: 'short' },
+    () => t('date.dayMonth', { day: last.getDate(), month: monthName(last) }));
+  return t('date.deadlineMidnight', { date });
 }
 
 export function motmWinners(votes) {
@@ -156,19 +199,19 @@ export function motmWinners(votes) {
   return rows.filter((row) => Number(row.Votes) === max);
 }
 
-// The home's Star of the Match line: only for a match that is over and whose vote is
+// The home's MVP vote line: only for a match that is over and whose vote is
 // still open. A closed vote, or another match's, says nothing there.
 export function homeVoteLine(match, nowMs) {
   if (!match || !isMatchOver(match, nowMs)) return null;
-  return isMotmVotingOpen(match, nowMs) ? `${STAR_OF_THE_MATCH} vote open · Vote in match details` : null;
+  return isMotmVotingOpen(match, nowMs) ? t('match.vote.openHome') : null;
 }
 
-// A Latest matches row's grey sub-line: VOTE_OPEN_LINE (« Star of the Match
-// vote open ») while that match's vote is still open, in place of its
+// A Latest matches row's grey sub-line: voteOpenLine() (« MVP vote open »)
+// while that match's vote is still open, in place of its
 // weekday and kick-off time (never both); else that time, or nothing.
 export function rowSubLine(match, nowMs) {
   if (!match) return '';
-  if (isMatchOver(match, nowMs) && isMotmVotingOpen(match, nowMs)) return VOTE_OPEN_LINE;
+  if (isMatchOver(match, nowMs) && isMotmVotingOpen(match, nowMs)) return voteOpenLine();
   return weekdayTimeLabel(match.ScheduledAt);
 }
 
@@ -177,26 +220,23 @@ export function matchVoteCopy(match, votes, nowMs) {
   if (isMotmVotingOpen(match, nowMs)) {
     const until = voteDeadlineLabel(match);
     return until
-      ? `${STAR_OF_THE_MATCH} vote open until ${until} midnight · tap a player to change`
-      : `${STAR_OF_THE_MATCH} vote open · tap a player to change`;
+      ? t('match.vote.openUntil', { until })
+      : t('match.vote.openChange');
   }
   const winners = motmWinners(votes);
-  if (!winners.length) return `${STAR_OF_THE_MATCH} vote closed · no votes, no winner`;
+  if (!winners.length) return t('match.vote.closedNoVotes');
   if (winners.length > 1) {
-    const who = winners.length === 2 ? 'both' : 'all of them';
-    return `${STAR_OF_THE_MATCH} vote closed · tie, ${who} receive the award`;
+    return winners.length === 2 ? t('match.vote.closedTieBoth') : t('match.vote.closedTieAll');
   }
-  return `${STAR_OF_THE_MATCH} vote closed`;
+  return t('match.vote.closed');
 }
 
 export function goalLine(player) {
   const goals = Number(player.GoalNumber || player.GoalsScored || 0);
   const own = Number(player.OwnGoals || 0);
   const parts = [];
-  if (goals === 1) parts.push('1 goal');
-  else if (goals > 1) parts.push(`${goals} goals`);
-  if (own === 1) parts.push('1 OG');
-  else if (own > 1) parts.push(`${own} OG`);
+  if (goals > 0) parts.push(t('match.goals', goals));
+  if (own > 0) parts.push(t('match.ownGoals', own));
   return parts.join(' · ');
 }
 

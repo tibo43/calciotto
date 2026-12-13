@@ -55,7 +55,7 @@ func TestGetMyFeatures_Integration(t *testing.T) {
 	_, token := authenticatedRenamePlayer(t, playerService, authService, "Zzz Integration Features Owner", "features-owner@example.com")
 	otherIDStr, _ := authenticatedRenamePlayer(t, playerService, authService, "Zzz Integration Features Other", "features-other@example.com")
 
-	launched := []string{models.FeatureDesignV2, models.FeaturePushNotifications, models.FeaturePWAInstall}
+	launched := []string{models.FeatureAgoranking, models.FeatureChat, models.FeatureDesignV2, models.FeaturePushNotifications, models.FeaturePWAInstall}
 	if code, features := getMyFeatures(t, router, token); code != http.StatusOK || !reflect.DeepEqual(features, launched) {
 		t.Fatalf("with no row: status %d, features %#v, want 200 and %#v", code, features, launched)
 	}
@@ -76,7 +76,7 @@ func TestGetMyFeatures_Integration(t *testing.T) {
 	}
 
 	code, features := getMyFeatures(t, router, token)
-	if want := []string{"another-feature", models.FeatureDesignV2, models.FeaturePushNotifications, models.FeaturePWAInstall}; code != http.StatusOK || !reflect.DeepEqual(features, want) {
+	if want := []string{models.FeatureAgoranking, "another-feature", models.FeatureChat, models.FeatureDesignV2, models.FeaturePushNotifications, models.FeaturePWAInstall}; code != http.StatusOK || !reflect.DeepEqual(features, want) {
 		t.Errorf("with features: status %d, features %#v, want 200 and %#v", code, features, want)
 	}
 

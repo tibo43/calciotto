@@ -250,6 +250,19 @@ describe('getMotmStandings', () => {
   });
 });
 
+describe('getAgoranking', () => {
+  beforeEach(() => {
+    mockInstance.get.mockReset();
+    mockInstance.get.mockResolvedValue({ status: 200, data: { Ranked: [], Unranked: [] } });
+  });
+
+  it('queries /standings/agoranking with season and group_id', async () => {
+    await api.getAgoranking('2026-2027', 'group-uuid');
+
+    expect(mockInstance.get).toHaveBeenCalledWith('/standings/agoranking?season=2026-2027&group_id=group-uuid');
+  });
+});
+
 // Same rule again: the group comes from the match in the path, so neither
 // prediction call on a match carries a group_id.
 describe('the prediction calls', () => {
@@ -412,6 +425,12 @@ describe('a session that ends with a 401', () => {
     expect(api.getToken()).toBeFalsy();
   });
 
+  it('keeps the push flag for the player whose session ended', async () => {
+    api.setToken(`header.${btoa(JSON.stringify({ player_id: 'player-1' }))}.signature`);
+    await expect(handleResponseError(failedRequest())).rejects.toBeTruthy();
+    expect(forgetPush).toHaveBeenCalledWith(window, { keepFor: 'player-1' });
+  });
+
   it('leaves it alone on a 401 with no session (a wrong password at login)', async () => {
     await expect(handleResponseError({ response: { status: 401 } })).rejects.toBeTruthy();
     expect(forgetPush).not.toHaveBeenCalled();
@@ -450,5 +469,31 @@ describe('a session that ends with a 401', () => {
     await expect(handleResponseError(failedRequest())).rejects.toMatchObject({ response: { status: 401 } });
     expect(api.getToken()).toBeFalsy();
     expect(forgetPush).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('my language', () => {
+  beforeEach(() => {
+    mockInstance.get.mockReset();
+    mockInstance.put.mockReset();
+  });
+
+  it('reads the saved language, null when the player follows the phone', async () => {
+    mockInstance.get.mockResolvedValueOnce({ data: { locale: 'de' } });
+    await expect(api.getMyLocale()).resolves.toBe('de');
+    expect(mockInstance.get).toHaveBeenCalledWith('/players/me/locale');
+    mockInstance.get.mockResolvedValueOnce({ data: { locale: null } });
+    await expect(api.getMyLocale()).resolves.toBeNull();
+    mockInstance.get.mockResolvedValueOnce({ data: {} });
+    await expect(api.getMyLocale()).resolves.toBeNull();
+  });
+
+  it('saves a language, or null to follow the phone', async () => {
+    mockInstance.put.mockResolvedValueOnce({ data: { locale: 'fr' } });
+    await expect(api.updateMyLocale('fr')).resolves.toBe('fr');
+    expect(mockInstance.put).toHaveBeenCalledWith('/players/me/locale', { locale: 'fr' });
+    mockInstance.put.mockResolvedValueOnce({ data: { locale: null } });
+    await expect(api.updateMyLocale(null)).resolves.toBeNull();
+    expect(mockInstance.put).toHaveBeenLastCalledWith('/players/me/locale', { locale: null });
   });
 });

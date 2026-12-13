@@ -57,6 +57,18 @@ func verifyGroupAdmin(tx *gorm.DB, groupID, playerID uuid.UUID) error {
 
 type GroupMembershipService struct {
 	DB *gorm.DB
+	// MemberRemoved, when set, is called after LeaveGroup or RemoveMember
+	// has committed. main.go points it at ChatHub.DisconnectMember, so a
+	// player who is no longer a member stops receiving the group's chat at
+	// once.
+	MemberRemoved func(groupID, playerID uuid.UUID)
+}
+
+func (s *GroupMembershipService) memberRemoved(groupID, playerID uuid.UUID, err error) error {
+	if err == nil && s.MemberRemoved != nil {
+		s.MemberRemoved(groupID, playerID)
+	}
+	return err
 }
 
 func NewGroupMembershipService(db *gorm.DB) *GroupMembershipService {
@@ -232,7 +244,7 @@ func (s *GroupMembershipService) GetFirstGroupForPlayer(playerID uuid.UUID) (*mo
 // GroupService.CreateGroup) so the group can never end up, even transiently,
 // with no admin at all.
 func (s *GroupMembershipService) LeaveGroup(groupID, playerID uuid.UUID) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.memberRemoved(groupID, playerID, s.DB.Transaction(func(tx *gorm.DB) error {
 		if _, err := lockPlayer(tx, playerID); err != nil {
 			return err
 		}
@@ -274,7 +286,7 @@ func (s *GroupMembershipService) LeaveGroup(groupID, playerID uuid.UUID) error {
 			return reassignFavorite(tx, playerID)
 		}
 		return nil
-	})
+	}))
 }
 
 // reassignFavorite promotes a player's oldest remaining membership to
@@ -401,7 +413,7 @@ func (s *GroupMembershipService) RemoveMember(groupID, actingPlayerID, targetPla
 		return ErrCannotRemoveSelf
 	}
 
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.memberRemoved(groupID, targetPlayerID, s.DB.Transaction(func(tx *gorm.DB) error {
 		if _, err := lockPlayer(tx, targetPlayerID); err != nil {
 			return err
 		}
@@ -426,7 +438,7 @@ func (s *GroupMembershipService) RemoveMember(groupID, actingPlayerID, targetPla
 			return reassignFavorite(tx, targetPlayerID)
 		}
 		return nil
-	})
+	}))
 }
 
 // SetFavoriteGroup marks groupID as playerID's favorite — the group
@@ -489,4 +501,13 @@ func (s *GroupMembershipService) GetGroupsWithRoleByPlayerID(playerID uuid.UUID)
 		return nil, result.Error
 	}
 	return groups, nil
+}
+
+// PlayerName is a player's display name, for a notification about them.
+func (s *GroupMembershipService) PlayerName(playerID uuid.UUID) (string, error) {
+	var player models.Player
+	if err := s.DB.Select("name").Take(&player, "id = ?", playerID).Error; err != nil {
+		return "", err
+	}
+	return player.Name, nil
 }

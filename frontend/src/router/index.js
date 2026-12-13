@@ -2,6 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { getToken, getMatchDetailsByID } from '@/services/api';
 import { decodeMatchId } from '@/services/shortLink';
 import { loadMyGroups } from '@/services/activeGroup';
+import { loadFeatureStatus } from '@/services/featureStatus';
+import { hasChatFeature } from '@/services/chatThread';
+import { GROUP_PAGES, PUBLIC_PAGES } from './pages';
 
 // The match's own group isn't known ahead of time from a bare match id (it
 // only ever appears alone, in a URL or a `/m/:code` link), and
@@ -164,6 +167,18 @@ const routes = [
     name: 'Predictions',
     component: () => import('@/components/v2/PredictionsV2.vue')
   },
+  // The group chat (hidden `chat` feature, ChatV2.vue): the active group's
+  // thread. Without the feature the page sends the player home, as the API
+  // would answer 403 on every route.
+  {
+    path: '/chat',
+    name: 'Chat',
+    component: () => import('@/components/v2/ChatHost.vue'),
+    beforeEnter: async () => {
+      const status = await loadFeatureStatus();
+      return hasChatFeature(status?.features) ? true : { path: '/' };
+    },
+  },
   {
     path: '/login',
     name: 'Login',
@@ -173,6 +188,40 @@ const routes = [
     path: '/signup',
     name: 'Signup',
     component: () => import('@/components/v2/SignupV2.vue')
+  },
+  // The page the confirmation email links to: it creates the account
+  // (POST /auth/signup/verify) and signs the player in.
+  {
+    path: '/verify-email',
+    name: 'VerifyEmail',
+    component: () => import('@/components/v2/VerifyEmailV2.vue')
+  },
+  // A signed-in player in no group (just signed up with an invitation that
+  // stopped working, left their last group, was removed): create a group or
+  // join one. The group pages send such a player here (see beforeEach).
+  {
+    path: '/welcome',
+    name: 'Welcome',
+    component: () => import('@/components/v2/WelcomeV2.vue')
+  },
+  // Creating or joining a group is a pop-up over the welcome page (or over
+  // Profile for a player who has a group, see guardRoute): these two paths
+  // open it. An invite link (/signup?invite=CODE) opened while signed in
+  // lands on /join, code filled in.
+  {
+    path: '/groups/new',
+    name: 'NewGroup',
+    redirect: () => ({ name: 'Welcome', query: { group: 'create' } })
+  },
+  {
+    path: '/join',
+    name: 'JoinGroup',
+    redirect: (to) => ({
+      name: 'Welcome',
+      query: typeof to.query.invite === 'string' && to.query.invite
+        ? { group: 'join', code: to.query.invite }
+        : { group: 'join' },
+    })
   },
   {
     path: '/forgot-password',
@@ -191,15 +240,40 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to) => {
+// Where a navigation may go: the login page without a token, the join pop-up
+// for an invite link opened while signed in, the welcome page for a group
+// page while in no group. Exported for its unit test.
+export async function guardRoute(to) {
   // The password-reset pages are public for the same reason Login/Signup are:
   // someone who lost their password has no token to be let through with.
-  const publicRoutes = ['Login', 'Signup', 'ForgotPassword', 'ResetPassword'];
-  const isPublic = publicRoutes.includes(to.name);
+  const isPublic = PUBLIC_PAGES.includes(to.name);
   if (!isPublic && !getToken()) {
     return { name: 'Login' };
   }
+  // Signed in, an invite link joins the group rather than making a second
+  // account.
+  if (to.name === 'Signup' && getToken()) {
+    const invite = typeof to.query.invite === 'string' ? to.query.invite : '';
+    return invite ? { name: 'JoinGroup', query: { invite } } : { path: '/' };
+  }
+  // The create/join pop-up opens over Profile for a player who has a group:
+  // the welcome page is for a player in none.
+  if (to.name === 'Welcome' && to.query.group) {
+    const groups = await loadMyGroups().catch(() => null);
+    if (groups && groups.length > 0) {
+      return { name: 'Profile', query: to.query };
+    }
+  }
+  if (GROUP_PAGES.includes(to.name)) {
+    // A failure lets the page through: it degrades the way it always has.
+    const groups = await loadMyGroups().catch(() => null);
+    if (groups && groups.length === 0) {
+      return { name: 'Welcome' };
+    }
+  }
   return true;
-});
+}
+
+router.beforeEach(guardRoute);
 
 export default router;

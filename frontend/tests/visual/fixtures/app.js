@@ -54,6 +54,53 @@ const API = 'http://127.0.0.1:8080';
  * `gotoApp` below, because an unstubbed call renders an error state into the
  * screenshot instead of failing the test.
  */
+// GIPHY, which the chat's GIF search calls from the browser (the bundle under
+// test is built with a placeholder key). Searches answer `giphyResults`
+// GIFs (default 9) named after the query, or a 429 with `giphyStatus`; every
+// query asked for is recorded in `page.giphyQueries`. The media host serves
+// a flat SVG per GIF id, so a screenshot never depends on the network.
+const GIF_COLOURS = ['#e8743b', '#3b82e8', '#2f6b4f', '#8a5a12', '#7d3be8', '#a8362c'];
+const gifColour = (id) => GIF_COLOURS[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % GIF_COLOURS.length];
+
+function gifSvg(id, width = 200, height = 150) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`
+    + `<rect width="100%" height="100%" fill="${gifColour(id)}"/>`
+    + `<circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 4}" fill="#ffffff" fill-opacity="0.35"/></svg>`;
+}
+
+async function stubGiphy(page, unstubbed, overrides) {
+  page.giphyQueries = [];
+  await page.route('https://*.giphy.com/**', async (route) => {
+    unstubbed.push(`${route.request().method()} ${route.request().url()}`);
+    await route.fulfill({ status: 500, body: '' });
+  });
+  await page.route('https://media.giphy.com/media/**', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[2] || 'x';
+    return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: gifSvg(id) });
+  });
+  await page.route('https://api.giphy.com/v1/gifs/**', async (route) => {
+    const url = new URL(route.request().url());
+    const query = url.searchParams.get('q') || '';
+    page.giphyQueries.push(query);
+    if (overrides.giphyStatus) {
+      await route.fulfill({ status: overrides.giphyStatus, contentType: 'application/json', body: '{}' });
+      return;
+    }
+    const count = overrides.giphyResults ?? 9;
+    const stem = (query || 'trending').replace(/[^A-Za-z0-9]/g, '') || 'gif';
+    const gifs = Array.from({ length: count }, (_, i) => {
+      const id = `${stem}${i + 1}`;
+      const height = [150, 112, 200][i % 3];
+      return {
+        id,
+        title: `${query || 'Trending'} GIF ${i + 1}`,
+        images: { fixed_width: { width: '200', height: String(height), webp: `https://media.giphy.com/media/${id}/200w.webp` } },
+      };
+    });
+    await json(route, { data: gifs, pagination: { total_count: count, count, offset: 0 } });
+  });
+}
+
 async function stubApi(page, overrides = {}) {
   const unstubbed = [];
 
@@ -65,7 +112,69 @@ async function stubApi(page, overrides = {}) {
     await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"not stubbed"}' });
   });
 
+  await stubGiphy(page, unstubbed, overrides);
+
   await page.route(`${API}/groups/me`, (route) => json(route, overrides.groups ?? data.groups));
+  // The group chat (hidden `chat` feature). History: `chatMessages` (latest
+  // page), `chatHasMore`, `chatEarlier` (a `before` page, or 'pending' to
+  // leave it loading), `chatHistoryStatus` (an error status). Posting:
+  // `chatPost` = 'pending' (never answers), 'fail' (500) or the stored echo.
+  // The stream is left pending (connected, no event) unless `chatStream` is
+  // 'fail' (the connection drops).
+  await page.route(`${API}/groups/*/chat/messages*`, async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      if (overrides.chatPost === 'pending') return;
+      if (overrides.chatPost === 'fail') {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"could not send the message"}' });
+        return;
+      }
+      const { text, gif } = JSON.parse(request.postData() || '{}');
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 900, revision: 900, author_id: data.CURRENT_PLAYER_ID, author_name: 'Thibaut Fabre', text, gif, created_at: data.FIXED_NOW.toISOString(), mentions: [], reactions: [] }),
+      });
+      return;
+    }
+    if (overrides.chatHistoryStatus) {
+      await route.fulfill({ status: overrides.chatHistoryStatus, contentType: 'application/json', body: '{"error":"could not load the chat"}' });
+      return;
+    }
+    if (new URL(request.url()).searchParams.get('before')) {
+      if (overrides.chatEarlier === 'pending') return;
+      await json(route, { messages: overrides.chatEarlier ?? [], has_more: false, has_newer: false });
+      return;
+    }
+    await json(route, { messages: overrides.chatMessages ?? data.chatMessages, has_more: Boolean(overrides.chatHasMore), has_newer: false });
+  });
+  // Chat v2 reads: the pinned messages (`chatPinned`), my mute, and search
+  // results (`chatSearch`); typing answers 204.
+  await page.route(`${API}/groups/*/chat/pinned`, (route) => json(route, { messages: overrides.chatPinned ?? [] }));
+  await page.route(`${API}/groups/*/chat/mute`, (route) => json(route, { muted: Boolean(overrides.chatMuted) }));
+  await page.route(`${API}/groups/*/chat/search*`, (route) => json(route, { messages: overrides.chatSearch ?? [] }));
+  await page.route(`${API}/groups/*/chat/typing`, (route) => route.fulfill({ status: 204, body: '' }));
+  await page.route(`${API}/groups/*/chat/stream*`, async (route) => {
+    if (overrides.chatStream === 'fail') await route.abort('connectionreset');
+  });
+  // Every group's unread count (POST /players/me/chat/unread), worked out
+  // like the backend from the markers the app sends: the active group's from
+  // `chatMessages`, the other group's from `chatOtherUnread` ({ count,
+  // latest_id }, nothing by default). A group without a marker counts 0.
+  await page.route(`${API}/players/me/chat/unread`, (route) => {
+    const markers = route.request().postDataJSON()?.markers || {};
+    const messages = overrides.chatMessages ?? data.chatMessages;
+    const latest = messages.reduce((max, message) => Math.max(max, message.id), 0);
+    const marker = markers[data.GROUP_ID] || 0;
+    const unread = marker ? messages.filter((message) => message.id > marker && message.author_id !== data.CURRENT_PLAYER_ID && !message.deleted_at).length : 0;
+    const other = overrides.chatOtherUnread || { count: 0, latest_id: 0 };
+    return json(route, {
+      groups: {
+        [data.GROUP_ID]: { count: Math.min(unread, 50), capped: unread > 50, latest_id: latest },
+        [data.OTHER_GROUP_ID]: { count: markers[data.OTHER_GROUP_ID] ? other.count : 0, capped: false, latest_id: other.latest_id },
+      },
+    });
+  });
   // Profile.vue's own cross-group stats call. Deliberately carries no
   // group_id — GET /players/me/stats is cross-group by design.
   await page.route(`${API}/players/me/stats*`, (route) => json(route, overrides.playerStats ?? data.playerStats));
@@ -111,7 +220,7 @@ async function stubApi(page, overrides = {}) {
     return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"unexpected write"}' });
   });
   // GET /players/me/passkeys — the v2 Account page lists them on display
-  // (design-v2 + passkeys only). Writes are never expected here.
+  // (passkeys feature only). Writes are never expected here.
   await page.route(`${API}/players/me/passkeys`, (route) => {
     if (route.request().method() !== 'GET') {
       unstubbed.push(`${route.request().method()} ${route.request().url()}`);
@@ -130,6 +239,20 @@ async function stubApi(page, overrides = {}) {
   // Only an admin viewing a scheduled match fetches this (MatchDetails.vue,
   // for sharing the match) — stubbed unconditionally anyway since every
   // match-details scenario shares this one route.
+  // Creating a group (NewGroupV2) and joining one (JoinGroupV2): `newGroup`
+  // is the created group, `joinGroup` the answer to a join, or a
+  // { status, body } refusal for either.
+  await page.route(`${API}/groups`, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const answer = overrides.newGroup ?? { id: '33333333-3333-4333-8333-333333333333', name: 'Thursday Football' };
+    if (answer.status) return route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ group: answer }) });
+  });
+  await page.route(`${API}/groups/join`, (route) => {
+    const answer = overrides.joinGroup ?? { group: { id: data.GROUP_ID, name: 'Calciotto Milano' }, already_member: false };
+    if (answer.status) return route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) });
+    return json(route, answer);
+  });
   await page.route(`${API}/groups/*/invite-code`, (route) => json(route, {
     invite_code: overrides.inviteCode ?? data.inviteCode
   }));
@@ -137,6 +260,7 @@ async function stubApi(page, overrides = {}) {
   await page.route(`${API}/standings/points*`, (route) => json(route, overrides.pointsStandings ?? data.pointsStandings));
   await page.route(`${API}/standings/scorers*`, (route) => json(route, overrides.topScorers ?? data.topScorers));
   await page.route(`${API}/standings/motm*`, (route) => json(route, overrides.motmStandings ?? data.motmStandings));
+  await page.route(`${API}/standings/agoranking*`, (route) => json(route, overrides.agoranking ?? data.agoranking));
   await page.route(`${API}/standings/predictions*`, (route) => json(route, overrides.predictionStandings ?? []));
   await page.route(`${API}/matches/details*`, (route) => json(route, overrides.matches ?? data.matches));
   await page.route(`${API}/matches/*/predictions`, (route) => {
@@ -185,7 +309,8 @@ async function stubApi(page, overrides = {}) {
 
   // Preferred positions (design v2). The player's own, read and replaced on
   // the Account page: a PUT answers with what it was sent, normalized the way
-  // the server does, unless `myPositionsError` asks for a refusal. And the
+  // the server does, unless `myPositionsError` asks for a refusal (the message, or the whole
+  // error body `{ error, code }`). And the
   // group's list for a match (`matchPositions`, [{ PlayerID,
   // PreferredPositions }]), empty by default so that no existing page shows a
   // tag.
@@ -194,7 +319,7 @@ async function stubApi(page, overrides = {}) {
     const method = route.request().method();
     if (method === 'PUT') {
       if (overrides.myPositionsError) {
-        return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: overrides.myPositionsError }) });
+        return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify(typeof overrides.myPositionsError === 'string' ? { error: overrides.myPositionsError } : overrides.myPositionsError) });
       }
       const body = JSON.parse(route.request().postData() || '{}');
       const picked = new Set(body.PreferredPositions || []);
@@ -206,6 +331,28 @@ async function stubApi(page, overrides = {}) {
       return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"unexpected write"}' });
     }
     return json(route, { PreferredPositions: myPositions });
+  });
+  // The player's saved language, read at start-up and on every signed-in page
+  // (null = follow the phone, which is what every screenshot runs with unless a
+  // test says otherwise). A PUT is kept, and pushed on overrides.localeWrites
+  // for a test that passes an array to read, and fails them all when
+  // overrides.localeSaveError is set.
+  let savedLocale = overrides.locale ?? null;
+  await page.route(`${API}/players/me/locale`, (route) => {
+    const method = route.request().method();
+    if (method === 'PUT') {
+      // overrides.localeSaveError makes every save fail, for the error toast.
+      if (overrides.localeSaveError) {
+        return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' });
+      }
+      const body = JSON.parse(route.request().postData() || '{}');
+      savedLocale = body.locale ?? null;
+      if (overrides.localeWrites) overrides.localeWrites.push(savedLocale);
+    } else if (method !== 'GET') {
+      unstubbed.push(`${method} ${route.request().url()}`);
+      return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"unexpected write"}' });
+    }
+    return json(route, { locale: savedLocale });
   });
   await page.route(`${API}/matches/*/positions`, (route) => {
     if (route.request().method() !== 'GET') {
@@ -227,6 +374,11 @@ async function gotoApp(page, path, options = {}) {
     theme = 'light',
     playerID = data.CURRENT_PLAYER_ID,
     activeGroupID = data.GROUP_ID,
+    // The chat's local read marker (services/chatUnread.js), set before the
+    // app loads; null leaves none (first run).
+    chatReadMarker = null,
+    // Markers for other groups: { [groupId]: id }.
+    chatReadMarkers = {},
     ...overrides
   } = options;
 
@@ -263,6 +415,14 @@ async function gotoApp(page, path, options = {}) {
     themeKey: THEME_KEY,
     themeValue: theme,
   });
+
+  const markers = { ...chatReadMarkers };
+  if (chatReadMarker !== null) markers[activeGroupID] = chatReadMarker;
+  if (Object.keys(markers).length) {
+    await page.addInitScript(({ prefix, values }) => {
+      for (const [groupId, id] of Object.entries(values)) localStorage.setItem(prefix + groupId, String(id));
+    }, { prefix: `calciotto-chat-read:${playerID}:`, values: markers });
+  }
 
   await page.goto(path);
 

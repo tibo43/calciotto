@@ -1,6 +1,4 @@
-// Admin editing with the design-v2 feature on. The same route renders
-// MatchDetails.vue when the feature is off, which is what match-details.spec.js
-// still photographs.
+// Admin editing.
 
 const { test, expect } = require('@playwright/test');
 const data = require('./fixtures/data');
@@ -57,7 +55,6 @@ const STAGES = {
 async function openEdit(page, path, options = {}) {
   const { match, ...rest } = options;
   return gotoApp(page, path, {
-    features: ['design-v2'],
     registrations,
     matchDetails: { [ID]: match || closedMatch() },
     ...rest,

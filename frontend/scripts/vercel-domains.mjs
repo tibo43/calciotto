@@ -13,6 +13,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const AUTH_SOURCE = '/api/auth/:path*';
+// The chat's GIF search (src/services/giphy.js) calls GIPHY from the browser.
+// Its images are allowed by img-src, which this script does not touch.
+export const GIPHY_API_ORIGIN = 'https://api.giphy.com';
 
 const isOrigin = (value) => /^https:\/\/[a-z0-9.-]+$/.test(value);
 
@@ -46,7 +49,7 @@ export function applyDomains(config, { apiOrigins, authProxyTarget, legacyRedire
   for (const rule of next.headers || []) {
     for (const header of rule.headers || []) {
       if (header.key !== 'Content-Security-Policy') continue;
-      header.value = header.value.replace(/connect-src [^;]*/, `connect-src 'self' ${apiOrigins.join(' ')}`);
+      header.value = header.value.replace(/connect-src [^;]*/, `connect-src 'self' ${apiOrigins.join(' ')} ${GIPHY_API_ORIGIN}`);
       csp += 1;
     }
   }

@@ -45,6 +45,6 @@ exec docker run --rm -t \
       npm ci --no-audit --no-fund
       touch node_modules/.visual-install-stamp
     fi
-    npm run build
+    VUE_APP_GIPHY_API_KEY=visual-test-key npm run build
     npx playwright test "$@"
   ' sh "$@"

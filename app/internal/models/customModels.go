@@ -23,7 +23,6 @@ type PlayerCustom struct {
 type TeamWithPlayers struct {
 	ID      uuid.UUID      `json:"ID"`
 	Name    string         `json:"Name"`
-	Colour  string         `json:"Colour"`
 	Score   int            `json:"Score"`
 	Players []PlayerCustom `json:"Players"`
 }
@@ -103,7 +102,6 @@ type RowsMatchDetails struct {
 	MatchResultRecordedAt      *time.Time
 	TeamID                     uuid.UUID
 	TeamName                   string
-	TeamColour                 string
 	Score                      int
 	PlayerID                   uuid.UUID
 	PlayerName                 string
@@ -218,7 +216,14 @@ type MatchPredictionSummary struct {
 // same post-processing way as PointsStandingRow/ScorerRow/MotmStandingRow.
 //
 // History is every settled prediction behind the row, oldest first — what
-// the leaderboard's last-five form and per-player detail are drawn from.
+// the leaderboard's per-player detail is drawn from.
+//
+// Last5 is the leaderboard's form column: one slot per match of the group's
+// last five settled matches in the season (oldest first, fewer than five when
+// the group has played fewer), each one of the PredictionForm* values. It
+// follows the group's matches, not the player's own bets, so a match the
+// player skipped is a "none" slot and an old bet slides out as new matches
+// are played.
 type PredictionStandingRow struct {
 	PlayerID    uuid.UUID                `json:"PlayerID"`
 	Name        string                   `json:"Name"`
@@ -227,7 +232,24 @@ type PredictionStandingRow struct {
 	Points      float64                  `json:"Points"`
 	IsMember    bool                     `json:"IsMember"`
 	History     []PredictionHistoryEntry `json:"History"`
+	Last5       []PredictionFormSlot     `json:"Last5"`
 }
+
+// PredictionFormSlot is one match of the Last5 column: Result is one of the
+// PredictionForm* values, Points what the player's prediction on that match
+// earned (the History entry's own figure; 0 for none).
+type PredictionFormSlot struct {
+	MatchID uuid.UUID `json:"MatchID"`
+	Result  string    `json:"Result"`
+	Points  float64   `json:"Points"`
+}
+
+// The values of a Last5 slot's Result.
+const (
+	PredictionFormWon  = "won"
+	PredictionFormLost = "lost"
+	PredictionFormNone = "none"
+)
 
 // PredictionHistoryEntry is one settled prediction: the match, its final
 // score, what was picked (PredictedTeamID nil = draw) at which odds, and
@@ -329,6 +351,36 @@ type ScorerRow struct {
 	IsMember bool `json:"IsMember"`
 }
 
+// AgorankingRow is one player's row in the Agoranking: points per match,
+// pulled towards the group's average by N "average" matches (see
+// services.ComputeAgoranking). Rating is sent unrounded; the frontend shows
+// it with two decimals, and the order already breaks ties on the full value.
+type AgorankingRow struct {
+	PlayerID uuid.UUID `json:"PlayerID"`
+	Name     string    `json:"Name"`
+	Played   int       `json:"Played"`
+	Won      int       `json:"Won"`
+	Drawn    int       `json:"Drawn"`
+	Lost     int       `json:"Lost"`
+	Points   int       `json:"Points"`
+	Rating   float64   `json:"Rating"`
+	IsMember bool      `json:"IsMember"`
+}
+
+// Agoranking is GET /standings/agoranking's response. Matches is the number
+// of matches the group played in the season, N = ceil(Matches / 3) is both
+// the weight of the group average and the minimum to be ranked, and
+// GroupAverage is the season's points per match per player. Ranked holds the
+// players with at least N matches, best first; Unranked the others, by
+// matches played then points per match.
+type Agoranking struct {
+	Matches      int             `json:"Matches"`
+	N            int             `json:"N"`
+	GroupAverage float64         `json:"GroupAverage"`
+	Ranked       []AgorankingRow `json:"Ranked"`
+	Unranked     []AgorankingRow `json:"Unranked"`
+}
+
 // PlayerGroupStanding is one player's standings row inside a single group,
 // tagged with the group it belongs to. The cross-group player profile needs
 // the same shape as PointsStandingRow repeated once per group, so it embeds
@@ -393,4 +445,58 @@ type EloStandingRow struct {
 	Rating      float64   `json:"Rating"`
 	GamesPlayed int       `json:"GamesPlayed"`
 	IsMember    bool      `json:"IsMember"`
+}
+
+// ChatMessageEntry is one message as the chat routes return it: in a
+// history page, in search results and in the stream, always in full, so a
+// client replaces what it holds by id whenever a higher Revision arrives.
+// Lowercase JSON, like the other group-scoped DTOs (PlayerWithRole).
+// AuthorName is joined from players at read time (see ChatMessage).
+//
+// A deleted message keeps its place: DeletedAt and DeletedBy are set (the
+// author, or an admin who removed it), Text is empty, Mentions and
+// Reactions are empty and it is no longer pinned.
+type ChatMessageEntry struct {
+	ID         int64               `json:"id"`
+	Revision   int64               `json:"revision"`
+	AuthorID   uuid.UUID           `json:"author_id"`
+	AuthorName string              `json:"author_name"`
+	Text       string              `json:"text"`
+	CreatedAt  time.Time           `json:"created_at"`
+	EditedAt   *time.Time          `json:"edited_at,omitempty"`
+	DeletedAt  *time.Time          `json:"deleted_at,omitempty"`
+	DeletedBy  *uuid.UUID          `json:"deleted_by,omitempty"`
+	PinnedAt   *time.Time          `json:"pinned_at,omitempty"`
+	PinnedBy   *uuid.UUID          `json:"pinned_by,omitempty"`
+	Mentions   UUIDList            `json:"mentions"`
+	Gif        *ChatGif            `json:"gif,omitempty"`
+	ReplyTo    *ChatReplyPreview   `json:"reply_to,omitempty"`
+	Reactions  []ChatReactionGroup `json:"reactions"`
+}
+
+// ChatReplyPreview is the quoted message a reply shows above its text: the
+// original as it reads when the reply is loaded, its text cut to
+// ChatReplyPreviewLength runes. Deleted: the original has since been deleted
+// (Text is then empty). An edit to the original reaches a reply already on
+// screen only when it is loaded again: the reply's own revision does not move.
+type ChatReplyPreview struct {
+	ID         int64     `json:"id"`
+	AuthorID   uuid.UUID `json:"author_id"`
+	AuthorName string    `json:"author_name"`
+	Text       string    `json:"text"`
+	// Gif: the original is a GIF (Text is then empty).
+	Gif     bool `json:"gif,omitempty"`
+	Deleted bool `json:"deleted"`
+}
+
+// ChatReplyPreviewLength is how much of the original a reply quotes, in runes.
+const ChatReplyPreviewLength = 200
+
+// ChatReactionGroup is everyone who reacted to a message with one key, in
+// the order they reacted. The groups come in the order of each key's first
+// reaction. Who reacted is sent rather than a count so a client can tell its
+// own reaction and list the names without asking.
+type ChatReactionGroup struct {
+	Reaction  string      `json:"reaction"`
+	PlayerIDs []uuid.UUID `json:"player_ids"`
 }

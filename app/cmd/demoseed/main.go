@@ -79,14 +79,14 @@ var groupSpecs = []groupSpec{
 	},
 	{
 		name:    "Les Copains du Mardi",
-		teams:   [2]services.TeamSpec{{Name: "Les Rouges", Colour: "red"}, {Name: "Les Bleus", Colour: "blue"}},
+		teams:   [2]services.TeamSpec{{Name: "Les Rouges"}, {Name: "Les Bleus"}},
 		admin:   "matthias",
 		members: []string{"thibaut", "damien", "pierre", "jacopo", "ryan", "marcos", "lucas", "enzo", "nathan", "hugo"},
 		kickoff: [2]int{19, 0},
 	},
 	{
 		name:    "Foot du Vendredi",
-		teams:   [2]services.TeamSpec{{Name: "Panthers", Colour: "black"}, {Name: "Tigers", Colour: "orange"}},
+		teams:   [2]services.TeamSpec{{Name: "Panthers"}, {Name: "Tigers"}},
 		admin:   "vincent",
 		members: []string{"thibaut", "manfredi", "anthony", "mattheo", "connor", "enzo", "nathan", "hugo", "lucas"},
 		kickoff: [2]int{21, 0},
@@ -95,7 +95,12 @@ var groupSpecs = []groupSpec{
 
 // The schedule, in days relative to today.
 var (
-	playedOffsets       = []int{-36, -29, -22, -15, -8, -1}
+	playedOffsets = []int{-36, -29, -22, -15, -8}
+	// The last played match kicked off this long ago, not at the group's
+	// usual time a day back: the Man of the Match vote closes 24 hours after
+	// kick-off (services.MotmVotingDeadline), so a fixed-time match from
+	// yesterday could already be closed depending on when this runs.
+	lastPlayedAgo       = 20 * time.Hour
 	composedOffset      = 3
 	closedOffset        = 5
 	openOffset          = 7
@@ -174,8 +179,8 @@ func main() {
 // the foreign keys (match_players → matches/players/teams) whatever order
 // they were created in.
 func wipe(db *gorm.DB) error {
-	return db.Exec(`TRUNCATE match_predictions, match_votes, match_registrations, match_players,
-		matches, password_reset_tokens, group_memberships, teams, groups, players CASCADE`).Error
+	return db.Exec(`TRUNCATE chat_messages, match_predictions, match_votes, match_registrations, match_players,
+		matches, password_reset_tokens, pending_signups, group_memberships, teams, groups, players CASCADE`).Error
 }
 
 func createPlayers(e *env) {
@@ -231,6 +236,7 @@ func buildGroupHistory(e *env, g *group) {
 	for _, offset := range playedOffsets {
 		createScheduledPlayed(e, g, e.kickoff(g, offset))
 	}
+	createScheduledPlayed(e, g, e.now.Add(-lastPlayedAgo).Truncate(15*time.Minute).In(e.loc))
 	createAwaitingResult(e, g, e.now.Add(-2*time.Hour))
 	createComposedUpcoming(e, g, e.kickoff(g, composedOffset))
 	createClosedUncomposed(e, g, e.kickoff(g, closedOffset))
@@ -296,9 +302,9 @@ func createScheduledPlayed(e *env, g *group, kickoff time.Time) {
 		log.Fatalf("failed to record the result: %v", err)
 	}
 
-	// Yesterday's match is still inside the Man of the Match window, so its
-	// votes go through the service — and thibaut's is left for him to cast.
-	votingOpen := kickoff.After(e.now.AddDate(0, 0, -2))
+	// The most recent match is still inside the Man of the Match window, so
+	// its votes go through the service — and thibaut's is left for him to cast.
+	votingOpen := e.now.Before(services.MotmVotingDeadline(models.DateOf(kickoff), &kickoff))
 	for _, voter := range pickPlayers(roster, len(roster)*2/3) {
 		candidate := pickOther(roster, voter)
 		switch {

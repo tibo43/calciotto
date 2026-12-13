@@ -1,4 +1,6 @@
-import { splitHomeMatches, heroDateLabel, placesLeft, registrationMeta, kickoffLabel, homeVoteLine, rowSubLine, weekdayTimeLabel, dayMonthLabel, matchVoteCopy, goalLine, myTeam, nextWaitingPosition, voteErrorMessage } from '@/services/v2Home';
+import { i18n } from '@/i18n';
+import { setLocale } from '@/services/locale';
+import { splitHomeMatches, heroDateLabel, placesLeft, registrationMeta, kickoffLabel, homeVoteLine, rowSubLine, weekdayTimeLabel, dayMonthLabel, matchVoteCopy, goalLine, myTeam, nextWaitingPosition, voteErrorMessage, signupOpensLabel, signupOpensInMs, MAX_TIMER_MS } from '@/services/v2Home';
 
 const NOW = new Date('2026-09-04T10:00:00+02:00').getTime();
 
@@ -60,7 +62,7 @@ describe('v2 labels', () => {
   });
 });
 
-describe('Star of the Match copy', () => {
+describe('MVP copy', () => {
   const openMatch = { ID: 'm', Date: '2026-09-03' };
   const closedMatch = { ID: 'm', Date: '2026-08-30' };
   const tally = { Tally: [{ PlayerID: 'a', Name: 'Marco Rossi', Votes: 4 }] };
@@ -72,7 +74,7 @@ describe('Star of the Match copy', () => {
   };
 
   it('points home at the match while voting is open', () => {
-    expect(homeVoteLine(openMatch, NOW)).toBe('Star of the Match vote open · Vote in match details');
+    expect(homeVoteLine(openMatch, NOW)).toBe('MVP vote open · Vote in match details');
   });
 
   it('says nothing once voting has closed, or for a match still ahead', () => {
@@ -89,8 +91,8 @@ describe('Star of the Match copy', () => {
 
   it('puts MOTM vote open in place of a Latest row kick-off time while voting is open', () => {
     const friday = { ...openMatch, ScheduledAt: '2026-09-04T08:00:00+02:00', ResultRecordedAt: '2026-09-04T09:30:00+02:00', Date: '2026-09-04' };
-    expect(rowSubLine(friday, NOW)).toBe('Star of the Match vote open');
-    expect(rowSubLine({ ...friday, ScheduledAt: null }, NOW)).toBe('Star of the Match vote open');
+    expect(rowSubLine(friday, NOW)).toBe('MVP vote open');
+    expect(rowSubLine({ ...friday, ScheduledAt: null }, NOW)).toBe('MVP vote open');
     const at = '2026-08-28T08:00:00+02:00';
     expect(rowSubLine({ ...closedMatch, ScheduledAt: at }, NOW)).toBe(weekdayTimeLabel(at));
     expect(weekdayTimeLabel(at)).not.toBe('');
@@ -99,9 +101,15 @@ describe('Star of the Match copy', () => {
   });
 
   it('gives the deadline, a tie, and a no-vote close on the match page', () => {
-    expect(matchVoteCopy(openMatch, tally, NOW)).toBe('Star of the Match vote open until 4 Sep midnight · tap a player to change');
-    expect(matchVoteCopy(closedMatch, tie, NOW)).toBe('Star of the Match vote closed · tie, both receive the award');
-    expect(matchVoteCopy(closedMatch, { Tally: [] }, NOW)).toBe('Star of the Match vote closed · no votes, no winner');
+    expect(matchVoteCopy(openMatch, tally, NOW)).toBe('MVP vote open until 4 Sep midnight · tap a player to change');
+    // A scheduled match closes 24 hours after kick-off, shown in the viewer's zone.
+    const kickoff = '2026-09-03T19:45:00+02:00';
+    const deadline = new Date(Date.parse(kickoff) + 24 * 60 * 60 * 1000);
+    const time = `${String(deadline.getHours()).padStart(2, '0')}:${String(deadline.getMinutes()).padStart(2, '0')}`;
+    expect(matchVoteCopy({ ...openMatch, ScheduledAt: kickoff }, tally, NOW))
+      .toBe(`MVP vote open until ${deadline.getDate()} Sep ${time} · tap a player to change`);
+    expect(matchVoteCopy(closedMatch, tie, NOW)).toBe('MVP vote closed · tie, both receive the award');
+    expect(matchVoteCopy(closedMatch, { Tally: [] }, NOW)).toBe('MVP vote closed · no votes, no winner');
   });
 });
 
@@ -124,22 +132,31 @@ describe('nextWaitingPosition', () => {
 
 describe('voteErrorMessage', () => {
   const refusal = (error) => ({ response: { data: { error } } });
-  const GENERIC = 'Error updating your Star of the Match vote.';
+  const GENERIC = 'Error updating your MVP vote.';
 
-  it("renames the award in each of the backend's vote refusals, whatever the case", () => {
+  it("keeps the backend's current MVP refusals, written as a sentence", () => {
+    expect(voteErrorMessage(refusal('you cannot vote for yourself for MVP')))
+      .toBe('You cannot vote for yourself for MVP.');
+    expect(voteErrorMessage(refusal("only players on this match's roster can vote for MVP")))
+      .toBe("Only players on this match's roster can vote for MVP.");
+    expect(voteErrorMessage(refusal('voting for MVP is closed for this match')))
+      .toBe('Voting for MVP is closed for this match.');
+  });
+
+  it('renames an older man of the match wording, whatever the case', () => {
     expect(voteErrorMessage(refusal('you cannot vote for yourself for man of the match')))
-      .toBe('You cannot vote for yourself for Star of the Match.');
+      .toBe('You cannot vote for yourself for MVP.');
     expect(voteErrorMessage(refusal("only players on this match's roster can vote for man of the match")))
-      .toBe("Only players on this match's roster can vote for Star of the Match.");
+      .toBe("Only players on this match's roster can vote for MVP.");
     expect(voteErrorMessage(refusal('voting for man of the match is closed for this match')))
-      .toBe('Voting for Star of the Match is closed for this match.');
+      .toBe('Voting for MVP is closed for this match.');
     expect(voteErrorMessage(refusal('Man Of The Match: MAN OF THE MATCH, men of the match')))
-      .toBe('Star of the Match: Star of the Match, Star of the Match.');
+      .toBe('MVP: MVP, MVP.');
   });
 
   it('writes the reason as a sentence: capital first letter, one closing full stop', () => {
     expect(voteErrorMessage(refusal('voting for man of the match is closed for this match')))
-      .toBe('Voting for Star of the Match is closed for this match.');
+      .toBe('Voting for MVP is closed for this match.');
     expect(voteErrorMessage(refusal('Already a sentence.'))).toBe('Already a sentence.');
     expect(voteErrorMessage(refusal('  is it closed?  '))).toBe('Is it closed?');
     expect(voteErrorMessage(refusal('closed!'))).toBe('Closed!');
@@ -152,10 +169,66 @@ describe('voteErrorMessage', () => {
   it('gives the generic message for a reason still naming the award the old way, or no reason', () => {
     expect(voteErrorMessage(refusal('MOTM voting is closed'))).toBe(GENERIC);
     expect(voteErrorMessage(refusal('motm'))).toBe(GENERIC);
-    expect(voteErrorMessage(refusal('man-of-the-match vote closed'))).toBe('Star of the Match vote closed.');
+    expect(voteErrorMessage(refusal('man-of-the-match vote closed'))).toBe('MVP vote closed.');
     expect(voteErrorMessage(refusal(''))).toBe(GENERIC);
     expect(voteErrorMessage(refusal({ code: 1 }))).toBe(GENERIC);
     expect(voteErrorMessage(new Error('Failed to cast Man of the Match vote'))).toBe(GENERIC);
     expect(voteErrorMessage(undefined)).toBe(GENERIC);
+  });
+});
+
+describe('voteErrorMessage in the active language', () => {
+  const refused = (code, error = 'x') => ({ response: { data: { error, code } } });
+  afterEach(() => { i18n.global.locale.value = 'en'; });
+
+  it('writes a coded refusal in the language, with MVP untranslated', () => {
+    i18n.global.locale.value = 'de';
+    expect(voteErrorMessage(refused('voting_closed'))).toBe('Die Abstimmung für den MVP ist für dieses Spiel beendet.');
+    i18n.global.locale.value = 'es';
+    expect(voteErrorMessage(refused('cannot_vote_for_self'))).toBe('No puedes votarte a ti mismo como MVP.');
+  });
+
+  it('keeps the English sentence in English', () => {
+    expect(voteErrorMessage(refused('voting_closed'))).toBe('Voting for MVP is closed for this match.');
+  });
+});
+
+describe('sign-ups not open yet', () => {
+  // Opens on Saturday 5 Sep at 12:00 in Rome: 10:00 UTC (the tests run in UTC).
+  const notOpen = { ...next, RegistrationOpensAt: '2026-09-05T12:00:00+02:00' };
+  afterEach(() => { setLocale('en'); });
+
+  it('gives the opening day and its time apart, in the viewer local zone, 24-hour', () => {
+    const at = new Date(notOpen.RegistrationOpensAt);
+    const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+    expect(signupOpensLabel(notOpen.RegistrationOpensAt)).toEqual({ day: 'Sat 5 Sep', time });
+    expect(signupOpensLabel('2026-09-05T21:30:00Z')).toEqual({ day: 'Sat 5 Sep', time: '21:30' });
+  });
+
+  it('writes the opening day in the active language', () => {
+    setLocale('it');
+    const opens = signupOpensLabel('2026-09-05T21:30:00Z');
+    expect(opens.time).toBe('21:30');
+    expect(opens.day.replace(/\u00a0/g, ' ')).toMatch(/^sab 5 set/);
+  });
+
+  it('has no opening time to give for a bare day or nothing usable', () => {
+    expect(signupOpensLabel('2026-09-05')).toBeNull();
+    expect(signupOpensLabel('')).toBeNull();
+    expect(signupOpensLabel(undefined)).toBeNull();
+    expect(signupOpensLabel('not a date')).toBeNull();
+  });
+
+  it('waits until the opening, plus a second, and only while the list is not open yet', () => {
+    const opensAt = Date.parse(notOpen.RegistrationOpensAt);
+    expect(signupOpensInMs(notOpen, NOW)).toBe(opensAt - NOW + 1000);
+    expect(signupOpensInMs(next, NOW)).toBeNull();
+    expect(signupOpensInMs({ ...notOpen, RegistrationsClosedAt: '2026-09-04T09:00:00+02:00' }, NOW)).toBeNull();
+    expect(signupOpensInMs(played, NOW)).toBeNull();
+  });
+
+  it("caps the wait at setTimeout's ceiling", () => {
+    const far = { ...notOpen, ScheduledAt: '2027-06-01T20:30:00+02:00', RegistrationOpensAt: '2027-05-01T12:00:00+02:00' };
+    expect(signupOpensInMs(far, NOW)).toBe(MAX_TIMER_MS);
   });
 });

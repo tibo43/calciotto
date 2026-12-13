@@ -24,7 +24,7 @@ func (h *StandingsHandler) GetPointsStandings(c *gin.Context) {
 	}
 	rows, err := h.Service.GetPointsStandings(groupID, c.Query("season"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	c.JSON(http.StatusOK, rows)
@@ -37,7 +37,7 @@ func (h *StandingsHandler) GetScorers(c *gin.Context) {
 	}
 	rows, err := h.Service.GetScorers(groupID, c.Query("season"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	c.JSON(http.StatusOK, rows)
@@ -53,7 +53,7 @@ func (h *StandingsHandler) GetSeasons(c *gin.Context) {
 	}
 	seasons, err := h.Service.GetSeasons(groupID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	c.JSON(http.StatusOK, seasons)
@@ -68,7 +68,7 @@ func (h *StandingsHandler) GetMotmStandings(c *gin.Context) {
 	}
 	rows, err := h.Service.GetMotmStandings(groupID, c.Query("season"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	c.JSON(http.StatusOK, rows)
@@ -84,10 +84,26 @@ func (h *StandingsHandler) GetPredictionStandings(c *gin.Context) {
 	}
 	rows, err := h.Service.GetPredictionStandings(groupID, c.Query("season"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	c.JSON(http.StatusOK, rows)
+}
+
+// GetAgoranking returns the resolved group's Agoranking (points per match,
+// weighted by matches played), following the same shape as the handlers
+// above. Open to every member (models.FeatureAgoranking is launched).
+func (h *StandingsHandler) GetAgoranking(c *gin.Context) {
+	groupID, ok := resolveGroupID(c, h.MembershipService)
+	if !ok {
+		return
+	}
+	result, err := h.Service.GetAgoranking(groupID, c.Query("season"))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, errorBody(err))
+		return
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 // GetPlayerProfile returns the authenticated caller's own stats across every
@@ -103,20 +119,20 @@ func (h *StandingsHandler) GetPredictionStandings(c *gin.Context) {
 func (h *StandingsHandler) GetPlayerProfile(c *gin.Context) {
 	playerID, ok := playerIDFromContext(c)
 	if !ok {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing authentication"})
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
 		return
 	}
 
 	profile, err := h.Service.GetPlayerProfile(playerID, c.Query("season"))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	// The route is scoped to the token's own player, so the address returned
 	// here is always the caller's own.
 	email, err := h.Service.PlayerService.GetEmailByID(playerID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, errorBody(err))
 		return
 	}
 	profile.Email = email

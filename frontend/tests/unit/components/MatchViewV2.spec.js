@@ -90,7 +90,7 @@ describe('MatchView.vue (design v2)', () => {
   it('keeps every MOTM count muted while the vote is open, the one ahead included', async () => {
     const votes = { Tally: [{ PlayerID: 'p2', Name: 'Paolo', Votes: 2 }], MyVoteFor: null };
     const { wrapper } = await mountView(playedMatch(), { votes });
-    expect(wrapper.text()).toContain('Star of the Match vote open');
+    expect(wrapper.text()).toContain('MVP vote open');
     expect(wrapper.findAll('.player.is-winner')).toHaveLength(0);
   });
 
@@ -152,7 +152,7 @@ describe('MatchView.vue (design v2)', () => {
 
     expect(removeMotmVote).toHaveBeenCalledWith('match');
     expect(voteForMotm).not.toHaveBeenCalled();
-    expect(toastText(wrapper)).toBe('Your Star of the Match vote has been removed.');
+    expect(toastText(wrapper)).toBe('Your MVP vote has been removed.');
   });
 
   it('casts a vote on any other player', async () => {
@@ -168,14 +168,14 @@ describe('MatchView.vue (design v2)', () => {
 
   it("shows the backend's refusal with the v2 name of the award", async () => {
     const { wrapper } = await mountView(playedMatch(), { votes: { Tally: [], MyVoteFor: null } });
-    voteForMotm.mockRejectedValue({ response: { data: { error: 'voting for man of the match is closed for this match' } } });
+    voteForMotm.mockRejectedValue({ response: { data: { error: 'voting for MVP is closed for this match' } } });
 
     const luca = wrapper.findAll('button.player').find((button) => button.text().includes('Luca'));
     await luca.trigger('click');
     await flushPromises();
 
     expect(wrapper.find('.toast-message').classes()).toContain('error');
-    expect(toastText(wrapper)).toBe('Voting for Star of the Match is closed for this match.');
+    expect(toastText(wrapper)).toBe('Voting for MVP is closed for this match.');
   });
 
   it('falls back to the generic message when the refusal has no reason', async () => {
@@ -186,7 +186,7 @@ describe('MatchView.vue (design v2)', () => {
     await luca.trigger('click');
     await flushPromises();
 
-    expect(toastText(wrapper)).toBe('Error updating your Star of the Match vote.');
+    expect(toastText(wrapper)).toBe('Error updating your MVP vote.');
   });
 });
 
@@ -325,5 +325,66 @@ describe('MatchView.vue preferred positions', () => {
     await flushPromises();
     expect(wrapper.find('.board').exists()).toBe(true);
     expect(wrapper.find('.pos-tag').exists()).toBe(false);
+  });
+});
+
+describe('MatchView.vue places left', () => {
+  it.each([[1, 'place left'], [2, 'places left']])('with %s place(s) free reads « %s »', async (max, label) => {
+    const { wrapper } = await mountView({ ...upcomingMatch(), MaxPlayers: max });
+    expect(wrapper.find('.hero-spots .num').text()).toBe(String(max));
+    expect(wrapper.find('.hero-spots .cap-line').text()).toBe(label);
+  });
+});
+
+describe('MatchView.vue while sign-ups are not open yet', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const notOpen = (opensAt = iso(2 * DAY)) => ({ ...upcomingMatch(), ScheduledAt: iso(5 * DAY), Date: day(5 * DAY), RegistrationOpensAt: opensAt, RegistrationCount: 1 });
+  // The creator, signed up at creation.
+  const creator = [{ PlayerID: 'me', Name: 'Me', Position: 1, IsWaiting: false }];
+
+  it('shows only when sign-ups open, in place of the button, the count and the list', async () => {
+    const opensAt = new Date(Date.now() + 2 * DAY);
+    opensAt.setHours(12, 0, 0, 0);
+    const { wrapper } = await mountView(notOpen(opensAt.toISOString()), { registrations: creator, role: 'admin' });
+    expect(wrapper.find('.hero .label').text()).toBe('Next match');
+    expect(wrapper.find('.hero-date-row .hero-manage').exists()).toBe(true);
+    expect(wrapper.find('.signup-opens-label').text()).toBe('Sign-ups open');
+    expect(wrapper.find('.signup-opens-time').text()).toBe('12:00');
+    expect(wrapper.find('.hero-spots').exists()).toBe(false);
+    expect(wrapper.find('.bar').exists()).toBe(false);
+    expect(wrapper.find('.actions').exists()).toBe(false);
+    expect(wrapper.find('.reg-you').exists()).toBe(false);
+    expect(wrapper.findAll('.sec')).toHaveLength(0);
+    expect(wrapper.find('button[disabled]').exists()).toBe(false);
+    // The page's own text; the withdraw sheet (hidden until asked for) aside.
+    expect(wrapper.find('main').text().replace(wrapper.find('.confirm-sheet').text(), '')).not.toMatch(/Confirmed|Waiting list|places|signed up|Sign up|Withdraw/i);
+  });
+
+  it('says only that sign-ups are not open yet when the opening has no time', async () => {
+    const { wrapper } = await mountView(notOpen(day(2 * DAY)), { registrations: creator });
+    expect(wrapper.find('.signup-opens-label').text()).toBe('Sign-ups not open yet');
+    expect(wrapper.find('.signup-opens-at').exists()).toBe(false);
+    expect(wrapper.find('.hero-spots').exists()).toBe(false);
+  });
+
+  it('reloads when sign-ups open, and stops waiting once unmounted', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { wrapper } = await mountView(notOpen(iso(60 * 1000)), { registrations: creator });
+    expect(findMatchInMyGroups).toHaveBeenCalledTimes(1);
+    const opened = notOpen(iso(-1000));
+    findMatchInMyGroups.mockResolvedValue({ group: GROUP, details: opened, groups: [GROUP] });
+    await vi.advanceTimersByTimeAsync(61 * 1000 + 100);
+    await flushPromises();
+    expect(findMatchInMyGroups).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('.signup-opens').exists()).toBe(false);
+    expect(wrapper.find('.reg-you').exists()).toBe(true);
+
+    findMatchInMyGroups.mockResolvedValue({ group: GROUP, details: notOpen(iso(60 * 1000)), groups: [GROUP] });
+    await wrapper.vm.load();
+    await flushPromises();
+    expect(vi.getTimerCount()).toBe(1);
+    wrapper.unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

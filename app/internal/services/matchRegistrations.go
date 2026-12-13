@@ -53,6 +53,18 @@ var (
 // requireGroupAdmin rather than re-checking roles itself.
 type MatchRegistrationService struct {
 	DB *gorm.DB
+	// ScheduleChanged is called after closing or re-opening sign-ups, which
+	// decides whether registration_open is still owed, so the notifications
+	// tick reads the database again (NotificationService.InvalidateSchedule).
+	// Sign-ups themselves move no due time: they only change who is told.
+	// Nil unless main.go wires it in.
+	ScheduleChanged func()
+}
+
+func (s *MatchRegistrationService) scheduleChanged() {
+	if s.ScheduleChanged != nil {
+		s.ScheduleChanged()
+	}
 }
 
 func NewMatchRegistrationService(db *gorm.DB) *MatchRegistrationService {
@@ -228,8 +240,12 @@ func (s *MatchRegistrationService) CloseRegistrations(matchID, groupID uuid.UUID
 	}
 
 	now := time.Now()
-	return s.DB.Model(&models.Match{}).Where("id = ?", match.ID).
-		Updates(map[string]any{"registrations_closed_at": now}).Error
+	if err := s.DB.Model(&models.Match{}).Where("id = ?", match.ID).
+		Updates(map[string]any{"registrations_closed_at": now}).Error; err != nil {
+		return err
+	}
+	s.scheduleChanged()
+	return nil
 }
 
 // ReopenRegistrations clears the close timestamp, so a mis-clicked
@@ -254,8 +270,12 @@ func (s *MatchRegistrationService) ReopenRegistrations(matchID, groupID uuid.UUI
 
 	// A map is required to write a NULL: GORM skips zero values passed to
 	// Updates as a struct.
-	return s.DB.Model(&models.Match{}).Where("id = ?", match.ID).
-		Updates(map[string]any{"registrations_closed_at": nil}).Error
+	if err := s.DB.Model(&models.Match{}).Where("id = ?", match.ID).
+		Updates(map[string]any{"registrations_closed_at": nil}).Error; err != nil {
+		return err
+	}
+	s.scheduleChanged()
+	return nil
 }
 
 // findMatch loads a match by id alone. The player-facing actions (Register,
