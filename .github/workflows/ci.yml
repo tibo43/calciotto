@@ -1,7 +1,7 @@
 name: CI
 
-# The build/test half of CI, and the only half a pull request ever sees: three
-# jobs, no deployment. That split is what keeps a PR's check list down to what
+# The build/test half of CI, and the only half a pull request ever sees: four
+# jobs (the landing page check aside, three that gate a deploy), no deployment. That split is what keeps a PR's check list down to what
 # it can actually act on — a job whose `if:` is false is still *reported*, as a
 # skipped check, so leaving the deploy jobs here meant every PR listing two
 # permanently-skipped entries that read like something went wrong.
@@ -192,6 +192,25 @@ jobs:
       - name: Record result
         id: result
         run: echo "value=success" >> "$GITHUB_OUTPUT"
+
+  landing:
+    name: Landing page (generated pages up to date)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # landing/<lang>/index.html, sitemap.xml and robots.txt are generated
+      # from landing/template.html and landing/locales/*.json, and committed
+      # (the Vercel project has no build step). This fails when they no longer
+      # match: run `node landing/build.mjs` and commit the result.
+      - name: Check the generated pages
+        run: node landing/build.mjs --check
 
   visual:
     name: Frontend visual regression
