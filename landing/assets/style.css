@@ -148,12 +148,6 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
 .phones.side,.phones.simp{margin-top:8px}
 .items{margin-top:28px}
 .simp{position:relative;flex-direction:column;align-items:center}
-.chatcard{position:relative;z-index:3;width:min(100%,290px);margin:-80px 0 0 auto;background:var(--surface);border:1px solid var(--outline);padding:14px;display:grid;gap:8px}
-.chatcard .label{margin-bottom:2px}
-.cb{max-width:88%;padding:9px 13px;font-size:14px;line-height:1.35;border-radius:16px;background:var(--bg);border:1px solid var(--rule)}
-.cb b{display:block;font:600 12px/1.2 var(--font-body);margin-bottom:3px}
-.cb.me{justify-self:end;background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
-.cb.o{justify-self:start}
 .cta-end{padding:72px 0;border-top:1px solid var(--rule)}
 .cta-end .container{display:grid;gap:24px;justify-items:start}
 .cta-end .cta{width:100%}
@@ -175,29 +169,28 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
   .split.rev{grid-template-columns:.95fr 1.05fr}
   .split.rev .phones{order:-1}
   .phones.side .phone,.phones.simp .phone{--k:.85!important}
-  .simp .chatcard{position:absolute;left:-36px;bottom:70px;margin:0;width:270px}
   .simp{align-items:center}
 }
 
 .split .label{margin-bottom:10px}
 .split .h2{margin-bottom:14px}
-.simp .chatcard{box-shadow:none}
 
 
 
 
-/* ===== Real app captures (English, fictional group) in the phone frames and cards ===== */
-.phone .scr img,.shotcard img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
-.shotcard{position:relative;z-index:3;width:min(100%,290px);margin:-80px 0 0 auto;background:var(--surface);border:1px solid var(--outline);padding:12px;display:grid;gap:8px}
-.shotcard picture{display:block;border:1px solid var(--rule);overflow:hidden}
-.shotcard img{height:auto}
+/* ===== Real app captures (English, fictional group) in the phone frames and cards =====
+   A card is the same width and scale as the phone's screen, and only overlaps
+   the bottom of the phone (the end of a list, or empty space). */
+.phone .scr img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .phones.side{flex-direction:column;align-items:center}
+.shotcard{--k:.62;position:relative;z-index:3;width:calc(390px*var(--k) + 22px);margin:-80px 0 0;transform:translateX(16px);background:var(--surface);border:1px solid var(--outline);padding:10px;display:grid;gap:8px}
+.shotcard picture{display:block;width:calc(390px*var(--k));border:1px solid var(--rule);overflow:hidden}
+.shotcard img{display:block;width:100%;height:auto}
 @media (min-width:900px){
-  .phones .shotcard{position:absolute;margin:0;width:260px;bottom:56px}
-  .phones.simp .shotcard{left:-36px}
-  .phones.side .shotcard{right:-28px}
-  .split.rev .phones.side .shotcard{right:auto;left:-28px}
+  .shotcard{--k:.85;margin-top:-110px;transform:translateX(32px)}
+  .split.rev .shotcard{transform:translateX(-32px)}
 }
-@media (min-width:900px) and (max-width:1100px){
-  .phones .shotcard{width:220px}
+@media (min-width:1100px){
+  .shotcard{transform:translateX(64px)}
+  .split.rev .shotcard{transform:translateX(-64px)}
 }

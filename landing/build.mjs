@@ -31,12 +31,11 @@ const LANGS = [
 // the screen height of the phone frame they fill (CSS px at scale 1, 390 wide).
 const SHOTS = {
   match: [720, 1181],
-  signups: [720, 1260],
-  agora: [560, 856],
-  agoranking: [720, 1292],
-  scorers: [560, 607],
-  predictions: [720, 1255],
-  board: [560, 661],
+  agora: [720, 1600],
+  agoranking: [720, 1360],
+  scorers: [720, 880],
+  predictions: [720, 1480],
+  board: [720, 850],
 };
 
 const ICONS = {
