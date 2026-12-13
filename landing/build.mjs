@@ -36,7 +36,7 @@ const SHOTS = {
   agoranking: [720, 1292],
   scorers: [560, 607],
   predictions: [720, 1255],
-  board: [560, 560],
+  board: [560, 661],
 };
 
 const ICONS = {
