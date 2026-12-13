@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '@/locales';
 import { i18n } from '@/i18n';
 
-const LANGUAGES = ['fr', 'it', 'de', 'es'];
+const LANGUAGES = ['fr', 'it', 'de', 'es', 'pt'];
 
 function leaves(node, prefix = '') {
   return Object.entries(node).flatMap(([key, value]) => (
@@ -70,7 +70,7 @@ describe('date labels', () => {
     const { heroDateLabel, rowDateLabel, dayMonthLabel } = await import('@/services/v2Home');
     const { setLocale } = await import('@/services/locale');
     const labels = {};
-    for (const code of ['de', 'fr', 'it', 'es', 'en']) {
+    for (const code of ['de', 'fr', 'it', 'es', 'pt', 'en']) {
       setLocale(code);
       labels[code] = [heroDateLabel('2026-09-06'), heroDateLabel('2026-08-30'), rowDateLabel('2026-09-06'), dayMonthLabel('2026-09-06')].map(plain);
     }
@@ -80,14 +80,17 @@ describe('date labels', () => {
       fr: ['dim. 6 sept.', 'dim. 30 août', '06 sept.', '6 sept.'],
       it: ['dom 6 set', 'dom 30 ago', '06 set', '6 set'],
       es: ['dom, 6 sept', 'dom, 30 ago', '06 sept', '6 sept'],
+      pt: ['dom., 6 de set.', 'dom., 30 de ago.', '06 de set.', '6 de set.'],
       en: ['Sun 6 Sep', 'Sun 30 Aug', '06 Sep', '6 Sep'],
     });
   });
 });
 
 describe('plural rules per language', () => {
-  it('counts 0 as singular in French, plural elsewhere', () => {
+  it('counts 0 as singular in French and Portuguese, plural elsewhere', () => {
     expect(tn('rankings.matches', 0, 'fr')).toBe('0 match');
+    expect(tn('rankings.matches', 0, 'pt')).toBe('0 partida');
+    expect(tn('rankings.matches', 2, 'pt')).toBe('2 partidas');
     expect(tn('rankings.matches', 0, 'de')).toBe('0 Spiele');
     expect(tn('rankings.matches', 0, 'it')).toBe('0 partite');
     expect(tn('rankings.matches', 0, 'es')).toBe('0 partidos');
@@ -96,8 +99,8 @@ describe('plural rules per language', () => {
   });
 
   it('names the award in full per language', () => {
-    expect(['fr', 'de', 'it', 'es'].map((locale) => i18n.global.t('award.mvpOfTheMatch', {}, { locale })))
-      .toEqual(['MVP du match', 'MVP des Spiels', 'MVP della partita', 'MVP del partido']);
+    expect(['fr', 'de', 'it', 'es', 'pt'].map((locale) => i18n.global.t('award.mvpOfTheMatch', {}, { locale })))
+      .toEqual(['MVP du match', 'MVP des Spiels', 'MVP della partita', 'MVP del partido', 'MVP da partida']);
     expect(i18n.global.t('rankings.empty.motm', {}, { locale: 'de' })).toBe('Noch kein MVP');
   });
 });
@@ -106,16 +109,16 @@ describe('plural rules per language', () => {
 // singular form where the language's own rule says so (French: 0 and 1, and
 // anything under 2), the plural form everywhere else.
 describe('count messages agree with their number in every language', () => {
-  const SINGULAR = { fr: [0, 1, 1.5], it: [1], de: [1], es: [1] };
-  const PLURAL = { fr: [2], it: [0, 1.5, 2], de: [0, 1.5, 2], es: [0, 1.5, 2] };
+  const SINGULAR = { fr: [0, 1, 1.5], it: [1], de: [1], es: [1], pt: [0, 1, 1.5] };
+  const PLURAL = { fr: [2], it: [0, 1.5, 2], de: [0, 1.5, 2], es: [0, 1.5, 2], pt: [2] };
   // [key, { language: [singular, plural] }]; « # » stands for the count.
   const FORMS = {
-    'home.placesLeft': { fr: ['place restante', 'places restantes'], it: ['posto libero', 'posti liberi'], de: ['Platz frei', 'Plätze frei'], es: ['plaza libre', 'plazas libres'] },
-    'edit.confirmedCount': { fr: ['# confirmé', '# confirmés'], it: ['# confermato', '# confermati'], de: ['# bestätigt', '# bestätigt'], es: ['# confirmado', '# confirmados'] },
-    'edit.placesCount': { fr: ['# place', '# places'], it: ['# posto', '# posti'], de: ['# Platz', '# Plätze'], es: ['# plaza', '# plazas'] },
-    'profile.groupMatches': { fr: ['# J', '# J'], it: ['# G', '# G'], de: ['# Sp.', '# Sp.'], es: ['# PJ', '# PJ'] },
-    'profile.groupPoints': { fr: ['# Pt', '# Pts'], it: ['# Pt', '# Pt'], de: ['# Pkt.', '# Pkt.'], es: ['# Pt', '# Pts'] },
-    'profile.groupsCombined': { fr: ['# groupe cumulé', '# groupes cumulés'], it: ['# gruppo insieme', '# gruppi insieme'], de: ['# Gruppe zusammen', '# Gruppen zusammen'], es: ['# grupo en total', '# grupos en total'] },
+    'home.placesLeft': { fr: ['place restante', 'places restantes'], it: ['posto libero', 'posti liberi'], de: ['Platz frei', 'Plätze frei'], es: ['plaza libre', 'plazas libres'], pt: ['vaga restante', 'vagas restantes'] },
+    'edit.confirmedCount': { fr: ['# confirmé', '# confirmés'], it: ['# confermato', '# confermati'], de: ['# bestätigt', '# bestätigt'], es: ['# confirmado', '# confirmados'], pt: ['# confirmado', '# confirmados'] },
+    'edit.placesCount': { fr: ['# place', '# places'], it: ['# posto', '# posti'], de: ['# Platz', '# Plätze'], es: ['# plaza', '# plazas'], pt: ['# vaga', '# vagas'] },
+    'profile.groupMatches': { fr: ['# J', '# J'], it: ['# G', '# G'], de: ['# Sp.', '# Sp.'], es: ['# PJ', '# PJ'], pt: ['# partida', '# partidas'] },
+    'profile.groupPoints': { fr: ['# Pt', '# Pts'], it: ['# Pt', '# Pt'], de: ['# Pkt.', '# Pkt.'], es: ['# Pt', '# Pts'], pt: ['# pt', '# pts'] },
+    'profile.groupsCombined': { fr: ['# groupe cumulé', '# groupes cumulés'], it: ['# gruppo insieme', '# gruppi insieme'], de: ['# Gruppe zusammen', '# Gruppen zusammen'], es: ['# grupo en total', '# grupos en total'], pt: ['# grupo somado', '# grupos somados'] },
   };
   const shown = (key, n, code) => {
     const text = tn(key, n, code);
@@ -172,7 +175,7 @@ describe('numbers in count messages follow the language', () => {
 
 describe('the places toast', () => {
   it('says the places were updated, without a number, in every language', () => {
-    const toast = ['en', 'fr', 'de', 'it', 'es'].map((locale) => i18n.global.t('edit.toast.placesSet', {}, { locale }));
-    expect(toast).toEqual(['Places updated.', 'Places mises à jour.', 'Plätze aktualisiert.', 'Posti aggiornati.', 'Plazas actualizadas.']);
+    const toast = ['en', 'fr', 'de', 'it', 'es', 'pt'].map((locale) => i18n.global.t('edit.toast.placesSet', {}, { locale }));
+    expect(toast).toEqual(['Places updated.', 'Places mises à jour.', 'Plätze aktualisiert.', 'Posti aggiornati.', 'Plazas actualizadas.', 'Vagas atualizadas.']);
   });
 });

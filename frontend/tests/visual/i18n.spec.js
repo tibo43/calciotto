@@ -70,7 +70,7 @@ test.describe('german public pages at 360 px', () => {
 
 // Colours never move a line break, so one theme is enough here; German dark
 // is checked by the baselines above, which run the same check.
-for (const lang of ['fr', 'it', 'de', 'es']) {
+for (const lang of ['fr', 'it', 'de', 'es', 'pt']) {
   test.describe(`${lang} fits 360 px`, () => {
     test.use({ locale: lang, viewport: PHONE });
 
@@ -85,7 +85,7 @@ for (const lang of ['fr', 'it', 'de', 'es']) {
 }
 
 // The same invariant on the narrowest phones: 320 px.
-for (const lang of ['fr', 'it', 'de', 'es']) {
+for (const lang of ['fr', 'it', 'de', 'es', 'pt']) {
   test.describe(`${lang} fits 320 px`, () => {
     test.use({ locale: lang, viewport: SMALL_PHONE });
 

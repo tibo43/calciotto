@@ -4,7 +4,7 @@ const setLanguages = (languages) => {
   Object.defineProperty(window.navigator, 'languages', { value: languages, configurable: true });
 };
 
-const ALL = ['fr', 'it', 'de', 'es'];
+const ALL = ['fr', 'it', 'de', 'es', 'pt'];
 
 // A fresh i18n instance and locale service per test (module state). Only the
 // given languages stay "available": the others get an empty bundle, which is
@@ -55,12 +55,15 @@ describe('locale service', () => {
 
     it('skips unsupported languages for the next supported one, not straight to English', async () => {
       const { detectLocale } = await load(ALL);
-      expect(detectLocale(['pt-BR', 'ja', 'it-IT', 'fr'])).toBe('it');
+      expect(detectLocale(['nl-NL', 'ja', 'it-IT', 'fr'])).toBe('it');
+      // Portuguese is Brazilian, and a phone in European Portuguese gets it too.
+      expect(detectLocale(['pt-BR', 'en'])).toBe('pt');
+      expect(detectLocale(['pt-PT', 'en'])).toBe('pt');
     });
 
     it('falls back to English with no supported language, an empty list or junk', async () => {
       const { detectLocale } = await load(ALL);
-      expect(detectLocale(['pt-BR', 'ja'])).toBe('en');
+      expect(detectLocale(['nl-NL', 'ja'])).toBe('en');
       expect(detectLocale([])).toBe('en');
       expect(detectLocale(['', null, undefined, '*', '123'])).toBe('en');
     });
@@ -102,7 +105,7 @@ describe('locale service', () => {
     });
 
     it('is English with no supported phone language', async () => {
-      setLanguages(['pt-BR']);
+      setLanguages(['nl-NL']);
       const { initLocale, getLocale, getLocaleSource } = await load(ALL);
       initLocale();
       expect(getLocale()).toBe('en');
@@ -120,7 +123,7 @@ describe('locale service', () => {
     it('ignores a saved choice that is not supported (follows the phone)', async () => {
       setLanguages(['it']);
       const { initLocale, getLocale, getLocaleSource } = await load(ALL);
-      initLocale({ saved: 'pt' });
+      initLocale({ saved: 'nl' });
       expect(getLocale()).toBe('it');
       expect(getLocaleSource()).toBe('phone');
     });

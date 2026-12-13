@@ -39,7 +39,7 @@ func TestNormalizeLocale(t *testing.T) {
 }
 
 func TestNormalizeLocale_RefusesWhatTheAppDoesNotSpeak(t *testing.T) {
-	for _, in := range []string{"pt", "fr-CA", "fr_FR", "xx", "français", "de;DROP", "english"} {
+	for _, in := range []string{"nl", "fr-CA", "fr_FR", "xx", "français", "de;DROP", "english"} {
 		if got, err := NormalizeLocale(strPtr(in)); !errors.Is(err, ErrUnsupportedLocale) || got != nil {
 			t.Errorf("NormalizeLocale(%q) = %v, %v; want ErrUnsupportedLocale", in, got, err)
 		}

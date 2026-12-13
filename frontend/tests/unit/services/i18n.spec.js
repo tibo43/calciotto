@@ -34,15 +34,15 @@ describe('vue-i18n instance', () => {
     expect(i18n.global.t('award.mvpOfTheMatch')).toBe('MVP of the Match');
   });
 
-  it('lists the five languages in the selector order, with their own names', () => {
+  it('lists the six languages in the selector order, with their own names', () => {
     expect(LOCALES.map((l) => [l.code, l.name])).toEqual([
-      ['en', 'English'], ['fr', 'Français'], ['it', 'Italiano'], ['de', 'Deutsch'], ['es', 'Español'],
+      ['en', 'English'], ['fr', 'Français'], ['it', 'Italiano'], ['de', 'Deutsch'], ['es', 'Español'], ['pt', 'Português (Brasil)'],
     ]);
     expect(DEFAULT_LOCALE).toBe('en');
   });
 
-  it('has a bundle for each of the five languages', () => {
-    expect(Object.keys(messages).sort()).toEqual(['de', 'en', 'es', 'fr', 'it']);
+  it('has a bundle for each of the six languages', () => {
+    expect(Object.keys(messages).sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'pt']);
   });
 });
 

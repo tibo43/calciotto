@@ -70,7 +70,7 @@ type Player struct {
 // SupportedLocales are the languages a player can save as Player.Locale: the
 // ones the frontend ships a bundle for (frontend/src/locales). A language is
 // added here when its bundle lands.
-var SupportedLocales = []string{"en", "fr", "it", "de", "es"}
+var SupportedLocales = []string{"en", "fr", "it", "de", "es", "pt"}
 
 // PlayerFeature turns a hidden feature on for one player: one row per
 // (player, feature), the feature being a free-form key the frontend checks

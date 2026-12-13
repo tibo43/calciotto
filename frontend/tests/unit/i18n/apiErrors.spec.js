@@ -22,7 +22,7 @@ describe('apiError messages', () => {
     expect(messages.en.apiError).toEqual(Object.fromEntries(Object.entries(catalogue).map(([code, text]) => [code, sentence(text)])));
   });
 
-  describe.each(['fr', 'it', 'de', 'es'])('in %s', (language) => {
+  describe.each(['fr', 'it', 'de', 'es', 'pt'])('in %s', (language) => {
     const bundle = messages[language].apiError;
 
     it('has a text for every code and none for a code the API does not send', () => {
@@ -39,7 +39,7 @@ describe('apiError messages', () => {
   });
 
   it('keeps MVP as the English word', () => {
-    for (const language of ['fr', 'it', 'de', 'es']) {
+    for (const language of ['fr', 'it', 'de', 'es', 'pt']) {
       for (const code of ['cannot_vote_for_self', 'voter_not_on_roster', 'voting_closed']) {
         expect(messages[language].apiError[code], `${language} ${code}`).toContain('MVP');
       }

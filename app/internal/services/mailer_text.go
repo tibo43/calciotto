@@ -18,7 +18,8 @@ const defaultEmailLocale = "en"
 // (models.SupportedLocales). The wording follows the app's own for the same
 // screens (src/locales/*.json, auth.forgot / auth.reset): tutoiement, « e-mail »
 // in French, « Passwort » in German, « reimpostare » in Italian, « correo » and
-// « restablecer » in Spanish. The link is the only variable part.
+// « restablecer » in Spanish, « você » and « redefinir » in Brazilian
+// Portuguese. The link is the only variable part.
 var passwordResetText = map[string]emailText{
 	"en": {
 		subject: "Reset your Agoran password",
@@ -44,6 +45,11 @@ var passwordResetText = map[string]emailText{
 		subject: "Restablece tu contraseña de Agoran",
 		intro:   "Haz clic en el enlace de abajo para restablecer tu contraseña de Agoran:",
 		outro:   "Este enlace caduca en una hora. Si no lo has solicitado, puedes ignorar este correo.",
+	},
+	"pt": {
+		subject: "Redefina sua senha do Agoran",
+		intro:   "Clique no link abaixo para redefinir sua senha do Agoran:",
+		outro:   "Este link expira em uma hora. Se você não fez esta solicitação, pode ignorar este e-mail.",
 	},
 }
 
@@ -82,6 +88,11 @@ var signupVerifyText = map[string]emailText{
 		subject: "Confirma tu cuenta de Agoran",
 		intro:   "Haz clic en el enlace de abajo para confirmar tu dirección de correo y terminar de crear tu cuenta de Agoran:",
 		outro:   "Este enlace caduca en 24 horas. Si no lo has solicitado, puedes ignorar este correo.",
+	},
+	"pt": {
+		subject: "Confirme sua conta do Agoran",
+		intro:   "Clique no link abaixo para confirmar seu endereço de e-mail e terminar de criar sua conta do Agoran:",
+		outro:   "Este link expira em 24 horas. Se você não se cadastrou, pode ignorar este e-mail.",
 	},
 }
 

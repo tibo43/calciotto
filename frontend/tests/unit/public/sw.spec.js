@@ -243,6 +243,7 @@ describe('push wording in each language', () => {
     expect(buildNotification({ type: 'member_joined', playerName: 'Sam' }, 'it').title).toBe('Sam è entrato nel tuo gruppo');
     expect(buildNotification({ type: 'member_joined' }, 'de').title).toBe('Jemand ist deiner Gruppe beigetreten');
     expect(buildNotification({ type: 'member_joined', playerName: 'Sam' }, 'es').title).toBe('Sam se ha unido a tu grupo');
+    expect(buildNotification({ type: 'member_joined', playerName: 'Sam' }, 'pt').title).toBe('Sam entrou no seu grupo');
   });
 
   it('words the chat notifications in each language', () => {
@@ -273,13 +274,14 @@ describe('resolveLanguage', () => {
   });
 
   it("follows the phone's first supported language when the player chose none", () => {
-    expect(resolveLanguage(undefined, ['pt-BR', 'it-IT', 'en'])).toBe('it');
+    expect(resolveLanguage(undefined, ['nl-NL', 'it-IT', 'en'])).toBe('it');
+    expect(resolveLanguage(undefined, ['pt-PT', 'en'])).toBe('pt');
     expect(resolveLanguage(null, ['fr-CA'])).toBe('fr');
     expect(resolveLanguage('', ['ES'])).toBe('es');
   });
 
   it('falls back to English', () => {
-    expect(resolveLanguage(undefined, ['pt-BR', 'ja'])).toBe('en');
+    expect(resolveLanguage(undefined, ['nl-NL', 'ja'])).toBe('en');
     expect(resolveLanguage('xx', [])).toBe('en');
     expect(resolveLanguage(undefined, undefined)).toBe('en');
   });
