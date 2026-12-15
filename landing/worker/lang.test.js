@@ -24,6 +24,14 @@ const cases = [
   ['fr;q=abc', 'en', 'malformed q-value is ignored'],
   ['  es ; q=0.5 , de ; q=0.4 ', 'es', 'spaces'],
   ['es_ES', 'es', 'underscore separator'],
+  // The cases of the first-tag rule (former vercel.json): same answers.
+  ['en-US,en;q=0.9', 'en', 'en-US'],
+  ['it', 'it', 'bare it'],
+  ['de-DE,de;q=0.9,en;q=0.8', 'de', 'de-DE'],
+  ['es', 'es', 'bare es'],
+  ['fr-CA,en;q=0.8', 'fr', 'fr-CA'],
+  ['pt-BR,en-US;q=0.8', 'pt-br', 'pt-BR before English'],
+  ['en-US,fr;q=0.5', 'en', 'English first, French second'],
 ];
 
 for (const [header, folder, name] of cases) {
