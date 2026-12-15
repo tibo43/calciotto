@@ -33,7 +33,7 @@ const SHOTS = {
   match: [720, 1181],
   agora: [720, 1600],
   agoranking: [720, 1360],
-  scorers: [720, 880],
+  mvp: [720, 645],
   predictions: [720, 1480],
   board: [720, 850],
 };
@@ -45,9 +45,7 @@ const ICONS = {
   chat: '<path d="M4 5h16v11H10l-4 4v-4H4z"/>',
   trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
-  chart: '<path d="M5 20V11M12 20V5M19 20v-6M3 20h18"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
-  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 2.7-6 6.5-6s6.5 2.5 6.5 6M17 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2.2.6 3.5 2.6 3.5 5.5"/>',
 };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
