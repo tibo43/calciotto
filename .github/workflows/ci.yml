@@ -194,7 +194,7 @@ jobs:
         run: echo "value=success" >> "$GITHUB_OUTPUT"
 
   landing:
-    name: Landing page (generated pages up to date)
+    name: Landing page (generated pages, language redirect)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -211,6 +211,10 @@ jobs:
       # match: run `node landing/build.mjs` and commit the result.
       - name: Check the generated pages
         run: node landing/build.mjs --check
+
+      # The language / redirects to (landing/worker/lang.js, Cloudflare Worker).
+      - name: Test the language redirect
+        run: node --test 'landing/worker/*.test.js'
 
   visual:
     name: Frontend visual regression
