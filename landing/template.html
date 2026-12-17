@@ -27,53 +27,80 @@
         <a class="btn btn-primary" href="https://club.agoran.app/signup">{{hero.cta1}} {{@ico arrow}}</a>
       </div>
     </div>
-    <div class="phones hero-p">{{@phone match .62 alt.match eager}}</div>
+    <div class="phones hero-p">{{@mock hero .62 640 alt.match}}<div class="m-top"><span class="logo m-logo"></span><span class="m-sel">{{ui.group}}</span><span class="m-sel m-ssn">26-27</span>{{@ico chat}}</div>
+<div class="m-pad"><p class="m-lab">{{ui.next}}</p><p class="m-date">{{ui.date}}<br><span>20:00</span></p><div class="m-rule"></div>
+<div class="m-count"><b class="m-big" data-v="3 2 1 0 0">0</b><p class="m-lab">{{@plural ui.left 0}}<span data-v="7 8 9 10 10" data-s=" / 10 {{ui.signed}}">10 / 10 {{ui.signed}}</span><span class="m-wait">{{ui.wait}}</span></p></div>
+<div class="m-bar"><i></i></div><p class="m-you">{{ui.youin}}</p>
+<p class="m-h">{{ui.confirmed}}<span><span data-v="7 8 9 10 10">10</span> / 10</span></p><ul class="m-rows"><li>Noah Bennett<span>#1</span></li><li>Mateo Alvarez<span>#2</span></li><li>Amara Okafor<span>#3</span></li></ul></div>
+{{@mockend}}</div>
   </div>
 </section>
 
 
-<section class="section" aria-labelledby="simple-title">
-  <div class="container split">
+<section class="section nar" aria-labelledby="simple-title">
+  <div class="container split" style="--n:2">
     <div>
       <p class="label">{{p1.t}}</p>
       <h2 class="h2" id="simple-title">{{simple.title}}</h2>
       <p class="lead">{{simple.lead}}</p>
       <ul class="items">
-        <li class="item"><span class="ib">{{@ico tap}}</span><div><h3>{{simple.1.t}}</h3><p>{{simple.1.d}}</p></div></li>
-        <li class="item"><span class="ib">{{@ico chat}}</span><div><h3>{{simple.2.t}}</h3><p>{{simple.2.d}}</p></div></li>
+        <li class="item" data-r="1-2"><span class="ib">{{@ico tap}}</span><div><h3>{{simple.1.t}}</h3><p>{{simple.1.d}}</p></div></li>
+        <li class="item" data-r="3-6"><span class="ib">{{@ico chat}}</span><div><h3>{{simple.2.t}}</h3><p>{{simple.2.d}}</p></div></li>
       </ul>
     </div>
-    <div class="phones simp">{{@phone agora .62 alt.agora}}</div>
+    <div class="phones simp">{{@mock simp .62 580 alt.agora}}<div class="m-sc m-sA"><div class="m-top"><span class="logo m-logo"></span><span class="m-sel">{{ui.group}}</span><span class="m-sel m-ssn">26-27</span>{{@ico chat}}</div>
+<div class="m-pad"><p class="m-lab">{{ui.next}}</p><p class="m-date">{{ui.date}}<br><span>20:00</span></p><div class="m-rule"></div>
+<p class="m-lab"><span data-v="7 7 8 8 8 8 8 8">8</span> / 10 {{ui.signed}}</p><div class="m-bar m-bar2"><i></i></div>
+<div class="m-btn"><span class="m-join">{{ui.join}}</span><span class="m-ok">{{@ico tap}}{{ui.ok}}</span><i class="m-tap"></i></div>
+<p class="m-h">{{ui.confirmed}}</p><ul class="m-rows"><li>Noah Bennett<span>#1</span></li><li>Mateo Alvarez<span>#2</span></li><li>Amara Okafor<span>#3</span></li><li>Kenji Tanaka<span>#4</span></li></ul></div></div>
+<div class="m-sc m-sB"><div class="m-top m-ctop"><span class="logo m-logo"></span><span class="m-ct">Agora · {{ui.group}}</span></div>
+<div class="m-chat"><div class="m-msg g1"><span class="m-av">AO</span><div><p class="m-nm">Amara</p><p class="m-bub">{{ui.m1}}</p></div></div>
+<div class="m-msg g2"><span class="m-av">KT</span><div><p class="m-nm">Kenji</p><p class="m-bub">{{ui.m2}}</p><span class="m-re">{{@ico ball}}3</span></div></div>
+<div class="m-msg g3 me"><p class="m-bub">{{ui.m3}}</p></div></div><p class="m-inp">{{ui.write}}</p></div>
+{{@mockend}}</div>
   </div>
 </section>
 
-<section class="section" aria-labelledby="compete-title">
-  <div class="container split rev">
+<section class="section nar" aria-labelledby="compete-title">
+  <div class="container split rev" style="--n:3">
     <div>
       <p class="label">{{p2.t}}</p>
       <h2 class="h2" id="compete-title">{{compete.title}}</h2>
       <p class="lead">{{compete.lead}}</p>
       <ul class="items">
-        <li class="item"><span class="ib">{{@ico trophy}}</span><div><h3>{{compete.1.t}}</h3><p>{{compete.1.d}}</p></div></li>
-        <li class="item"><span class="ib">{{@ico ball}}</span><div><h3>{{compete.2.t}}</h3><p>{{compete.2.d}}</p></div></li>
-        <li class="item"><span class="ib">{{@ico star}}</span><div><h3>{{compete.3.t}}</h3><p>{{compete.3.d}}</p></div></li>
+        <li class="item" data-r="0-1"><span class="ib">{{@ico trophy}}</span><div><h3>{{compete.1.t}}</h3><p>{{compete.1.d}}</p></div></li>
+        <li class="item" data-r="2-3"><span class="ib">{{@ico ball}}</span><div><h3>{{compete.2.t}}</h3><p>{{compete.2.d}}</p></div></li>
+        <li class="item" data-r="4-4"><span class="ib">{{@ico star}}</span><div><h3>{{compete.3.t}}</h3><p>{{compete.3.d}}</p></div></li>
       </ul>
     </div>
-    <div class="phones side">{{@phone agoranking .62 alt.agoranking}}{{@card mvp card.mvp alt.mvp}}</div>
+    <div class="phones side">{{@mock comp .62 640 alt.agoranking}}<div class="m-top"><span class="logo m-logo"></span><span class="m-sel">{{ui.group}}</span><span class="m-sel m-ssn">26-27</span>{{@ico chat}}</div>
+<p class="m-tabs"><span class="t1">{{ui.t1}}</span><span class="t2">{{ui.t2}}</span><span class="t3">MVP</span><span class="t4">Agoranking</span></p>
+<div class="m-lists"><ol class="m-rk"><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li></ol>
+<ul class="m-l l1" data-on="tp"><li><span>Amara Okafor</span><b><span data-to="25">25</span><small>{{ui.pts}}</small></b></li><li><span>Kenji Tanaka</span><b><span data-to="22">22</span><small>{{ui.pts}}</small></b></li><li><span>Mateo Alvarez</span><b><span data-to="20">20</span><small>{{ui.pts}}</small></b></li><li><span>Samir Haddad</span><b><span data-to="19">19</span><small>{{ui.pts}}</small></b></li><li><span>Noah Bennett</span><b><span data-to="16">16</span><small>{{ui.pts}}</small></b></li><li><span>Lucas Moreau</span><b><span data-to="15">15</span><small>{{ui.pts}}</small></b></li></ul>
+<ul class="m-l l2" data-on="ts"><li><span>Amara Okafor</span><b><span data-to="17">17</span><small>{{ui.goals}}</small></b></li><li><span>Kenji Tanaka</span><b><span data-to="12">12</span><small>{{ui.goals}}</small></b></li><li><span>Lucas Moreau</span><b><span data-to="9">9</span><small>{{ui.goals}}</small></b></li><li><span>Noah Bennett</span><b><span data-to="8">8</span><small>{{ui.goals}}</small></b></li><li><span>Samir Haddad</span><b><span data-to="7">7</span><small>{{ui.goals}}</small></b></li><li><span>Mateo Alvarez</span><b><span data-to="4">4</span><small>{{ui.goals}}</small></b></li></ul>
+<ul class="m-l l3" data-on="tm"><li><span>Amara Okafor</span><b><span data-to="6">6</span><small>{{ui.votes}}</small></b></li><li><span>Mateo Alvarez</span><b><span data-to="4">4</span><small>{{ui.votes}}</small></b></li><li><span>Kenji Tanaka</span><b><span data-to="3">3</span><small>{{ui.votes}}</small></b></li><li><span>Samir Haddad</span><b><span data-to="2">2</span><small>{{ui.votes}}</small></b></li><li><span>Lucas Moreau</span><b><span data-to="2">2</span><small>{{ui.votes}}</small></b></li><li><span>Noah Bennett</span><b><span data-to="1">1</span><small>{{ui.votes}}</small></b></li></ul>
+<ul class="m-l l4" data-on="ta"><li><span>Amara Okafor</span><b><span data-to="2.29">2.29</span><small></small></b></li><li><span>Kenji Tanaka</span><b><span data-to="2.08">2.08</span><small></small></b></li><li><span>Mateo Alvarez</span><b><span data-to="1.94">1.94</span><small></small></b></li><li class="r4"><span>Samir Haddad <em>{{ui.you}}</em></span><b><span data-to="1.87">1.87</span><small></small></b></li><li class="r5"><span>Noah Bennett</span><b><span data-to="1.78">1.78</span><small></small></b></li><li><span>Lucas Moreau</span><b><span data-to="1.72">1.72</span><small></small></b></li></ul></div>
+{{@mockend}}{{@card mvp card.mvp alt.mvp}}</div>
   </div>
 </section>
 
-<section class="section" aria-labelledby="fun-title">
-  <div class="container split">
+<section class="section nar" aria-labelledby="fun-title">
+  <div class="container split" style="--n:1">
     <div>
       <p class="label">{{p3.t}}</p>
       <h2 class="h2" id="fun-title">{{fun.title}}</h2>
       <p class="lead">{{fun.lead}}</p>
       <ul class="items">
-        <li class="item"><span class="ib">{{@ico target}}</span><div><h3>{{fun.1.t}}</h3><p>{{fun.1.d}}</p></div></li>
+        <li class="item" data-r="1-7"><span class="ib">{{@ico target}}</span><div><h3>{{fun.1.t}}</h3><p>{{fun.1.d}}</p></div></li>
       </ul>
     </div>
-    <div class="phones side">{{@phone predictions .62 alt.predictions}}{{@card board card.board alt.board}}</div>
+    <div class="phones side">{{@mock fun .62 640 alt.predictions}}<div class="m-top"><span class="logo m-logo"></span><span class="m-sel">{{ui.group}}</span><span class="m-sel m-ssn">26-27</span>{{@ico chat}}</div>
+<p class="m-tabs m-tabs2"><span class="on">{{ui.pm}}</span><span>{{ui.lb}}</span></p>
+<div class="m-pad"><div class="m-mc"><p class="m-mh"><b>Blues · Reds</b><span>{{ui.date}} · 20:00</span></p><p class="m-sub">{{ui.pick}}</p>
+<p class="m-odds"><span class="o1"><small>Blues</small><b>1.85</b><i class="m-tap"></i></span><span><small>{{ui.draw}}</small><b>3.40</b></span><span><small>Reds</small><b>2.10</b></span></p>
+<p class="m-res"><span>Blues 7–5 Reds</span><b>{{ui.won}} +6.70</b></p></div>
+<p class="m-lab m-l5">{{ui.last5}}</p><p class="m-dots"><i class="d1"></i><i class="d2"></i><i class="x"></i><i class="d4"></i><i class="d5"></i></p></div>
+{{@mockend}}{{@card board card.board alt.board}}</div>
   </div>
 </section>
 

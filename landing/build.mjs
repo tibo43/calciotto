@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds the static pages of agoran.app from template.html and locales/*.json:
 // one page per language (/en/ /fr/ /it/ /de/ /es/ /pt-br/), sitemap.xml and
-// robots.txt. No dependency, no JavaScript on the pages.
+// robots.txt. No dependency. The pages work without JavaScript; one small
+// deferred script (assets/live.js) only adds the scroll and screen animations.
 //
 //   node landing/build.mjs          writes the pages
 //   node landing/build.mjs --check  fails if a committed page is not what the
@@ -10,6 +11,7 @@
 // The generated files are committed: the Vercel project serves landing/ as
 // is, with no build step.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,11 +32,7 @@ const LANGS = [
 // The app captures (assets/shots/<name>-{light,dark}.webp): pixel size, and
 // the screen height of the phone frame they fill (CSS px at scale 1, 390 wide).
 const SHOTS = {
-  match: [720, 1181],
-  agora: [720, 1600],
-  agoranking: [720, 1360],
   mvp: [720, 645],
-  predictions: [720, 1480],
   board: [720, 850],
 };
 
@@ -47,6 +45,11 @@ const ICONS = {
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
 };
+
+// /assets/* is served immutable for a year: the CSS and JS URLs carry a short
+// hash of the file, so a changed file gets a new URL (and --check fails until
+// the pages are rebuilt).
+const asset = (path) => path + '?v=' + createHash('sha256').update(readFileSync(join(ROOT, path))).digest('hex').slice(0, 10);
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const url = (folder) => SITE + '/' + folder + '/';
@@ -68,11 +71,11 @@ function picture(name, alt, eager) {
     + '<img src="/assets/shots/' + name + '-dark.webp" width="' + w + '" height="' + h + '" alt="' + esc(alt) + '" decoding="async"' + load + '></picture>';
 }
 
-function phone(name, k, alt, eager) {
-  const [w, h] = SHOTS[name];
-  const sh = Math.round((h * 390) / w);
-  return '<div class="phone" style="--k:' + k + ';--sh:' + sh + 'px"><div class="notch" aria-hidden="true"></div><div class="scr">'
-    + picture(name, alt, eager) + '</div></div>';
+// A phone frame around an HTML app screen (390 px wide, scaled by k): the
+// screen is drawn in its final state, assets/live.js animates it from there.
+function mock(name, k, sh, alt) {
+  return '<div class="phone" style="--k:' + k + ';--sh:' + sh + 'px"><div class="notch" aria-hidden="true"></div>'
+    + '<div class="scr" role="img" aria-label="' + esc(alt) + '"><div class="in" data-q="' + name + '" aria-hidden="true">';
 }
 
 function card(name, label, alt) {
@@ -128,7 +131,8 @@ function head(folder, S) {
     '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef0f7">',
     '<link rel="preload" href="/assets/fonts/BigShouldersDisplay-normal-800-latin.woff2" as="font" type="font/woff2" crossorigin>',
     '<link rel="preload" href="/assets/fonts/DMSans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>',
-    '<link rel="stylesheet" href="/assets/style.css">',
+    '<link rel="stylesheet" href="/' + asset('assets/style.css') + '">',
+    '<script src="/' + asset('assets/live.js') + '" defer></script>',
     '<link rel="icon" href="/favicon.ico" sizes="any">',
     '<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
@@ -167,7 +171,11 @@ function page(folder) {
         case 'head': return head(folder, S);
         case 'langmenu': return langMenu(folder, S);
         case 'ico': return ico(args[0]);
-        case 'phone': return phone(args[0], args[1], text(args[2]), args[3] === 'eager');
+        case 'mock': return mock(args[0], args[1], args[2], text(args[3]));
+        // singular/plural label by the language's own rules, for the number n
+        // (zero has its own key: "0 places left" in English, but "0 place restante" in French)
+        case 'plural': { const n = +args[1], f = n === 0 ? 'zero' : new Intl.PluralRules(tag).select(n) === 'one' ? 'one' : 'other'; return '<span data-zero="' + esc(text(args[0] + '.zero')) + '" data-one="' + esc(text(args[0] + '.one')) + '" data-other="' + esc(text(args[0] + '.other')) + '">' + esc(text(args[0] + '.' + f)) + '</span>'; }
+        case 'mockend': return '</div></div></div>';
         case 'card': return card(args[0], text(args[1]), text(args[2]));
         default: throw new Error('template: unknown {{@' + fn + '}}');
       }
