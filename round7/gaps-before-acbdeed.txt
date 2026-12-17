@@ -1,0 +1,11 @@
+950x700    simple 185/104 | compete 201/104 | fun 201/104 | cta 170/73
+950x800    simple 185/104 | compete 201/104 | fun 201/104 | cta 170/73
+950x900    simple 185/104 | compete 201/104 | fun 201/104 | cta 170/73
+950x1000   simple 185/104 | compete 201/104 | fun 201/104 | cta 170/73
+1024x700   simple 229/148 | compete 272/123 | fun 246/123 | cta 197/73
+1024x768   simple 263/182 | compete 340/157 | fun 314/157 | cta 231/73
+1280x800   simple 279/198 | compete 372/173 | fun 346/173 | cta 247/73
+1280x1024  simple 391/310 | compete 596/285 | fun 570/285 | cta 359/73
+1440x900   simple 329/248 | compete 472/223 | fun 446/223 | cta 297/73
+1920x1080  simple 419/338 | compete 652/313 | fun 626/313 | cta 387/73
+412x915    simple 121/64 | compete 129/64 | fun 129/64 | cta 138/73
