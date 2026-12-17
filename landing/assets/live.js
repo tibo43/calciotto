@@ -57,7 +57,7 @@
   // Crossing the breakpoint puts the screens back in their own phones (final state).
   const story = $('.story')[0];
   if (!story) return;
-  const stage = $('.stage', story)[0], chaps = [...$('.story>section')];
+  const stage = $('.stage', story)[0], phz = $('.phz', story)[0], chaps = [...$('.story>section')];
   const scr = chaps.map((c) => $('.scr', c)[0]), home = scr.map((s) => s.parentNode);
   const P = (i) => $('.in', scr[i])[0].p;
   const fit = () => stage.style.setProperty('--k', Math.min(stage.clientHeight / 640, stage.clientWidth / 390));
@@ -83,6 +83,9 @@
       ci = i; card = -1;
     }
     if (k !== card) { card = k; if (items.length) go(c, items[k]); }
+    // The phone comes unstuck at the end of the story: its screen jumps to its final
+    // state if its sequence (time-based) has not finished yet, and stays there
+    if (phz.getBoundingClientRect().top < 64) { const p = P(i), f = p.st.length - 1; if (p.el.className !== 'in js ' + p.st[f]) { clearTimeout(p.t); set(p, f); } }
   };
   const mount = (m) => {
     on = m; ci = card = -1;
