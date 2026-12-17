@@ -73,5 +73,6 @@
   "ui.pick": "Toque para escolher",
   "ui.draw": "Empate",
   "ui.won": "Ganhou",
-  "ui.last5": "Seus últimos 5"
+  "ui.last5": "Seus últimos 5",
+  "ui.latest": "Últimas partidas"
 }

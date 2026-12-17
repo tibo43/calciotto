@@ -26,7 +26,8 @@
     hero: ['k7', 'k8', 'k9', 'k10', 'k10 w'],
     simp: ['', 'tap', 'tap ok', 'b', 'b m2', 'b m2 m3', 'b m2 m3 re'],
     comp: ['ta', 'ta up', 'tp', 'ts', 'tm'],
-    fun: ['', 'tap', 'tap pick', 'pick won', 'pick won d1', 'pick won d1 d2', 'pick won d1 d2 d4', 'pick won d1 d2 d4 d5'],
+    fun: ['', 'tap', 'tap pick', 'pick won', 'pick won d1', 'pick won d1 d2', 'pick won d1 d2 d4', 'pick won d1 d2 d4 d5', 'pick won d1 d2 d4 d5 lb'],
+    list: ['', 'go'],
   };
   const dec = (n) => (n.dataset.to.split('.')[1] || '').length;
   const count = (n) => {
@@ -44,7 +45,11 @@
   const play = (p, a, b, ms) => { clearTimeout(p.t); const go = (i) => { set(p, i); if (i < b) p.t = setTimeout(() => go(i + 1), ms(i + 1)); }; go(a); };
   const view = (el, f) => io((e, ob) => { ob.unobserve(e); f(); }, { threshold: Math.min(0.6, (innerHeight * 0.9) / el.offsetHeight) }).observe(el);
 
-  const ms = (q) => (i) => (q === 'hero' ? 900 : q === 'fun' && i > 4 ? 500 : 1200);
+  // ms before step i: hero 900; Fun's last 5 every 500, then 1200 before its Leaderboard; the end 300
+  const ms = (q) => (i) => (q === 'hero' ? 900 : q === 'list' ? 300 : q === 'fun' && i > 4 && i < 8 ? 500 : 1200);
+  // Fun's tab line: where each label is (in the unscaled 390 px screen)
+  const tabs = () => $('.m-tabs2').forEach((t) => $('span', t).forEach((s, n) => { t.style.setProperty('--x' + (n + 1), s.offsetLeft + 'px'); t.style.setProperty('--w' + (n + 1), s.offsetWidth + 'px'); }));
+  tabs(); d.fonts && d.fonts.ready.then(tabs);
   $('.in[data-q]').forEach((el) => {
     const p = el.p = { el, st: S[el.dataset.q] };
     $('[data-to]', el).forEach((n) => { n.textContent = (0).toFixed(dec(n)); });
@@ -60,9 +65,9 @@
   const stage = $('.stage', story)[0], phz = $('.phz', story)[0], chaps = [...$('.story>section')];
   const scr = chaps.map((c) => $('.scr', c)[0]), home = scr.map((s) => s.parentNode);
   const P = (i) => $('.in', scr[i])[0].p;
-  const fit = () => stage.style.setProperty('--k', Math.min(stage.clientHeight / 640, stage.clientWidth / 390));
+  const fit = () => { stage.style.setProperty('--k', Math.min(stage.clientHeight / 640, stage.clientWidth / 390)); tabs(); };
   const seen = new Set();
-  let on = false, ci = -1, card = -1;
+  let on = false, ci = -1, card = -1, half = 0;
   const go = (c, it) => {
     const p = P(chaps.indexOf(c));
     $('.item', c).forEach((x) => x.classList.toggle('on', x === it));
@@ -79,10 +84,13 @@
     if (i !== ci) {
       chaps.forEach((x, n) => { x.classList.toggle('on', n === i); x.classList.toggle('past', n < i); });
       scr.forEach((s, n) => { s.classList.toggle('on', n === i); s.setAttribute('aria-hidden', n !== i); });
-      if (!items.length && !seen.has(c)) { seen.add(c); const p = P(i); play(p, 0, p.st.length - 1, ms('hero')); }
-      ci = i; card = -1;
+      if (!items.length && !seen.has(c)) { seen.add(c); const p = P(i); play(p, 0, p.st.length - 1, ms(p.el.dataset.q)); }
+      ci = i; card = -1; half = 0;
     }
     if (k !== card) { card = k; if (items.length) go(c, items[k]); }
+    // a card with a second step (data-r2, Fun's Leaderboard) shows it for its second 70vh
+    const it = items[k], h = it && it.dataset.r2 && (65 - top[i]) >= 0.7 * innerHeight ? 1 : 0;
+    if (h !== half) { const p = P(i); clearTimeout(p.t); set(p, h ? +it.dataset.r2 : +it.dataset.r.split('-')[1]); half = h; }
     // The phone comes unstuck at the end of the story: its screen jumps to its final
     // state if its sequence (time-based) has not finished yet, and stays there
     if (phz.getBoundingClientRect().top < 64) { const p = P(i), f = p.st.length - 1; if (p.el.className !== 'in js ' + p.st[f]) { clearTimeout(p.t); set(p, f); } }

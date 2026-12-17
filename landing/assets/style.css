@@ -138,7 +138,9 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
 .phones.side,.phones.simp{margin-top:8px}
 .items{margin-top:28px}
 .simp{position:relative;flex-direction:column;align-items:center}
-.cta-end{padding:72px 0;border-top:1px solid var(--rule)}
+.cta-end{padding:72px 0}
+.cta-end .phones{justify-self:stretch;margin-top:16px}
+.cta-end .container>div:first-child{display:grid;gap:24px;justify-items:start;width:100%}
 .cta-end .container{display:grid;gap:24px;justify-items:start}
 .cta-end .cta{width:100%}
 .cta-end .h2.big{font-size:clamp(40px,11vw,88px);max-width:12em}
@@ -327,13 +329,51 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
 .m-dots i::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent);transition:opacity .3s,transform .3s cubic-bezier(.3,1.6,.5,1)}
 .m-dots .x::after{display:none}
 .in.js:not(.d1) .d1::after,.in.js:not(.d2) .d2::after,.in.js:not(.d4) .d4::after,.in.js:not(.d5) .d5::after{opacity:0;transform:scale(.3)}
+/* then the Leaderboard tab: the orange line slides from Matches to Leaderboard in
+   300 ms (live.js measures both labels) and the bettors' ranking replaces the
+   match (the match out in 150 ms, the ranking in from 120 ms for 200 ms). Without the script (final state) the Leaderboard tab is shown. */
+.m-tabs2{position:relative}
+.m-tabs2 .f2{color:var(--acct)}
+.m-tabs2 .f2::after{opacity:1}
+.m-ul{display:none}
+.m-fp{position:relative}
+.fm{visibility:hidden}
+.fl{position:absolute;left:0;right:0;top:0}
+.fl .m-l b{font-variant-numeric:tabular-nums}
+.fl .me{background:var(--surface2)}
+.in.js .m-tabs2 span{transition:color .3s}
+.in.js .m-tabs2 span::after{display:none}
+.in.js .m-tabs2 .f2,.in.js.lb .m-tabs2 .f1{color:var(--muted)}
+.in.js:not(.lb) .m-tabs2 .f1,.in.js.lb .m-tabs2 .f2{color:var(--acct)}
+.in.js .m-ul{display:block;position:absolute;left:0;bottom:-1px;height:2px;width:var(--w1);background:var(--accent);transform:translateX(var(--x1));transition:transform .3s cubic-bezier(.2,.7,.2,1),width .3s cubic-bezier(.2,.7,.2,1)}
+.in.js.lb .m-ul{width:var(--w2);transform:translateX(var(--x2))}
+.in.js .fm{visibility:visible;transition:opacity .2s linear .12s}
+.in.js.lb .fm{transition:opacity .15s linear}
+.in.js .fl .m-l{opacity:1;transition:none}
+.in.js .fl{transition:opacity .15s linear}
+.in.js.lb .fl{transition:opacity .2s linear .12s}
+.in.js:not(.lb) .fl,.in.js.lb .fm{opacity:0}
+/* End: the group's matches, the next one and the last four with the score and
+   the player's result (filled: won) */
+.m-bar3 i{transform:scaleX(.8)}
+.m-lt{margin-top:4px}
+.m-pm{list-style:none;padding:0;margin-top:6px;border-top:1px solid var(--rule)}
+.m-pm li{display:flex;align-items:center;gap:14px;height:54px;border-bottom:1px solid var(--rule)}
+.m-pm span{font:400 11px/1 var(--font-label);letter-spacing:.08em;color:var(--muted);min-width:44px;font-variant-numeric:tabular-nums}
+.m-pm b{flex:1;font:600 16px var(--font-body);white-space:nowrap}
+.m-pm i{width:20px;height:20px;border-radius:50%;border:2px solid var(--acct);position:relative;flex:none}
+.m-pm i.w::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
+.in.js .m-pm li{transition:opacity .4s calc(var(--i)*60ms),transform .4s cubic-bezier(.2,.7,.2,1) calc(var(--i)*60ms)}
+.in.js:not(.go) .m-pm li{opacity:0;transform:translateY(16px)}
 
 .story-ph{display:none}
 /* Desktop story (width >= 1024, height >= 700): one phone on the right, from
    the first screen to the end of Fun, sticky in the 100vh - 65px zone under the
    header and centered in it; its screen follows the chapters on the left (hero,
-   Simplicity, Competition, Fun). Each chapter is the zone plus its scroll track
-   (100vh for the hero, 70vh per card) and its text sticks centered in the zone;
+   Simplicity, Competition, Fun, then the final call to action, after which it
+   comes unstuck with the last text, 160 px above the footer). Each chapter is the zone plus its scroll track
+   (100vh for the hero and the end, 70vh per card, 2 x 70vh for Fun's one card:
+   its match, then its Leaderboard) and its text sticks centered in the zone;
    the next chapter starts one zone higher (negative margin) so its text takes
    the same place when the previous one comes unstuck. live.js moves the four
    screens into the phone, sets the active chapter and card, and fades the
@@ -342,10 +382,13 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
    layout: it is final from the first paint (no shift). Below that, the plain
    layout with a phone per section. */
 @media screen and (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled){
-  .story{--z:calc(100vh - 65px);--ph:clamp(520px,calc(100vh - 161px),720px);--cta:58px;/* phone bottom to the end of the story, so the final CTA is always 148 px under the phone */position:relative;max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter);border-bottom:1px solid var(--rule)}
+  .story{--z:calc(100vh - 65px);--ph:clamp(520px,calc(100vh - 161px),720px);/* under the last chapter, so the phone comes unstuck with its text and the footer is 160 px under the phone */--b:max(0px,calc(160px - (var(--z) - var(--ph))/2));position:relative;max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter) var(--b)}
   .story>section{padding:0;border:0;width:calc(55% - 28px);height:calc(var(--z) + var(--t))}
   .story>.hero{--t:100vh}
   .story>.nar{--t:calc(var(--n)*70vh);margin-top:calc(0px - var(--z))}
+  .story>.cta-end{--t:100vh;margin-top:calc(0px - var(--z))}
+  .story .cta-end .h2.big{font-size:min(92px,6.6vw);line-height:.88;max-width:none}
+  .story .cta-end .container>div:first-child{display:flex;gap:24px;align-items:flex-start}
   .story>section>.container{display:block;max-width:none;padding:0;height:100%}
   .story .phones{display:none}
   .story>section>.container>div:first-child{position:sticky;top:65px;min-height:var(--z);margin:0;display:flex;flex-direction:column;justify-content:center}
@@ -353,12 +396,13 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
   .js .story>section:not(.on)>.container>div:first-child{opacity:0;transform:translateY(24px);pointer-events:none;transition-duration:.15s;transition-delay:0s}
   .js .story>section.past>.container>div:first-child{transform:translateY(-24px)}
   .js .story>section:focus-within>.container>div:first-child{opacity:1;transform:none}
-  .story-ph{display:block;position:absolute;top:0;right:var(--gutter);bottom:calc(var(--cta) - (var(--z) - var(--ph))/2);pointer-events:none;width:calc((100% - 2*var(--gutter))*.45)}
+  .story-ph{display:block;position:absolute;top:0;right:var(--gutter);bottom:var(--b);pointer-events:none;width:calc((100% - 2*var(--gutter))*.45)}
   .phz{position:sticky;top:65px;height:var(--z);display:flex;align-items:center;justify-content:center}
   .story-ph .phone{width:auto}
   .stage{--k:tan(atan2(calc(var(--ph) - 36px),640px));position:relative;height:calc(var(--ph) - 36px);aspect-ratio:390/640;overflow:hidden;border-radius:22px;border:1px solid var(--rule);background:var(--bg)}
-  .stage .scr{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:0;opacity:0;z-index:0;transition:opacity 0s .3s}
-  .stage .scr.on{opacity:1;z-index:1;transition:opacity .3s}
+  /* screens change at the texts' pace: the old one out in 150 ms, the new one in from 120 ms for 200 ms */
+  .stage .scr{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:0;opacity:0;z-index:0;transition:opacity .15s linear}
+  .stage .scr.on{opacity:1;z-index:1;transition:opacity .2s linear .12s}
   .stage .scr .in{height:640px}
   .nar .shotcard{display:none}
   .nar .item{position:relative}

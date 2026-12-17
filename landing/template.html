@@ -85,37 +85,45 @@
   </div>
 </section>
 
-<section class="section nar" aria-labelledby="fun-title" style="--n:1">
+<section class="section nar" aria-labelledby="fun-title" style="--n:2">
   <div class="container split">
     <div>
       <p class="label">{{p3.t}}</p>
       <h2 class="h2" id="fun-title">{{fun.title}}</h2>
       <p class="lead">{{fun.lead}}</p>
       <ul class="items">
-        <li class="item" data-r="1-7"><span class="ib">{{@ico target}}</span><div><h3>{{fun.1.t}}</h3><p>{{fun.1.d}}</p></div></li>
+        <li class="item" data-r="1-7" data-r2="8"><span class="ib">{{@ico target}}</span><div><h3>{{fun.1.t}}</h3><p>{{fun.1.d}}</p></div></li>
       </ul>
     </div>
     <div class="phones side">{{@mock fun .62 640 alt.predictions}}<div class="m-top"><span class="logo m-logo"></span><span class="m-sel">{{ui.group}}</span><span class="m-sel m-ssn">26-27</span>{{@ico chat}}</div>
-<p class="m-tabs m-tabs2"><span class="on">{{ui.pm}}</span><span>{{ui.lb}}</span></p>
-<div class="m-pad"><div class="m-mc"><p class="m-mh"><b>Blues · Reds</b><span>{{ui.date}} · 20:00</span></p><p class="m-sub">{{ui.pick}}</p>
+<p class="m-tabs m-tabs2"><span class="f1">{{ui.pm}}</span><span class="f2">{{ui.lb}}</span><i class="m-ul"></i></p>
+<div class="m-fp"><div class="m-pad fm"><div class="m-mc"><p class="m-mh"><b>Blues · Reds</b><span>{{ui.date}} · 20:00</span></p><p class="m-sub">{{ui.pick}}</p>
 <p class="m-odds"><span class="o1"><small>Blues</small><b>1.85</b><i class="m-tap"></i></span><span><small>{{ui.draw}}</small><b>3.40</b></span><span><small>Reds</small><b>2.10</b></span></p>
 <p class="m-res"><span>Blues 7–5 Reds</span><b>{{ui.won}} +6.70</b></p></div>
 <p class="m-lab m-l5">{{ui.last5}}</p><p class="m-dots"><i class="d1"></i><i class="d2"></i><i class="x"></i><i class="d4"></i><i class="d5"></i></p></div>
-{{@mockend}}{{@card board card.board alt.board}}</div>
+<div class="m-lists fl"><ol class="m-rk"><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li></ol><ul class="m-l"><li><span>Amara Okafor</span><b>+12.40</b></li><li><span>Kenji Tanaka</span><b>+9.85</b></li><li><span>Mateo Alvarez</span><b>+8.15</b></li><li class="me"><span>Samir Haddad <em>{{ui.you}}</em></span><b>+6.70</b></li><li><span>Noah Bennett</span><b>+4.30</b></li><li><span>Lucas Moreau</span><b>+2.95</b></li></ul></div></div>
+{{@mockend}}</div>
+  </div>
+</section>
+
+<section class="cta-end" aria-labelledby="cta-title">
+  <div class="container">
+    <div>
+      <h2 class="h2 big" id="cta-title">{{cta.title}}</h2>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://club.agoran.app/signup">{{hero.cta1}} {{@ico arrow}}</a>
+      </div>
+    </div>
+    <div class="phones side">{{@mock list .62 640 alt.match}}<div class="m-top"><span class="logo m-logo"></span><span class="m-sel">{{ui.group}}</span><span class="m-sel m-ssn">26-27</span>{{@ico chat}}</div>
+<div class="m-pad"><p class="m-lab">{{ui.next}}</p><p class="m-date">{{ui.date}}<br><span>20:00</span></p><div class="m-rule"></div>
+<p class="m-lab">8 / 10 {{ui.signed}}</p><div class="m-bar m-bar3"><i></i></div>
+<p class="m-lab m-lt">{{ui.latest}}</p><ul class="m-pm"><li style="--i:0"><span>{{@date 2026-09-03}}</span><b>Blues 7–5 Reds</b><i class="w"></i></li><li style="--i:1"><span>{{@date 2026-08-27}}</span><b>Reds 4–6 Blues</b><i class="w"></i></li><li style="--i:2"><span>{{@date 2026-08-20}}</span><b>Blues 3–5 Reds</b><i></i></li><li style="--i:3"><span>{{@date 2026-08-13}}</span><b>Reds 5–8 Blues</b><i class="w"></i></li></ul></div>
+{{@mockend}}</div>
   </div>
 </section>
 
 <div class="story-ph"><div class="phz"><div class="phone"><div class="notch" aria-hidden="true"></div><div class="stage"><!--stage--></div></div></div></div>
 </div>
-
-<section class="cta-end" aria-labelledby="cta-title">
-  <div class="container">
-    <h2 class="h2 big" id="cta-title">{{cta.title}}</h2>
-    <div class="cta">
-      <a class="btn btn-primary" href="https://club.agoran.app/signup">{{hero.cta1}} {{@ico arrow}}</a>
-    </div>
-  </div>
-</section>
 </main>
 <footer class="footer">
   <div class="container">

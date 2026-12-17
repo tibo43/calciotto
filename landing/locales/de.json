@@ -73,5 +73,6 @@
   "ui.pick": "Tippe zum Auswählen",
   "ui.draw": "Remis",
   "ui.won": "Gewonnen",
-  "ui.last5": "Deine letzten 5"
+  "ui.last5": "Deine letzten 5",
+  "ui.latest": "Letzte Spiele"
 }

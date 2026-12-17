@@ -175,6 +175,8 @@ function page(folder) {
         // singular/plural label by the language's own rules, for the number n
         // (zero has its own key: "0 places left" in English, but "0 place restante" in French)
         case 'plural': { const n = +args[1], f = n === 0 ? 'zero' : new Intl.PluralRules(tag).select(n) === 'one' ? 'one' : 'other'; return '<span data-zero="' + esc(text(args[0] + '.zero')) + '" data-one="' + esc(text(args[0] + '.one')) + '" data-other="' + esc(text(args[0] + '.other')) + '">' + esc(text(args[0] + '.' + f)) + '</span>'; }
+        // a past match day as a numeric date in the language's order (no words to translate)
+        case 'date': return new Intl.DateTimeFormat(tag, { day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(args[0] + 'T12:00:00Z'));
         case 'mockend': return '</div></div><!--/scr--></div>';
         case 'card': return card(args[0], text(args[1]), text(args[2]));
         default: throw new Error('template: unknown {{@' + fn + '}}');

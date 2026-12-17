@@ -73,5 +73,6 @@
   "ui.pick": "Touche pour choisir",
   "ui.draw": "Nul",
   "ui.won": "Gagné",
-  "ui.last5": "Tes 5 derniers"
+  "ui.last5": "Tes 5 derniers",
+  "ui.latest": "Derniers matchs"
 }
