@@ -1,0 +1,15 @@
+# EN, real scroll; each cell: content-to-content / section rule-to-content (px)
+# setting: top 96 everywhere; bottom 64 (>=1024, hero included), 56 (900-1023); last section keeps 96 before the final CTA; mobile unchanged
+950x700    simple 161/104 | compete 161/104 | fun 161/104 | cta 170/73
+950x800    simple 161/104 | compete 161/104 | fun 161/104 | cta 170/73
+950x900    simple 161/104 | compete 161/104 | fun 161/104 | cta 170/73
+950x1000   simple 161/104 | compete 161/104 | fun 161/104 | cta 170/73
+1024x700   simple 161/96 | compete 161/96 | fun 161/96 | cta 170/73
+1024x768   simple 161/96 | compete 161/96 | fun 161/96 | cta 170/73
+1280x800   simple 161/96 | compete 161/96 | fun 161/96 | cta 170/73
+1280x1024  simple 161/96 | compete 161/96 | fun 161/96 | cta 170/73
+1366x700   simple 161/96 | compete 161/96 | fun 161/96 | cta 170/73
+1440x900   simple 161/96 | compete 161/96 | fun 161/96 | cta 170/73
+1920x1080  simple 161/96 | compete 161/96 | fun 161/96 | cta 170/73
+390x844    simple 121/64 | compete 129/64 | fun 129/64 | cta 138/73
+412x915    simple 121/64 | compete 129/64 | fun 129/64 | cta 138/73
