@@ -1,0 +1,6 @@
+1024x700 space above 48-48, below 48-128, phone bottom -> CTA 138, text taller than zone by 0 | changes (scrollY:chapter.card.screen) 0:0.-1.0 700:1.0.1 1190:1.1.1 1700:2.0.2 2180:2.1.2 2700:2.2.2 3150:3.0.3
+1024x768 space above 48-48, below 48-134, phone bottom -> CTA 138, text taller than zone by 0 | changes (scrollY:chapter.card.screen) 0:0.-1.0 800:1.0.1 1350:1.1.1 1850:2.0.2 2400:2.1.2 2950:2.2.2 3460:3.0.3
+1280x800 space above 48-48, below 48-128, phone bottom -> CTA 138, text taller than zone by 0 | changes (scrollY:chapter.card.screen) 0:0.-1.0 800:1.0.1 1370:1.1.1 1950:2.0.2 2500:2.1.2 3040:2.2.2 3600:3.0.3
+1440x900 space above 58-58, below 58-138, phone bottom -> CTA 148, text taller than zone by 0 | changes (scrollY:chapter.card.screen) 0:0.-1.0 900:1.0.1 1550:1.1.1 2170:2.0.2 2800:2.1.2 3450:2.2.2 4050:3.0.3
+1920x1080 space above 148-148, below 148-232, phone bottom -> CTA 238, text taller than zone by 0 | changes (scrollY:chapter.card.screen) 0:0.-1.0 1100:1.0.1 1850:1.1.1 2600:2.0.2 3350:2.1.2 4150:2.2.2 4900:3.0.3
+1366x700 space above 48-48, below 48-128, phone bottom -> CTA 138, text taller than zone by 0 | changes (scrollY:chapter.card.screen) 0:0.-1.0 700:1.0.1 1190:1.1.1 1690:2.0.2 2180:2.1.2 2700:2.2.2 3150:3.0.3
