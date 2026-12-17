@@ -8,14 +8,14 @@
   root.classList.add('js');
   const $ = (s, r = d) => r.querySelectorAll(s);
   const io = (f, o) => { const ob = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && f(e.target, ob)), o); return ob; };
-  const stick = mm('(min-width: 1024px) and (min-height: 700px)'); // same query as the sticky CSS
+  const Q = '(min-width: 1024px) and (min-height: 700px)', stick = mm(Q); // same query as the story CSS
   const pr = new Intl.PluralRules(root.lang);
 
   // Reveals: fade and rise 16 px, 60 ms between siblings, once, at 15 % visible.
-  // The sticky phones are not revealed: their first screen is there from the start.
+  // In the desktop story the chapters fade in and out instead.
   const R = io((el, ob) => { el.classList.add('rv-on'); ob.unobserve(el); }, { threshold: 0.15 });
   $('.section .split>div:first-child>:not(.items),.items>li,.section .phones,.cta-end .container>*').forEach((el) => {
-    if (stick && el.classList.contains('phones') && el.closest('.nar')) return;
+    if (stick && el.closest('.story')) return;
     el.classList.add('rv');
     el.style.setProperty('--i', [...el.parentNode.children].indexOf(el));
     R.observe(el);
@@ -44,31 +44,61 @@
   const play = (p, a, b, ms) => { clearTimeout(p.t); const go = (i) => { set(p, i); if (i < b) p.t = setTimeout(() => go(i + 1), ms(i + 1)); }; go(a); };
   const view = (el, f) => io((e, ob) => { ob.unobserve(e); f(); }, { threshold: Math.min(0.6, (innerHeight * 0.9) / el.offsetHeight) }).observe(el);
 
+  const ms = (q) => (i) => (q === 'hero' ? 900 : q === 'fun' && i > 4 ? 500 : 1200);
   $('.in[data-q]').forEach((el) => {
-    const p = el.p = { el, st: S[el.dataset.q] }, ph = el.closest('.phone'), sec = el.closest('.nar');
+    const p = el.p = { el, st: S[el.dataset.q] };
     $('[data-to]', el).forEach((n) => { n.textContent = (0).toFixed(dec(n)); });
     set(p, 0, 1);
-    const n = p.st.length - 1;
-    if (!stick || !sec) {
-      // Hero, narrow screens: the whole sequence plays once when 60 % of the phone is visible
-      const hero = el.dataset.q === 'hero';
-      return view(ph, () => play(p, 0, n, (i) => (hero ? 900 : el.dataset.q === 'fun' && i > 4 ? 500 : 1200)));
-    }
-    // Desktop: the block sticks 105 px from the top; one sentinel per card (70vh each,
-    // from where the block starts) crosses that line as the cards' scroll goes by
-    const items = [...$('.item[data-r]', sec)], seen = new Set();
-    const go = (it) => {
-      if (it === p.cur) return;
-      p.cur = it;
-      sec.dataset.a = 1;
-      items.forEach((x) => x.classList.toggle('on', x === it));
-      const [a, b] = it.dataset.r.split('-').map(Number);
-      if (seen.has(it)) { clearTimeout(p.t); set(p, b); } else { seen.add(it); play(p, a, b, () => 500); }
-    };
-    items[0].classList.add('on');
-    sec.dataset.a = 1;
-    view(ph, () => seen.size || go(items[0]));
-    const N = io((s) => go(items[s.style.getPropertyValue('--i')]), { rootMargin: '-105px 0px ' + (106 - innerHeight) + 'px 0px' });
-    items.forEach((x, i) => { const s = d.createElement('i'); s.className = 'sn'; s.style.setProperty('--i', i); sec.append(s); N.observe(s); });
+    // Narrow or short screens: each sequence plays once when 60 % of its phone is visible
+    if (!stick) view(el.closest('.phone'), () => play(p, 0, p.st.length - 1, ms(el.dataset.q)));
   });
+  // Desktop story: the four screens go into the one sticky phone; the chapter whose
+  // text is stuck under the header is active, and in it the card for each 70vh.
+  // Crossing the breakpoint puts the screens back in their own phones (final state).
+  const story = $('.story')[0];
+  if (!story) return;
+  const stage = $('.stage', story)[0], chaps = [...$('.story>section')];
+  const scr = chaps.map((c) => $('.scr', c)[0]), home = scr.map((s) => s.parentNode);
+  const P = (i) => $('.in', scr[i])[0].p;
+  const fit = () => stage.style.setProperty('--k', Math.min(stage.clientHeight / 640, stage.clientWidth / 390));
+  const seen = new Set();
+  let on = false, ci = -1, card = -1;
+  const go = (c, it) => {
+    const p = P(chaps.indexOf(c));
+    $('.item', c).forEach((x) => x.classList.toggle('on', x === it));
+    const [a, b] = it.dataset.r.split('-').map(Number);
+    if (seen.has(it)) { clearTimeout(p.t); set(p, b); } else { seen.add(it); play(p, a, b, () => 500); }
+  };
+  const tick = () => {
+    if (!on) return;
+    const top = chaps.map((c) => c.getBoundingClientRect().top);
+    let i = 0;
+    top.forEach((y, k) => { if (y <= 66) i = k; });
+    const c = chaps[i], items = [...$('.item[data-r]', c)];
+    const k = items.length ? Math.max(0, Math.min(items.length - 1, Math.floor((65 - top[i]) / (0.7 * innerHeight)))) : -1;
+    if (i !== ci) {
+      chaps.forEach((x, n) => { x.classList.toggle('on', n === i); x.classList.toggle('past', n < i); });
+      scr.forEach((s, n) => { s.classList.toggle('on', n === i); s.setAttribute('aria-hidden', n !== i); });
+      if (!items.length && !seen.has(c)) { seen.add(c); const p = P(i); play(p, 0, p.st.length - 1, ms('hero')); }
+      ci = i; card = -1;
+    }
+    if (k !== card) { card = k; if (items.length) go(c, items[k]); }
+  };
+  const mount = (m) => {
+    on = m; ci = card = -1;
+    if (m) stage.replaceChildren(); // the first hero screen of the HTML gives way to the real ones
+    scr.forEach((s, i) => {
+      if (m) { stage.append(s); return; }
+      home[i].append(s); s.classList.remove('on'); s.removeAttribute('aria-hidden');
+      const p = P(i); clearTimeout(p.t); set(p, p.st.length - 1, 1);
+    });
+    if (m) { fit(); tick(); }
+  };
+  chaps.forEach((c) => { if (c.matches('.nar')) c.dataset.a = 1; });
+  let raf = 0;
+  addEventListener('scroll', () => { raf = raf || requestAnimationFrame(() => { raf = 0; tick(); }); }, { passive: true });
+  addEventListener('resize', () => on && fit());
+  const mq = matchMedia(Q);
+  mq.addEventListener('change', () => mount(mq.matches));
+  if (stick) mount(true);
 })();

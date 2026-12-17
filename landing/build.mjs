@@ -75,7 +75,7 @@ function picture(name, alt, eager) {
 // screen is drawn in its final state, assets/live.js animates it from there.
 function mock(name, k, sh, alt) {
   return '<div class="phone" style="--k:' + k + ';--sh:' + sh + 'px"><div class="notch" aria-hidden="true"></div>'
-    + '<div class="scr" role="img" aria-label="' + esc(alt) + '"><div class="in" data-q="' + name + '" aria-hidden="true">';
+    + '<!--scr--><div class="scr" role="img" aria-label="' + esc(alt) + '"><div class="in" data-q="' + name + '" aria-hidden="true">';
 }
 
 function card(name, label, alt) {
@@ -163,7 +163,7 @@ function page(folder) {
     if (!(key in S)) throw new Error(folder + ': no string ' + key);
     return S[key];
   };
-  return readFileSync(join(ROOT, 'template.html'), 'utf8')
+  const html = readFileSync(join(ROOT, 'template.html'), 'utf8')
     .replace(/\{\{@(\w+)(?: ([^}]*))?\}\}/g, (_, fn, rawArgs) => {
       const args = (rawArgs || '').split(' ');
       switch (fn) {
@@ -175,12 +175,18 @@ function page(folder) {
         // singular/plural label by the language's own rules, for the number n
         // (zero has its own key: "0 places left" in English, but "0 place restante" in French)
         case 'plural': { const n = +args[1], f = n === 0 ? 'zero' : new Intl.PluralRules(tag).select(n) === 'one' ? 'one' : 'other'; return '<span data-zero="' + esc(text(args[0] + '.zero')) + '" data-one="' + esc(text(args[0] + '.one')) + '" data-other="' + esc(text(args[0] + '.other')) + '">' + esc(text(args[0] + '.' + f)) + '</span>'; }
-        case 'mockend': return '</div></div></div>';
+        case 'mockend': return '</div></div><!--/scr--></div>';
         case 'card': return card(args[0], text(args[1]), text(args[2]));
         default: throw new Error('template: unknown {{@' + fn + '}}');
       }
     })
     .replace(/\{\{([\w.]+)\}\}/g, (_, key) => esc(text(key)));
+  // The sticky desktop phone starts with the first hero screen already in the HTML
+  // (a decorative copy, shown only where the desktop story applies, which replaces it
+  // with the real screens): no empty frame before the script runs.
+  const a = html.indexOf('<!--scr-->') + 10, z = html.indexOf('<!--/scr-->');
+  const first = html.slice(a, z).replace(/class="scr" role="img" aria-label="[^"]*"/, 'class="scr on" aria-hidden="true"').replace(' data-q="hero"', '');
+  return html.replace('<!--stage-->', first).replace(/<!--\/?scr-->/g, '');
 }
 
 function sitemap() {
