@@ -153,7 +153,19 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
   .split.rev .phones{order:-1}
   .phones.side .phone,.phones.simp .phone{--k:.85!important}
   .simp{align-items:center}
+}/* Section spacing: 96 px above every section; below it, 56 px from 900 px
+   wide (the plain two-column layout) and 64 px from 1024 px (sticky sections),
+   hero included, so about 160 px from one section's content to the next. The
+   last section keeps 96 px before the final call to action. */
+@media (min-width:900px){
+  .hero,.section{padding-bottom:56px}
+  .section:has(+ .cta-end){padding-bottom:96px}
 }
+@media (min-width:1024px){
+  .hero,.section{padding-bottom:64px}
+  .section:has(+ .cta-end){padding-bottom:96px}
+}
+
 
 .split .label{margin-bottom:10px}
 .split .h2{margin-bottom:14px}
@@ -316,20 +328,25 @@ h3,.h3{hyphens:auto;overflow-wrap:break-word}
 .m-dots .x::after{display:none}
 .in.js:not(.d1) .d1::after,.in.js:not(.d2) .d2::after,.in.js:not(.d4) .d4::after,.in.js:not(.d5) .d5::after{opacity:0;transform:scale(.3)}
 
-/* Desktop (width >= 1024, height >= 700): the text column (label, title,
-   subtitle, every card) and the phone are two sticky columns, centered under
-   the header; 70vh of scroll per card. CSS only, so the layout is final from
-   the first paint (no shift). Below that, the plain layout with the cards. */
+/* Desktop (width >= 1024, height >= 700): the whole block (label, title,
+   subtitle, every card, phone) is aligned to the top of its section, with the
+   usual 96 px above it, and sticks 40 px under the header (65 px). The track
+   after it (::after, 70vh per card) gives the scroll for the cards, so the block
+   leaves with the section and no space is added above or below it. CSS only:
+   the layout is final from the first paint (no shift). Below that, the plain
+   layout with the cards. The sentinels (.sn) start 96 px down, where the block
+   starts. */
 @media (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled){
-  .nar .split{position:relative;align-items:start;min-height:calc(100vh - 65px + var(--n)*70vh)}
-  .nar .split>div:first-child,.nar .phones{position:sticky;top:65px;height:calc(100vh - 65px);margin:0;display:flex;flex-direction:column;justify-content:center}
-  .nar .phones{align-items:center}
+  .nar{position:relative}
+  .nar .split{position:sticky;top:105px;align-items:start}
+  .nar .split>div:first-child,.nar .phones{margin:0}
+  .nar::after{content:"";display:block;height:calc(var(--n)*70vh)}
   .nar .shotcard{display:none}
   .nar .item{position:relative}
   .nar .item>*{transition:opacity .3s}
   .nar[data-a] .item:not(.on)>*{opacity:.5}
   .nar .item::before{content:"";position:absolute;left:-16px;top:0;bottom:0;width:3px;background:#e8743b;transform:scaleY(0);transform-origin:50% 0;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
   .nar .item.on::before{transform:none}
-  .sn{position:absolute;left:0;width:1px;top:calc(var(--i)*70vh);height:70vh;pointer-events:none}
+  .sn{position:absolute;left:0;width:1px;top:calc(96px + var(--i)*70vh);height:70vh;pointer-events:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

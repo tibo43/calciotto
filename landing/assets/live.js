@@ -54,8 +54,9 @@
       const hero = el.dataset.q === 'hero';
       return view(ph, () => play(p, 0, n, (i) => (hero ? 900 : el.dataset.q === 'fun' && i > 4 ? 500 : 1200)));
     }
-    // Desktop: the card under the header line is active and drives the phone
-    const items = [...$('.item[data-r]', sec)], seen = new Set(), split = sec.querySelector('.split');
+    // Desktop: the block sticks 105 px from the top; one sentinel per card (70vh each,
+    // from where the block starts) crosses that line as the cards' scroll goes by
+    const items = [...$('.item[data-r]', sec)], seen = new Set();
     const go = (it) => {
       if (it === p.cur) return;
       p.cur = it;
@@ -67,7 +68,7 @@
     items[0].classList.add('on');
     sec.dataset.a = 1;
     view(ph, () => seen.size || go(items[0]));
-    const N = io((s) => go(items[s.style.getPropertyValue('--i')]), { rootMargin: '-65px 0px ' + (66 - innerHeight) + 'px 0px' });
-    items.forEach((x, i) => { const s = d.createElement('i'); s.className = 'sn'; s.style.setProperty('--i', i); split.append(s); N.observe(s); });
+    const N = io((s) => go(items[s.style.getPropertyValue('--i')]), { rootMargin: '-105px 0px ' + (106 - innerHeight) + 'px 0px' });
+    items.forEach((x, i) => { const s = d.createElement('i'); s.className = 'sn'; s.style.setProperty('--i', i); sec.append(s); N.observe(s); });
   });
 })();
