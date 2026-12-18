@@ -33,7 +33,6 @@ const LANGS = [
 // the screen height of the phone frame they fill (CSS px at scale 1, 390 wide).
 const SHOTS = {
   mvp: [720, 645],
-  board: [720, 850],
 };
 
 const ICONS = {
@@ -49,7 +48,32 @@ const ICONS = {
 // /assets/* is served immutable for a year: the CSS and JS URLs carry a short
 // hash of the file, so a changed file gets a new URL (and --check fails until
 // the pages are rebuilt).
-const asset = (path) => path + '?v=' + createHash('sha256').update(readFileSync(join(ROOT, path))).digest('hex').slice(0, 10);
+// assets/live.js is live.src.js minified (no dependency: comments, line breaks and
+// the spaces that are not needed between two tokens are dropped; names are kept).
+// live.src.js has no template literal and no regular expression literal.
+const WORD = /[\w$]/;
+const minify = (src) => {
+  const out = [];
+  let i = 0, space = false;
+  const last = () => (out.length ? out[out.length - 1].slice(-1) : '');
+  while (i < src.length) {
+    const ch = src[i], nx = src[i + 1];
+    if (ch === '/' && nx === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (ch === '/' && nx === '*') { i = src.indexOf('*/', i + 2) + 2; space = true; continue; }
+    if (/\s/.test(ch)) { space = true; i++; continue; }
+    if (ch === "'" || ch === '"') {
+      let j = i + 1;
+      while (src[j] !== ch) j += src[j] === '\\' ? 2 : 1;
+      if (space && WORD.test(last()) && WORD.test(ch)) out.push(' ');
+      out.push(src.slice(i, j + 1)); i = j + 1; space = false; continue;
+    }
+    if (space && ((WORD.test(last()) && WORD.test(ch)) || (last() === '+' && ch === '+') || (last() === '-' && ch === '-'))) out.push(' ');
+    out.push(ch); i++; space = false;
+  }
+  return out.join('') + '\n';
+};
+const liveMin = minify(readFileSync(join(ROOT, 'live.src.js'), 'utf8'));
+const asset = (path) => path + '?v=' + createHash('sha256').update(path === 'assets/live.js' ? liveMin : readFileSync(join(ROOT, path))).digest('hex').slice(0, 10);
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const url = (folder) => SITE + '/' + folder + '/';
@@ -206,6 +230,7 @@ const files = {
   ...Object.fromEntries(LANGS.map(([f]) => [f + '/index.html', page(f)])),
   'sitemap.xml': sitemap(),
   'robots.txt': robots,
+  'assets/live.js': liveMin,
 };
 
 if (process.argv.includes('--check')) {
