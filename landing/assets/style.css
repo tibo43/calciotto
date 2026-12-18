@@ -381,52 +381,41 @@ main{padding-bottom:calc(73px + env(safe-area-inset-bottom,0px))}
 .in.js:not(.go) .m-pm li{opacity:0;transform:translateY(16px)}
 
 .story-ph{display:none}
-/* Desktop story (width >= 1024, height >= 700): one phone on the right, from
-   the first screen to the end of Fun, sticky in the 100vh - 113px zone between the
-   header and the fixed footer, and centered in it; its screen follows the chapters
-   on the left (hero, Simplicity, Competition, Fun, then the final call to action,
-   where the page ends, the phone still facing the centered text). Each chapter is the zone plus its scroll track
+.story-txt{display:contents}
+/* Desktop story (width >= 1024, height >= 700): one sticky scene for the texts on
+   the left, one sticky phone on the right, both in the 100vh - 113px zone between
+   the header and the fixed footer, and centered in it. The five chapters (hero,
+   Simplicity, Competition, Fun, the final call to action) are stacked in the same
+   place in the text scene and do not move; the scroll runs an invisible track
    (100vh for the hero and the end, 70vh per card, 2 x 70vh for Fun's one card:
-   its match, then its Leaderboard) and its text sticks centered in the zone;
-   the next chapter starts one zone higher (negative margin) so its text takes
-   the same place when the previous one comes unstuck. live.js moves the four
-   screens into the phone, sets the active chapter and card, and fades the
-   texts (opacity and 24 px: the old one out in 150 ms, the new one in from
-   120 ms for 200 ms). CSS only for the
-   layout: it is final from the first paint (no shift). Below that, the plain
+   its match, then its Leaderboard) and live.js switches the active chapter and
+   card. Texts change in place at the phone screen's pace: the old one out in
+   150 ms, the new one in from 120 ms for 200 ms, no translation. The page ends
+   on the call to action, the phone still facing the centered text. CSS only for
+   the layout: it is final from the first paint (no shift). Below that, the plain
    layout with a phone per section. */
 @media screen and (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled){
-  .story{--z:calc(100vh - 113px);--ph:clamp(480px,calc(100vh - 185px),700px);position:relative;max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter)}
-  /* each chapter: its panel (one zone), its scroll track, and one more zone during
-     which the next panel slides over it (the next chapter starts one zone earlier) */
-  .story>section{padding:0;border-left:0;border-right:0;border-bottom:0;width:calc(55% - 28px);height:calc(2*var(--z) + var(--t));position:relative}
-  .story>.cta-end{height:calc(var(--z) + var(--t))}
-  .story>.hero{--t:100vh}
-    .story>.nar{--t:calc(var(--n)*70vh)}
-  .story>section~section{margin-top:calc(0px - var(--z))}
-    .story>.cta-end{--t:100vh}
+  .story{--z:calc(100vh - 113px);--ph:clamp(480px,calc(100vh - 185px),700px);--tr:calc(790vh - 113px);position:relative;display:grid;grid-template-columns:calc(55% - 28px) 1fr;max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter)}
+  /* the invisible track gives the story its scroll length: one zone + every chapter's track */
+  .story::before{content:"";grid-column:1;grid-row:1;height:var(--tr);pointer-events:none}
+  .story-txt{display:block;grid-column:1;grid-row:1;align-self:start;position:sticky;top:65px;height:var(--z)}
+  .story-txt>section{position:absolute;inset:0;width:auto;padding:0;border:0;display:flex;flex-direction:column;justify-content:center}
+  .story-txt>section>.container{display:flex;flex-direction:column;justify-content:center;max-width:none;padding:0}
   .story .cta-end .h2.big{font-size:min(92px,6.6vw);line-height:.88;max-width:none}
   .story .cta-end .container>div:first-child{display:flex;flex-direction:column;gap:24px;align-items:flex-start}
-  /* opaque background extended 24 px to the left (gutter is 32 px) to cover the
-     3 px active-card bar of the chapter underneath (left: -16 px) */
-  .story>section>.container{display:flex;flex-direction:column;justify-content:center;max-width:none;padding:0 0 0 24px;margin-left:-24px;width:calc(100% + 24px);height:var(--z);position:sticky;top:65px;background:var(--bg)}
-  .story>section~section>.container{border-top:1px solid var(--rule)}
-  /* top shadow only above the panel's top edge: no shadow on the sides */
-  .story>section~section>.container::before{content:"";position:absolute;top:-20px;left:0;right:0;height:20px;pointer-events:none;background:linear-gradient(to top,rgba(0,0,0,.22),transparent)}
-  .story>section:nth-of-type(1){z-index:1}
-  .story>section:nth-of-type(2){z-index:2}
-  .story>section:nth-of-type(3){z-index:3}
-  .story>section:nth-of-type(4){z-index:4}
-  .story>.cta-end{z-index:5}
-  .story-ph{z-index:6}
+  /* before live.js runs, only the hero shows */
+  .story-txt>section{opacity:0}
+  .story-txt>.hero{opacity:1}
+  .js .story-txt>section{opacity:0;pointer-events:none;transition:opacity .15s ease-out}
+  .js .story-txt>section.on{opacity:1;pointer-events:auto;transition:opacity .2s ease-out .12s}
   .story .phones{display:none}
   .story-ph{display:block;position:absolute;top:0;right:var(--gutter);bottom:0;pointer-events:none;width:calc((100% - 2*var(--gutter))*.45)}
   .phz{position:sticky;top:65px;height:var(--z);display:flex;align-items:center;justify-content:center}
   .story-ph .phone{width:auto}
   .stage{--k:tan(atan2(calc(var(--ph) - 36px),640px));position:relative;height:calc(var(--ph) - 36px);aspect-ratio:390/640;overflow:hidden;border-radius:22px;border:1px solid var(--rule);background:var(--bg)}
   /* screens change at the texts' pace: the old one out in 150 ms, the new one in from 120 ms for 200 ms */
-  .stage .scr{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:0;opacity:0;z-index:0;transition:opacity .15s linear}
-  .stage .scr.on{opacity:1;z-index:1;transition:opacity .2s linear .12s}
+  .stage .scr{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:0;opacity:0;z-index:0;transition:opacity .15s ease-out}
+  .stage .scr.on{opacity:1;z-index:1;transition:opacity .2s ease-out .12s}
   .stage .scr .in{height:640px}
   .nar .shotcard{display:none}
   .nar .item{position:relative}
@@ -436,35 +425,7 @@ main{padding-bottom:calc(73px + env(safe-area-inset-bottom,0px))}
   .nar .item.on::before{transform:none}
 }
 @media screen and (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled) and (min-width:1600px){:root{--maxw:1344px}}
-@media screen and (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled) and (prefers-color-scheme:light){
-  .story>section~section>.container::before{background:linear-gradient(to top,rgba(20,26,51,.07),transparent)}
-}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
-
-/* Scroll overlap: each section of the story is an opaque panel that the next one
-   slides over. From the 2nd, a 1 px top rule and a light top shadow. Only with
-   motion and script; otherwise the sections scroll in the normal flow. */
-.story>section{--sh:0 -12px 24px rgba(0,0,0,.25)}
-@media (prefers-color-scheme:light){.story>section{--sh:0 -8px 20px rgba(20,26,51,.08)}}
-.story>section~section{border-top:1px solid var(--rule)}
-@media screen and (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled){
-  .story>section~section{border-top:0}
-}
-.story>section{border-bottom:0}
-@media (prefers-reduced-motion:no-preference) and (scripting:enabled){
-  .story>section{background:var(--bg)}
-}
-@media (prefers-reduced-motion:no-preference) and (scripting:enabled) and (not ((min-width:1024px) and (min-height:700px))){
-  .story>section~section{border-top:1px solid var(--rule);box-shadow:var(--sh)}
-}
-/* Mobile and fallback (not the desktop story): full-width panels, stuck at
-   --st (65 px, or higher up when the section is taller than the visible zone,
-   set by live.js), until the end of the story. */
-@media (prefers-reduced-motion:no-preference) and (scripting:enabled) and (not ((min-width:1024px) and (min-height:700px))){
-  .story>section{position:sticky;top:var(--st,65px);border-bottom:0}
-  .story>section:nth-of-type(1){z-index:1}
-  .story>section:nth-of-type(2){z-index:2}
-  .story>section:nth-of-type(3){z-index:3}
-  .story>section:nth-of-type(4){z-index:4}
-  .story>.cta-end{z-index:5}
-}
+/* Mobile, fallback, reduced motion and no JS: normal flow, every section visible.
+   The Fun section has no bottom border before the final call to action. */
+.story [aria-labelledby="fun-title"]{border-bottom:0}

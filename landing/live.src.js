@@ -62,55 +62,47 @@
   // Crossing the breakpoint puts the screens back in their own phones (final state).
   const story = $('.story')[0];
   if (!story) return;
-  const stage = $('.stage', story)[0], phz = $('.phz', story)[0], chaps = [...$('.story>section')];
+  const stage = $('.stage', story)[0], phz = $('.phz', story)[0], chaps = [...$('.story-txt>section')];
   const scr = chaps.map((c) => $('.scr', c)[0]), home = scr.map((s) => s.parentNode);
   const P = (i) => $('.in', scr[i])[0].p;
   const fit = () => { stage.style.setProperty('--k', Math.min(stage.clientHeight / 640, stage.clientWidth / 390)); tabs(); };
   const seen = new Set();
-  let on = false, ci = -1, ca = -1, card = -1, half = 0;
+  let on = false, ci = -1, card = -1, half = 0;
   const go = (c, it) => {
     const p = P(chaps.indexOf(c));
     $('.item', c).forEach((x) => x.classList.toggle('on', x === it));
     const [a, b] = it.dataset.r.split('-').map(Number);
     if (seen.has(it)) { clearTimeout(p.t); set(p, b); } else { seen.add(it); play(p, a, b, () => 500); }
   };
+  // Chapter tracks: 100vh for the hero and the end, 70vh per card otherwise.
+  // Chapter k starts when the story has scrolled its own tracks before it.
   const tick = () => {
     if (!on) return;
-    const top = chaps.map((c) => c.getBoundingClientRect().top);
-    // the phone follows the panel that has reached the middle of the visible zone
-    const mid = 65 + (innerHeight - 113) / 2;
+    const len = chaps.map((c) => (c.matches('.nar') ? +c.style.getPropertyValue('--n') * 0.7 * innerHeight : innerHeight));
+    const start = len.map((_, k) => len.slice(0, k).reduce((x, v) => x + v, 0));
+    // scrolled distance of the story since its text scene stuck under the header
+    const y = 65 - story.getBoundingClientRect().top;
     let i = 0;
-    top.forEach((y, k) => { if (y <= mid) i = k; });
-    // cards follow the chapter's own panel, once it is stuck (top 65)
-    let a = 0;
-    top.forEach((y, k) => { if (y <= 66) a = k; });
-    const c = chaps[a], items = [...$('.item[data-r]', c)];
-    const k = items.length ? Math.max(0, Math.min(items.length - 1, Math.floor((65 - top[a]) / (0.7 * innerHeight)))) : -1;
-    if (a !== ca) {
-      // a panel fully covered by the next one leaves the tab order
-      ca = a; chaps.forEach((x, n) => x.toggleAttribute('inert', n < a));
-      card = -1; half = 0;
-    }
+    start.forEach((s0, k) => { if (y >= s0 - 1) i = k; });
+    const c = chaps[i], items = [...$('.item[data-r]', c)];
+    const k = items.length ? Math.max(0, Math.min(items.length - 1, Math.floor((y - start[i]) / (0.7 * innerHeight)))) : -1;
     if (i !== ci) {
+      // the active chapter and the phone screen change together; the 4 others leave the tab order
+      chaps.forEach((x, n) => { x.classList.toggle('on', n === i); x.toggleAttribute('inert', n !== i); });
       scr.forEach((s, n) => { s.classList.toggle('on', n === i); s.setAttribute('aria-hidden', n !== i); });
-      // chapters without cards (hero, end) play when their screen comes in
-      const c0 = chaps[i];
-      if (!$('.item[data-r]', c0).length && !seen.has(c0)) { seen.add(c0); const p = P(i); play(p, 0, p.st.length - 1, ms(p.el.dataset.q)); }
-      // a chapter with cards starts its first card as soon as its screen comes in
-      const c1 = chaps[i], it1 = $('.item[data-r]', c1)[0];
-      if (it1 && !seen.has(it1)) go(c1, it1);
-      ci = i;
+      if (!items.length && !seen.has(c)) { seen.add(c); const p = P(i); play(p, 0, p.st.length - 1, ms(p.el.dataset.q)); }
+      ci = i; card = -1; half = 0;
     }
     if (k !== card) { card = k; if (items.length) go(c, items[k]); }
     // a card with a second step (data-r2, Fun's Leaderboard) shows it for its second 70vh
-    const it = items[k], h = it && it.dataset.r2 && (65 - top[a]) >= 0.7 * innerHeight ? 1 : 0;
+    const it = items[k], h = it && it.dataset.r2 && (y - start[i]) >= 0.7 * innerHeight ? 1 : 0;
     if (h !== half) { const p = P(i); clearTimeout(p.t); set(p, h ? +it.dataset.r2 : +it.dataset.r.split('-')[1]); half = h; }
     // The phone comes unstuck at the end of the story: its screen jumps to its final
     // state if its sequence (time-based) has not finished yet, and stays there
     if (phz.getBoundingClientRect().top < 64) { const p = P(i), f = p.st.length - 1; if (p.el.className !== 'in js ' + p.st[f]) { clearTimeout(p.t); set(p, f); } }
   };
   const mount = (m) => {
-    on = m; ci = card = -1; ca = -1; chaps.forEach((x) => x.removeAttribute('inert'));
+    on = m; ci = card = -1; chaps.forEach((x) => x.removeAttribute('inert'));
     if (m) stage.replaceChildren(); // the first hero screen of the HTML gives way to the real ones
     scr.forEach((s, i) => {
       if (m) { stage.append(s); return; }
@@ -119,18 +111,10 @@
     });
     if (m) { fit(); tick(); }
   };
-  // Scroll overlap on mobile and fallback: a panel taller than the visible zone
-  // (between the header and the fixed footer) sticks higher up, so that its
-  // bottom stops just above the footer before the next panel slides over it.
-  if (!stick) {
-    const foot = $('.footer')[0];
-    const stack = () => chaps.forEach((c) => c.style.setProperty('--st', Math.min(65, innerHeight - foot.offsetHeight - c.offsetHeight) + 'px'));
-    stack(); addEventListener('resize', stack); d.fonts && d.fonts.ready.then(stack);
-  }
   chaps.forEach((c) => { if (c.matches('.nar')) c.dataset.a = 1; });
   let raf = 0;
   addEventListener('scroll', () => { raf = raf || requestAnimationFrame(() => { raf = 0; tick(); }); }, { passive: true });
-  addEventListener('resize', () => on && fit());
+  addEventListener('resize', () => { if (on) { fit(); tick(); } });
   const mq = matchMedia(Q);
   mq.addEventListener('change', () => mount(mq.matches));
   if (stick) mount(true);
