@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://agoran.app/en/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://agoran.app/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://agoran.app/fr/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://agoran.app/it/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://agoran.app/de/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://agoran.app/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://agoran.app/pt-br/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://agoran.app/en/"/>
+  </url>
+  <url>
+    <loc>https://agoran.app/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://agoran.app/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://agoran.app/fr/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://agoran.app/it/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://agoran.app/de/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://agoran.app/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://agoran.app/pt-br/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://agoran.app/en/"/>
+  </url>
+  <url>
+    <loc>https://agoran.app/it/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://agoran.app/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://agoran.app/fr/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://agoran.app/it/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://agoran.app/de/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://agoran.app/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://agoran.app/pt-br/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://agoran.app/en/"/>
+  </url>
+  <url>
+    <loc>https://agoran.app/de/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://agoran.app/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://agoran.app/fr/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://agoran.app/it/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://agoran.app/de/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://agoran.app/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://agoran.app/pt-br/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://agoran.app/en/"/>
+  </url>
+  <url>
+    <loc>https://agoran.app/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://agoran.app/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://agoran.app/fr/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://agoran.app/it/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://agoran.app/de/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://agoran.app/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://agoran.app/pt-br/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://agoran.app/en/"/>
+  </url>
+  <url>
+    <loc>https://agoran.app/pt-br/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://agoran.app/en/"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://agoran.app/fr/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://agoran.app/it/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://agoran.app/de/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://agoran.app/es/"/>
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://agoran.app/pt-br/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://agoran.app/en/"/>
+  </url>
+</urlset>

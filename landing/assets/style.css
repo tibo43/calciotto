@@ -1,0 +1,431 @@
+/* Agoran landing page (agoran.app), v4: built from the v4 mock-up (design v2
+   rules: navy / off-white, square corners, Big Shoulders Display 800 / Space
+   Mono / DM Sans). Light/dark follows prefers-color-scheme only. */
+@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(/assets/fonts/BigShouldersDisplay-normal-800-latin.woff2) format("woff2")}
+@font-face{font-family:"Space Mono";font-weight:400;font-display:swap;src:url(/assets/fonts/SpaceMono-normal-400-latin.woff2) format("woff2")}
+@font-face{font-family:"Space Mono";font-weight:700;font-display:swap;src:url(/assets/fonts/SpaceMono-normal-700-latin.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:100 900;font-display:swap;src:url(/assets/fonts/DMSans-normal-400-latin.woff2) format("woff2")}
+:root{--logo-dark:url(/assets/img/logo-dark.webp);--logo-light:url(/assets/img/logo-light.webp)}
+
+
+:root{
+  --font-display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --font-label:"Space Mono",ui-monospace,monospace;
+  --font-body:"DM Sans",system-ui,sans-serif;
+  --accent:#e8743b; --on-accent:#141a33; --acct:#e8743b;
+  --bg:#141a33; --surface:#1c2440; --surface2:#252f52; --text:#eef0f7; --muted:#a3abc2;
+  --rule:rgba(238,240,247,.14); --outline:#9aa3bc;
+  --a-mu:#8b93ad; --logo:var(--logo-dark);
+  --maxw:1120px; --gutter:20px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --acct:#a3461a; --bg:#eef0f7; --surface:#ffffff; --surface2:#e3e7f2; --text:#141a33; --muted:#4f586b;
+    --rule:rgba(20,26,51,.16); --outline:#5c6578; --a-mu:#5c6578; --logo:var(--logo-light);
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+html,body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.5 var(--font-body);-webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-x:clip}
+img,svg{display:block;max-width:100%}
+a{color:inherit}
+h1,h2,h3,h4,p,ol,ul{margin:0}
+ol,ul{padding:0;list-style:none}
+.container{width:100%;max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter)}
+.skip{position:absolute;left:-9999px;min-height:44px;display:inline-flex;align-items:center}
+.skip:focus{left:12px;top:12px;z-index:99;background:var(--surface);padding:12px 16px}
+:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+.logo{display:block;background:var(--logo) center/contain no-repeat}
+.ico{width:24px;height:24px;flex:none}
+.label{font:400 11px/1.3 var(--font-label);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.h2{font:800 clamp(36px,9vw,56px)/.95 var(--font-display);text-transform:uppercase;letter-spacing:.01em;hyphens:auto;overflow-wrap:break-word}
+.lead{color:var(--muted);font-size:17px;max-width:36em}
+h3,.h3{hyphens:auto;overflow-wrap:break-word}
+.tag{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;background:var(--accent);color:var(--on-accent);font:700 11px/1 var(--font-label);letter-spacing:.1em;text-transform:uppercase}
+
+/* Buttons: square, flat */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;font:600 16px/1.1 var(--font-body);text-decoration:none;border:1px solid transparent;text-align:center}
+.btn-primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn-primary:hover{background:#f0864f;border-color:#f0864f}
+.btn-ghost{background:transparent;color:var(--text);border-color:var(--outline)}
+.btn-ghost:hover{border-color:var(--text)}
+.btn svg{width:18px;height:18px}
+.btn-sm{min-height:44px;padding:0 14px;font-size:15px;white-space:nowrap}
+
+/* Header */
+.topbar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--rule)}
+.topbar .container{display:flex;align-items:center;gap:8px;min-height:64px}
+.brand{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin-left:-4px;flex:none}
+.brand .logo{width:40px;height:40px}
+.topnav{display:none;gap:22px;margin-left:24px}
+.topnav a{min-width:44px;font:400 12px/1 var(--font-label);letter-spacing:.1em;text-transform:uppercase;text-decoration:none;color:var(--muted);min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+.topnav a:hover{color:var(--text)}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+/* S1: dropdown <details> */
+.lang1{position:static}
+.lang1 summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:0 10px;border:1px solid var(--outline);font:400 12px/1 var(--font-label);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;color:var(--text)}
+.lang1 summary::-webkit-details-marker{display:none}
+.lang1 summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);flex:none}
+.lang1[open] summary{border-color:var(--text);background:var(--surface)}
+.lang1[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.lang1 ul{position:absolute;left:var(--gutter);right:var(--gutter);top:calc(100% - 1px);background:var(--surface);border:1px solid var(--outline);z-index:40}
+.lang1 li+li{border-top:1px solid var(--rule)}
+.lang1 li a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 16px;text-decoration:none;font:500 16px/1.2 var(--font-body)}
+.lang1 li a:hover{background:var(--surface2)}
+.lang1 li a .code{font:400 11px/1 var(--font-label);letter-spacing:.12em;color:var(--muted)}
+.lang1 li a[aria-current]{box-shadow:inset 3px 0 0 var(--accent);font-weight:700;color:var(--acct)}
+.lang1 li a[aria-current] .code{color:var(--acct)}
+.lang1 li a[aria-current] .code::before{content:"✓ "}
+
+/* Hero */
+.hero{padding:32px 0 56px;border-bottom:1px solid var(--rule)}
+.hero .container{display:grid;gap:40px}
+.hero h1{font:800 clamp(46px,14.5vw,112px)/.88 var(--font-display);text-transform:uppercase;letter-spacing:.005em;margin:0 0 20px}
+.hero h1 span{display:block}
+.hero .lead{font-size:18px;margin-bottom:28px}
+.cta{display:flex;flex-direction:column;gap:12px}
+.cta .btn{min-height:52px;width:100%}
+
+/* Phones */
+.phones{position:relative;display:flex;justify-content:center;align-items:flex-start}
+.phone{--k:.6;--sh:720px;width:calc(390px*var(--k) + 24px);flex:none;border:1px solid var(--rule);background:var(--surface);padding:10px;border-radius:32px}
+.phone .notch{width:56px;height:5px;border-radius:3px;background:var(--rule);margin:0 auto 9px}
+.phone .scr{box-sizing:content-box;width:calc(390px*var(--k));height:calc(var(--sh)*var(--k));overflow:hidden;border-radius:22px;border:1px solid var(--rule);background:var(--bg);position:relative}
+.phone .scr .in{width:390px;height:var(--sh);transform:scale(var(--k));transform-origin:0 0;position:relative;font-family:var(--font-body)}
+.phone.back{display:none}
+
+/* Sections */
+.section{padding:64px 0;border-bottom:1px solid var(--rule)}
+.sec-head{display:grid;gap:12px;margin-bottom:36px}
+.items{display:grid;grid-template-columns:1fr;border-top:1px solid var(--rule)}
+.item{padding:22px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:44px 1fr;gap:0 16px;align-items:start}
+.item .ib{width:44px;height:44px;border:1px solid var(--rule);display:flex;align-items:center;justify-content:center}
+.item .ib .ico{width:22px;height:22px}
+.item h3{font:800 26px/1 var(--font-display);text-transform:uppercase;letter-spacing:.02em;padding-top:2px}
+.item p{color:var(--muted);font-size:15px;margin-top:6px}
+
+/* Footer: a fixed bar at the bottom, the header's background, border and z-index.
+   Under 768 px, two centered lines (about 56 px + the safe area); from 768 px, one
+   48 px line, logo and tagline on the left, the contact link on the right. */
+.footer{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom,0px)}
+.footer .container{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;padding-top:4px;padding-bottom:0}
+.footer .container>div:first-child{height:24px}
+.footer .container>div:first-child{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;max-width:100%}
+/* 44 x 44 px touch target; the negative margins keep the logo's 16 px footprint in the layout */
+.footer .brandsm{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-10px -14px;flex:none}
+.footer .brandsm .logo{width:16px;height:16px}
+.footer .tagline{font:800 16px/1.1 var(--font-display);text-transform:uppercase;white-space:nowrap}
+.footer a.link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 8px;font-size:13px;text-underline-offset:4px}
+main{padding-bottom:calc(73px + env(safe-area-inset-bottom,0px))}
+@media (max-width:359px){.footer .tagline{font-size:14px}}
+@media (min-width:768px){
+  .footer .container{flex-direction:row;justify-content:space-between;gap:24px;height:48px;min-height:0;padding-top:0;padding-bottom:0}
+  .footer .container>div:first-child{justify-content:flex-start;gap:10px}
+  .footer .brandsm .logo{width:20px;height:20px}
+  .footer .tagline{font-size:18px}
+  .footer a.link{align-self:stretch;min-height:0;padding:0 4px}
+  .footer .brandsm{height:44px;min-width:44px}
+  .footer .container>div:first-child{height:auto}
+  main{padding-bottom:48px}
+}
+/* no rule between Fun and the final call to action */
+[aria-labelledby="fun-title"]{border-bottom:0}
+
+@media (min-width:600px){
+  .cta{flex-direction:row}
+  .cta .btn{width:auto}
+}
+@media (min-width:900px){
+  :root{--gutter:32px}
+  .lang1{position:relative}
+  .lang1 ul{left:auto;right:0;width:230px;top:calc(100% + 6px)}
+  .hero .container{grid-template-columns:1.05fr .95fr;align-items:center;gap:32px}
+  .section{padding:96px 0}
+}
+
+/* ===== v4: A "Continuity" ===== */
+.hero .hl{color:var(--acct)}
+.hero-p{padding-bottom:0}
+.split{display:grid;gap:36px}
+.phones.side,.phones.simp{margin-top:8px}
+.items{margin-top:28px}
+.simp{position:relative;flex-direction:column;align-items:center}
+.cta-end{padding:72px 0}
+.cta-end .phones{justify-self:stretch;margin-top:16px}
+.cta-end .container>div:first-child{display:grid;gap:24px;justify-items:start;width:100%}
+.cta-end .container{display:grid;gap:24px;justify-items:start}
+.cta-end .cta{width:100%}
+.cta-end .h2.big{font-size:clamp(40px,11vw,88px);max-width:12em}
+@media (min-width:900px){
+  .hero .container{grid-template-columns:1.05fr .95fr}
+  .hero .hero-p .phone{--k:.8!important}
+  .hero{padding:32px 0 80px}
+  .hero .container{align-items:start}
+  .hero h1{font-size:min(92px,6.6vw)}
+  .split{grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .split.rev{grid-template-columns:.95fr 1.05fr}
+  .split.rev .phones{order:-1}
+  .phones.side .phone,.phones.simp .phone{--k:.85!important}
+  .simp{align-items:center}
+}/* Section spacing: 96 px above every section; below it, 56 px from 900 px
+   wide (the plain two-column layout) and 64 px from 1024 px (sticky sections),
+   hero included, so about 160 px from one section's content to the next. The
+   last section keeps 96 px before the final call to action. */
+@media (min-width:900px){
+  .hero,.section{padding-bottom:56px}
+  .section:has(+ .cta-end){padding-bottom:96px}
+}
+@media (min-width:1024px){
+  .hero,.section{padding-bottom:64px}
+  .section:has(+ .cta-end){padding-bottom:96px}
+}
+
+
+.split .label{margin-bottom:10px}
+.split .h2{margin-bottom:14px}
+
+
+
+
+/* ===== Real app captures (English, fictional group) in the phone frames and cards =====
+   A card is the same width and scale as the phone's screen, and only overlaps
+   the bottom of the phone (the end of a list, or empty space). */
+.phone .scr img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.phones.side{flex-direction:column;align-items:center}
+.shotcard{--k:.62;position:relative;z-index:3;width:calc(390px*var(--k) + 22px);margin:-80px 0 0;transform:translateX(16px);background:var(--surface);border:1px solid var(--outline);padding:10px;display:grid;gap:8px}
+.shotcard picture{display:block;width:calc(390px*var(--k));border:1px solid var(--rule);overflow:hidden}
+.shotcard img{display:block;width:100%;height:auto}
+@media (min-width:900px){
+  .shotcard{--k:.85;margin-top:-110px;transform:translateX(32px)}
+  .split.rev .shotcard{transform:translateX(-32px)}
+}
+@media (min-width:1100px){
+  .shotcard{transform:translateX(64px)}
+  .split.rev .shotcard{transform:translateX(-64px)}
+}
+
+/* ===== Live: scroll reveals, animated app screens, micro-interactions =====
+   Only opacity and transform are animated. Without JavaScript, or with reduced
+   motion, everything is shown in its final state (live.js adds html.js). */
+.btn{transition:background-color .2s,border-color .2s,transform .2s}
+.btn:active{transform:scale(.98)}
+.btn svg{transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.btn:hover svg,.btn:focus-visible svg{transform:translateX(4px)}
+.item .ib{transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+.item:hover .ib{transform:translateY(-2px) scale(1.06)}
+.shotcard{transition:translate .3s cubic-bezier(.2,.7,.2,1)}
+.shotcard:hover{translate:0 -4px}
+.js .rv{opacity:0;translate:0 16px;transition:opacity .4s cubic-bezier(.2,.7,.2,1),translate .4s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*60ms)}
+.js .rv.rv-on{opacity:1;translate:none}
+
+/* App screens (390 px wide, drawn at scale k by .in) */
+.in{color:var(--text);background:var(--bg);font-size:15px;line-height:1.35;font-variant-numeric:tabular-nums;overflow:hidden}
+.in .ico{width:22px;height:22px}
+.in [data-v],.in [data-to]{display:inline-block;min-width:2ch;text-align:right}
+/* counts inside a line of text start where the text starts (no gap before a
+   single digit); the 2ch box keeps the rest of the line still. Right-aligned
+   only at a right edge. */
+.in [data-v]{text-align:left}
+/* in a label the count and the rest of the line are one text node (data-s):
+   it starts where the line starts and nothing after it moves */
+.m-lab [data-v]{display:inline;min-width:0}
+.m-h [data-v]{text-align:right}
+.m-big[data-v]{min-width:0;text-align:center}
+.m-l [data-to]{width:1.75em;min-width:0}
+.m-top{display:flex;align-items:center;gap:8px;height:64px;padding:0 14px;border-bottom:1px solid var(--rule)}
+.m-logo{width:36px;height:36px;flex:none}
+.m-sel{flex:1;min-width:0;height:38px;display:flex;align-items:center;padding:0 12px;border:1px solid var(--outline);border-radius:8px;font:400 11px/1 var(--font-label);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-sel.m-ssn{flex:none}
+.m-top>.ico{margin-left:4px}
+.m-pad{padding:22px 20px}
+.m-lab{font:400 11px/1.6 var(--font-label);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.m-date{font:800 36px/1 var(--font-display);text-transform:uppercase;margin-top:8px}
+.m-date span{color:var(--acct)}
+.m-rule{width:44px;height:3px;background:var(--accent);margin:14px 0 18px}
+.m-count{display:flex;align-items:center;gap:16px}
+.m-big{font:800 76px/.9 var(--font-display);width:.62em;text-align:center;flex:none}
+.m-count .m-lab{display:grid}
+.m-bar{height:6px;background:var(--rule);margin:16px 0;overflow:hidden;border-radius:3px}
+.m-bar i{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.m-you{color:var(--muted)}
+.m-h{display:flex;justify-content:space-between;align-items:baseline;font:800 24px/1 var(--font-display);text-transform:uppercase;margin:24px 0 6px}
+.m-h span,.m-rows span{font:400 12px var(--font-label);color:var(--muted)}
+.m-rows li{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--rule)}
+.in.js .m-wait{transition:opacity .4s}
+.in.js:not(.w) .m-wait{opacity:0}
+.in.js.k7 .m-bar i{transform:scaleX(.7)}
+.in.js.k8 .m-bar i{transform:scaleX(.8)}
+.in.js.k9 .m-bar i{transform:scaleX(.9)}
+/* Simplicity: sign-up, then the chat */
+.m-sc{position:absolute;inset:0;background:var(--bg);transition:opacity .3s}
+.m-sB{z-index:2}
+.in.js:not(.b) .m-sB{opacity:0}
+.m-bar2 i{transform:scaleX(.8)}
+.in.js:not(.ok) .m-bar2 i{transform:scaleX(.7)}
+.m-btn{position:relative;height:54px;margin-top:6px}
+.m-btn>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font:600 16px var(--font-body);transition:opacity .15s}
+.m-ok{transition-delay:.15s}
+.in.js:not(.ok) .m-ok{transition-delay:0s}
+.in.js:not(.ok) .m-join{transition-delay:.15s}
+.m-join{background:var(--accent);color:var(--on-accent);opacity:0}
+.m-ok{border:1px solid var(--outline)}
+.m-ok .ico{color:var(--acct)}
+.in.js:not(.ok) .m-join{opacity:1}
+.in.js:not(.ok) .m-ok{opacity:0}
+.m-tap{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:var(--text);opacity:0;pointer-events:none}
+.in.js.tap .m-tap{animation:m-tap .6s cubic-bezier(.2,.7,.2,1)}
+@keyframes m-tap{from{opacity:.35;transform:scale(.3)}to{opacity:0;transform:scale(1.5)}}
+.m-ctop{gap:12px}
+.m-ct{font:800 22px/1 var(--font-display);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-chat{padding:22px 16px;display:grid;gap:18px}
+.m-msg{display:flex;gap:10px;align-items:flex-end;transition:opacity .4s cubic-bezier(.2,.7,.2,1),transform .4s cubic-bezier(.2,.7,.2,1)}
+.m-av{width:34px;height:34px;border-radius:50%;background:var(--surface2);display:flex;align-items:center;justify-content:center;font:400 11px var(--font-label);flex:none}
+.m-nm{font:400 11px/1 var(--font-label);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 6px 4px}
+.m-bub{background:var(--surface);border:1px solid var(--rule);padding:10px 14px;border-radius:16px 16px 16px 4px;max-width:270px}
+.m-msg.me{justify-content:flex-end}
+.me .m-bub{background:var(--accent);border-color:var(--accent);color:var(--on-accent);border-radius:16px 16px 4px 16px}
+.m-re{display:inline-flex;align-items:center;gap:6px;margin:-6px 0 0 10px;padding:3px 10px;border-radius:12px;background:var(--surface2);border:1px solid var(--rule);font:600 13px/1.3 var(--font-body);position:relative;transition:opacity .3s,transform .35s cubic-bezier(.3,1.6,.5,1)}
+.m-re .ico{width:15px;height:15px;color:var(--acct)}
+.m-inp{position:absolute;left:12px;right:12px;bottom:14px;height:46px;border:1px solid var(--outline);border-radius:23px;display:flex;align-items:center;padding:0 18px;color:var(--muted);font-size:14px}
+.in.js:not(.m2) .g2,.in.js:not(.m3) .g3{opacity:0;transform:translateY(14px)}
+.in.js:not(.re) .m-re{opacity:0;transform:scale(.4)}
+/* Competition: tabs and rankings */
+.m-tabs{display:flex;gap:16px;padding:14px 20px 0;border-bottom:1px solid var(--rule);font-weight:500;color:var(--muted);white-space:nowrap}
+.m-tabs span{padding:10px 0 12px;position:relative}
+.m-tabs span::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);opacity:0;transition:opacity .3s}
+.m-tabs .t4,.m-tabs .on{color:var(--acct)}
+.m-tabs .t4::after,.m-tabs .on::after{opacity:1}
+.in.js .m-tabs .t4{color:var(--muted)}
+.in.js .m-tabs .t4::after{opacity:0}
+.in.js.tp .t1,.in.js.ts .t2,.in.js.tm .t3,.in.js.ta .m-tabs .t4{color:var(--acct)}
+.in.js.tp .t1::after,.in.js.ts .t2::after,.in.js.tm .t3::after,.in.js.ta .m-tabs .t4::after{opacity:1}
+.m-lists{position:relative}
+.m-rk{position:absolute;left:20px;top:4px}
+.m-rk li,.m-l li{height:56px;display:flex;align-items:center}
+.m-rk li{font:800 22px var(--font-display)}
+.m-l{position:absolute;left:54px;right:20px;top:4px;transition:opacity .3s}
+.m-l li{justify-content:space-between;gap:8px;border-bottom:1px solid var(--rule);background:var(--bg);transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.m-l li>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-l em{font:700 10px var(--font-label);font-style:normal;text-transform:uppercase;color:var(--acct);margin-left:6px}
+.m-l b{font:800 24px var(--font-display);white-space:nowrap}
+.m-l small{font:400 11px var(--font-label);color:var(--muted);margin-left:5px}
+.m-l .r4{background:var(--surface2)}
+/* the lists are stacked in order, the newest on top: a tab fades in over the previous one */
+/* one list at a time: the incoming one fades in on top, the outgoing one stays
+   opaque under it for the 300 ms, then hides (never an empty or a third screen) */
+.in.js .m-l{opacity:0;z-index:0;transition:opacity 0s .3s}
+.in.js.tp .l1,.in.js.ts .l2,.in.js.tm .l3,.in.js.ta .l4{opacity:1;z-index:1;transition:opacity .3s}
+.in.js:not(.up) .r4{transform:translateY(56px)}
+.in.js:not(.up) .r5{transform:translateY(-56px)}
+/* Fun: a prediction, the win, the last 5 */
+.m-mc{border:1px solid var(--rule);background:var(--surface);padding:16px;border-radius:12px}
+.m-mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.m-mh b{font:600 17px var(--font-body);white-space:nowrap}
+.m-mh span{font:400 11px var(--font-label);text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.m-sub{font-size:13px;color:var(--muted);margin:6px 0 12px}
+.m-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.m-odds>span{position:relative;border:1px solid var(--outline);border-radius:8px;padding:8px 0;text-align:center;display:grid;gap:2px}
+.m-odds small{font-size:13px;position:relative}
+.m-odds b{font:800 24px/1 var(--font-display);position:relative}
+.m-odds .o1{color:var(--on-accent)}
+.m-odds .o1::before{content:"";position:absolute;inset:-1px;border-radius:8px;background:var(--accent);transition:opacity .3s}
+.in.js:not(.pick) .o1{color:var(--text)}
+.in.js:not(.pick) .o1::before{opacity:0}
+.m-res{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--rule);transition:opacity .4s,transform .4s cubic-bezier(.2,.7,.2,1)}
+.m-res span{font:600 16px var(--font-body);white-space:nowrap}
+.m-res b{font:700 12px var(--font-label);letter-spacing:.06em;text-transform:uppercase;color:var(--acct);white-space:nowrap}
+.in.js:not(.won) .m-res{opacity:0;transform:translateY(8px)}
+.m-l5{margin-top:22px}
+.m-dots{display:flex;gap:10px;margin-top:10px}
+.m-dots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--acct);position:relative}
+.m-dots i::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent);transition:opacity .3s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.m-dots .x::after{display:none}
+.in.js:not(.d1) .d1::after,.in.js:not(.d2) .d2::after,.in.js:not(.d4) .d4::after,.in.js:not(.d5) .d5::after{opacity:0;transform:scale(.3)}
+/* then the Leaderboard tab: the orange line slides from Matches to Leaderboard in
+   300 ms (live.js measures both labels) and the bettors' ranking replaces the
+   match (the match out in 150 ms, the ranking in from 120 ms for 200 ms). Without the script (final state) the Leaderboard tab is shown. */
+.m-tabs2{position:relative}
+.m-tabs2 .f2{color:var(--acct)}
+.m-tabs2 .f2::after{opacity:1}
+.m-ul{display:none}
+.m-fp{position:relative}
+.fm{visibility:hidden}
+.fl{position:absolute;left:0;right:0;top:0}
+.fl .m-l b{font-variant-numeric:tabular-nums}
+.fl .me{background:var(--surface2)}
+.in.js .m-tabs2 span{transition:color .3s}
+.in.js .m-tabs2 span::after{display:none}
+.in.js .m-tabs2 .f2,.in.js.lb .m-tabs2 .f1{color:var(--muted)}
+.in.js:not(.lb) .m-tabs2 .f1,.in.js.lb .m-tabs2 .f2{color:var(--acct)}
+.in.js .m-ul{display:block;position:absolute;left:0;bottom:-1px;height:2px;width:var(--w1);background:var(--accent);transform:translateX(var(--x1));transition:transform .3s cubic-bezier(.2,.7,.2,1),width .3s cubic-bezier(.2,.7,.2,1)}
+.in.js.lb .m-ul{width:var(--w2);transform:translateX(var(--x2))}
+.in.js .fm{visibility:visible;transition:opacity .2s linear .12s}
+.in.js.lb .fm{transition:opacity .15s linear}
+.in.js .fl .m-l{opacity:1;transition:none}
+.in.js .fl{transition:opacity .15s linear}
+.in.js.lb .fl{transition:opacity .2s linear .12s}
+.in.js:not(.lb) .fl,.in.js.lb .fm{opacity:0}
+/* End: the group's matches, the next one and the last four with the score and
+   the player's result (filled: won) */
+.m-bar3 i{transform:scaleX(.8)}
+.m-lt{margin-top:4px}
+.m-pm{list-style:none;padding:0;margin-top:6px;border-top:1px solid var(--rule)}
+.m-pm li{display:flex;align-items:center;gap:14px;height:54px;border-bottom:1px solid var(--rule)}
+.m-pm span{font:400 11px/1 var(--font-label);letter-spacing:.08em;color:var(--muted);min-width:44px;font-variant-numeric:tabular-nums}
+.m-pm b{flex:1;font:600 16px var(--font-body);white-space:nowrap}
+.m-pm i{width:20px;height:20px;border-radius:50%;border:2px solid var(--acct);position:relative;flex:none}
+.m-pm i.w::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
+.in.js .m-pm li{transition:opacity .4s calc(var(--i)*60ms),transform .4s cubic-bezier(.2,.7,.2,1) calc(var(--i)*60ms)}
+.in.js:not(.go) .m-pm li{opacity:0;transform:translateY(16px)}
+
+.story-ph{display:none}
+.story-txt{display:contents}
+/* Desktop story (width >= 1024, height >= 700): one sticky scene for the texts on
+   the left, one sticky phone on the right, both in the 100vh - 113px zone between
+   the header and the fixed footer, and centered in it. The five chapters (hero,
+   Simplicity, Competition, Fun, the final call to action) are stacked in the same
+   place in the text scene and do not move; the scroll runs an invisible track
+   (100vh for the hero and the end, 70vh per card, 2 x 70vh for Fun's one card:
+   its match, then its Leaderboard) and live.js switches the active chapter and
+   card. Texts change in place at the phone screen's pace: the old one out in
+   150 ms, the new one in from 120 ms for 200 ms, no translation. The page ends
+   on the call to action, the phone still facing the centered text. CSS only for
+   the layout: it is final from the first paint (no shift). Below that, the plain
+   layout with a phone per section. */
+@media screen and (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled){
+  .story{--z:calc(100vh - 113px);--ph:clamp(480px,calc(100vh - 185px),700px);--tr:calc(790vh - 113px);position:relative;display:grid;grid-template-columns:calc(55% - 28px) 1fr;max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter)}
+  /* the invisible track gives the story its scroll length: one zone + every chapter's track */
+  .story::before{content:"";grid-column:1;grid-row:1;height:var(--tr);pointer-events:none}
+  .story-txt{display:block;grid-column:1;grid-row:1;align-self:start;position:sticky;top:65px;height:var(--z)}
+  .story-txt>section{position:absolute;inset:0;width:auto;padding:0;border:0;display:flex;flex-direction:column;justify-content:center}
+  .story-txt>section>.container{display:flex;flex-direction:column;justify-content:center;max-width:none;padding:0}
+  .story .cta-end .h2.big{font-size:min(92px,6.6vw);line-height:.88;max-width:none}
+  .story .cta-end .container>div:first-child{display:flex;flex-direction:column;gap:24px;align-items:flex-start}
+  /* before live.js runs, only the hero shows */
+  .story-txt>section{opacity:0}
+  .story-txt>.hero{opacity:1}
+  .js .story-txt>section{opacity:0;pointer-events:none;transition:opacity .15s ease-out}
+  .js .story-txt>section.on{opacity:1;pointer-events:auto;transition:opacity .2s ease-out .12s}
+  .story .phones{display:none}
+  .story-ph{display:block;position:absolute;top:0;right:var(--gutter);bottom:0;pointer-events:none;width:calc((100% - 2*var(--gutter))*.45)}
+  .phz{position:sticky;top:65px;height:var(--z);display:flex;align-items:center;justify-content:center}
+  .story-ph .phone{width:auto}
+  .stage{--k:tan(atan2(calc(var(--ph) - 36px),640px));position:relative;height:calc(var(--ph) - 36px);aspect-ratio:390/640;overflow:hidden;border-radius:22px;border:1px solid var(--rule);background:var(--bg)}
+  /* screens change at the texts' pace: the old one out in 150 ms, the new one in from 120 ms for 200 ms */
+  .stage .scr{position:absolute;inset:0;width:auto;height:auto;border:0;border-radius:0;opacity:0;z-index:0;transition:opacity .15s ease-out}
+  .stage .scr.on{opacity:1;z-index:1;transition:opacity .2s ease-out .12s}
+  .stage .scr .in{height:640px}
+  .nar .shotcard{display:none}
+  .nar .item{position:relative}
+  .nar .item>*{transition:opacity .3s}
+  .nar[data-a] .item:not(.on)>*{opacity:.5}
+  .nar .item::before{content:"";position:absolute;left:-16px;top:0;bottom:0;width:3px;background:#e8743b;transform:scaleY(0);transform-origin:50% 0;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+  .nar .item.on::before{transform:none}
+}
+@media screen and (min-width:1024px) and (min-height:700px) and (prefers-reduced-motion:no-preference) and (scripting:enabled) and (min-width:1600px){:root{--maxw:1344px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* Mobile, fallback, reduced motion and no JS: normal flow, every section visible.
+   The Fun section has no bottom border before the final call to action. */
+.story [aria-labelledby="fun-title"]{border-bottom:0}
