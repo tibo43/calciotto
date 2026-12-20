@@ -374,6 +374,8 @@ async function stubApi(page, overrides = {}) {
     }
     return json(route, { locale: savedLocale });
   });
+  // A group feature: only a group whose features list elo-curve calls it.
+  await page.route(`${API}/groups/*/elo/me`, (route) => json(route, overrides.eloHistory ?? data.eloHistory));
   await page.route(`${API}/matches/*/positions`, (route) => {
     if (route.request().method() !== 'GET') {
       unstubbed.push(`${route.request().method()} ${route.request().url()}`);

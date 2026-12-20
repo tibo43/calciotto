@@ -159,6 +159,7 @@ var messageCodes = map[string]string{
 	"could not save your language":                        "language_save_failed",
 	"authenticated player does not belong to any group":   "not_in_any_group",
 	"the push service refused the test":                   "push_test_failed",
+	"this feature is not available for this group":        "group_feature_not_enabled",
 }
 
 // errorBody is the JSON body of an error response for a service error.

@@ -697,7 +697,16 @@
       "roleError": "Impossibile cambiare il ruolo."
     },
     "createGroup": "Crea un gruppo",
-    "joinGroup": "Entra in un gruppo"
+    "joinGroup": "Entra in un gruppo",
+    "elo": {
+      "title": "Il tuo Elo",
+      "note": "Il tuo punteggio in questo gruppo, visibile solo a te. Tutti partono da {n}; sale quando la tua squadra vince e scende quando perde, e un risultato contro una squadra più forte conta di più.",
+      "matches": "{n} partita | {n} partite",
+      "lastChange": "{delta} nell’ultima partita",
+      "start": "Inizio {n}",
+      "empty": "Ancora nessun punteggio: gioca una partita in questo gruppo per averne uno.",
+      "chart": "Il tuo Elo dopo ogni partita, da {from} a {to}, dal {first} al {last}."
+    }
   },
   "chat": {
     "label": "@:glossary.agora",
@@ -897,7 +906,8 @@
     "push_not_configured": "Le notifiche non sono configurate.",
     "push_device_not_subscribed": "Questo dispositivo non è iscritto.",
     "push_subscription_gone": "L’iscrizione di questo dispositivo non è più valida.",
-    "push_test_failed": "Il servizio di notifiche ha rifiutato la prova."
+    "push_test_failed": "Il servizio di notifiche ha rifiutato la prova.",
+    "group_feature_not_enabled": "Questa funzione non è disponibile per questo gruppo."
   },
   "groupForm": {
     "name": "Nome del gruppo",

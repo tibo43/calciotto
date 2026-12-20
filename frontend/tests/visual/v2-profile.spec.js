@@ -85,6 +85,41 @@ test.describe('design v2 profile', () => {
     expectEverythingStubbed(unstubbed);
   });
 
+  // A group with the elo-curve feature: the player's own rating and curve.
+  for (const [name, options] of [['group, elo curve', {}], ['group, elo curve, dark', { theme: 'dark' }], ['group, elo curve @mobile', {}]]) {
+    test(name, async ({ page }) => {
+      const withElo = groupsWithDetails.map((group) => (group.id === data.GROUP_ID ? { ...group, features: ['elo-curve'] } : group));
+      const { unstubbed } = await openProfile(page, GROUP, { groups: withElo, ...options });
+      const card = page.locator('.elo-card');
+      await expect(card.getByRole('heading', { name: 'Your Elo' })).toBeVisible();
+      await expect(card.locator('.elo-rating')).toHaveText('1,547');
+      await expect(card.locator('.elo-last')).toHaveText('+18 last match');
+      await expect(card.getByRole('img')).toHaveAttribute('aria-label', /from 1500 to 1,547/);
+      const file = `v2-profile-group-elo${name.includes('dark') ? '-dark' : ''}${name.includes('@mobile') ? '-mobile' : ''}.png`;
+      await expect(page).toHaveScreenshot(file, { fullPage: true });
+      if (name.includes('@mobile')) await expectNoHorizontalOverflow(page);
+      expectEverythingStubbed(unstubbed);
+    });
+  }
+
+  test('group, elo curve before any match', async ({ page }) => {
+    const withElo = groupsWithDetails.map((group) => (group.id === data.GROUP_ID ? { ...group, features: ['elo-curve'] } : group));
+    const { unstubbed } = await openProfile(page, GROUP, { groups: withElo, eloHistory: { rating: 1500, games_played: 0, points: [] } });
+    await expect(page.locator('.elo-empty')).toHaveText('No rating yet: play a match in this group to get one.');
+    await expect(page.locator('.elo-chart')).toHaveCount(0);
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test('group without the feature asks for no Elo', async ({ page }) => {
+    let asked = false;
+    page.on('request', (request) => { if (request.url().includes('/elo/me')) asked = true; });
+    const { unstubbed } = await openProfile(page, GROUP, { groups: groupsWithDetails });
+    await expect(page.getByRole('link', { name: 'Group settings' })).toBeVisible();
+    await expect(page.locator('.elo-card')).toHaveCount(0);
+    expect(asked).toBe(false);
+    expectEverythingStubbed(unstubbed);
+  });
+
   test('profile, long name @mobile', async ({ page }) => {
     const long = JSON.parse(JSON.stringify(stats));
     long.Overall.Name = 'Maximilien Dumoulin-Castellanos';

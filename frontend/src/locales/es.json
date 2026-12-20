@@ -697,7 +697,16 @@
       "roleError": "No se pudo cambiar el rol."
     },
     "createGroup": "Crear un grupo",
-    "joinGroup": "Unirse a un grupo"
+    "joinGroup": "Unirse a un grupo",
+    "elo": {
+      "title": "Tu Elo",
+      "note": "Tu puntuación en este grupo, visible solo para ti. Todos empiezan en {n}; sube cuando tu equipo gana y baja cuando pierde, y un resultado contra un equipo más fuerte cuenta más.",
+      "matches": "{n} partido | {n} partidos",
+      "lastChange": "{delta} en el último partido",
+      "start": "Inicio {n}",
+      "empty": "Aún sin puntuación: juega un partido en este grupo para tener una.",
+      "chart": "Tu Elo tras cada partido, de {from} a {to}, del {first} al {last}."
+    }
   },
   "chat": {
     "label": "@:glossary.agora",
@@ -897,7 +906,8 @@
     "push_not_configured": "Las notificaciones no están configuradas.",
     "push_device_not_subscribed": "Este dispositivo no está suscrito.",
     "push_subscription_gone": "La suscripción de este dispositivo ya no es válida.",
-    "push_test_failed": "El servicio de notificaciones rechazó la prueba."
+    "push_test_failed": "El servicio de notificaciones rechazó la prueba.",
+    "group_feature_not_enabled": "Esta función no está disponible para este grupo."
   },
   "groupForm": {
     "name": "Nombre del grupo",

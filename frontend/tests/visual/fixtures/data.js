@@ -452,7 +452,21 @@ const chatMembers = Object.values(CHAT_AUTHORS).map(([id, name]) => ({ id, name,
 // 50 unread messages from others, for the « 50+ » badge.
 const chatMessagesFull = Array.from({ length: 50 }, (_, index) => chatMessage(200 + index, index % 2 ? 'marco' : 'pierre', 4, `09:${String(10 + Math.floor(index / 5)).padStart(2, '0')}`, `Message ${index + 1}`));
 
+// GET /groups/:id/elo/me: the signed-in player's own curve (elo-curve).
+const eloHistory = {
+  rating: 1547.3,
+  games_played: 8,
+  points: [
+    ['2026-07-05', 1530, 30], ['2026-07-12', 1512.4, -17.6], ['2026-07-19', 1538.9, 26.5],
+    ['2026-07-26', 1538.9, 0], ['2026-08-02', 1561.2, 22.3], ['2026-08-09', 1540.7, -20.5],
+    ['2026-08-23', 1529.8, -10.9], ['2026-08-30', 1547.3, 17.5],
+  ].map(([date, rating, delta], index) => ({
+    match_id: `eeeeeeee-0000-4000-8000-00000000000${index}`, date, rating, delta,
+  })),
+};
+
 module.exports = {
+  eloHistory,
   cities,
   chatMessages,
   chatMessagesRich,

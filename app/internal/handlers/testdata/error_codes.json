@@ -30,6 +30,7 @@
   "group_creation_failed": "unable to create the group",
   "group_description_too_long": "description must be at most 1000 characters",
   "group_details_save_failed": "could not save group details",
+  "group_feature_not_enabled": "this feature is not available for this group",
   "group_limit_reached": "you can create at most {max} groups",
   "group_link_invalid": "enter a valid HTTP or HTTPS address up to 2048 characters",
   "group_link_label_too_long": "link label must be at most 100 characters",

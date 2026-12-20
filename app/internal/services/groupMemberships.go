@@ -500,6 +500,20 @@ func (s *GroupMembershipService) GetGroupsWithRoleByPlayerID(playerID uuid.UUID)
 	if result.Error != nil {
 		return nil, result.Error
 	}
+	ids := make([]uuid.UUID, len(groups))
+	for i := range groups {
+		ids[i] = groups[i].ID
+	}
+	features, err := GroupFeaturesByGroup(s.DB, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range groups {
+		groups[i].Features = features[groups[i].ID]
+		if groups[i].Features == nil {
+			groups[i].Features = []string{}
+		}
+	}
 	return groups, nil
 }
 

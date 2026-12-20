@@ -272,3 +272,62 @@ func TestComputeEloStandings_SortOrder_RatingDescNameAsc(t *testing.T) {
 		t.Fatalf("rows = %+v, want alice (winner) ranked above bob", rows)
 	}
 }
+
+// TestComputeEloHistory_EndsOnTheStandingsRating: the curve comes from the
+// same replay as the standings, skips the matches the player missed, and is
+// empty (at the starting rating) for a player who never played.
+func TestComputeEloHistory_EndsOnTheStandingsRating(t *testing.T) {
+	a, b, c := uuid.New(), uuid.New(), uuid.New()
+	teamA, teamB := uuid.New(), uuid.New()
+	match := func(day int, home, away []uuid.UUID, homeScore, awayScore int) models.MatchWithDetails {
+		players := func(ids []uuid.UUID) []models.PlayerCustom {
+			out := make([]models.PlayerCustom, len(ids))
+			for i, id := range ids {
+				out[i] = models.PlayerCustom{ID: id, Name: id.String()}
+			}
+			return out
+		}
+		return models.MatchWithDetails{
+			ID:   uuid.New(),
+			Date: models.Date(time.Date(2025, time.October, day, 0, 0, 0, 0, time.UTC)),
+			Teams: []models.TeamWithPlayers{
+				{ID: teamA, Score: homeScore, Players: players(home)},
+				{ID: teamB, Score: awayScore, Players: players(away)},
+			},
+		}
+	}
+	matches := []models.MatchWithDetails{
+		match(19, []uuid.UUID{a}, []uuid.UUID{c}, 0, 3),
+		match(5, []uuid.UUID{a}, []uuid.UUID{b}, 2, 0),
+		match(12, []uuid.UUID{b}, []uuid.UUID{c}, 1, 1),
+	}
+
+	history := ComputeEloHistory(matches, a)
+	if history.GamesPlayed != 2 || len(history.Points) != 2 {
+		t.Fatalf("history = %+v, want the two matches a played", history)
+	}
+	if !history.Points[0].Date.Before(history.Points[1].Date) {
+		t.Errorf("points not in chronological order: %+v", history.Points)
+	}
+	var standing float64
+	for _, row := range ComputeEloStandings(matches) {
+		if row.PlayerID == a {
+			standing = row.Rating
+		}
+	}
+	if history.Rating != standing || history.Points[1].Rating != standing {
+		t.Errorf("history ends on %v / %v, standings say %v", history.Rating, history.Points[1].Rating, standing)
+	}
+	sum := EloStartingRating
+	for _, point := range history.Points {
+		sum += point.Delta
+	}
+	if math.Abs(sum-standing) > 1e-9 {
+		t.Errorf("deltas add up to %v, want %v", sum, standing)
+	}
+
+	none := ComputeEloHistory(matches, uuid.New())
+	if none.Rating != EloStartingRating || none.GamesPlayed != 0 || none.Points == nil {
+		t.Errorf("a player with no match: %+v", none)
+	}
+}

@@ -292,6 +292,9 @@ type GroupWithRole struct {
 	Group
 	Role       string `json:"role"`
 	IsFavorite bool   `json:"is_favorite"`
+	// Features lists the group's own features (GroupFeature rows), sorted
+	// and never null. Not a column: filled after the scan.
+	Features []string `json:"features" gorm:"-"`
 }
 
 // PlayerWithRole is a Player tagged with the role that player holds in the
@@ -499,4 +502,21 @@ const ChatReplyPreviewLength = 200
 type ChatReactionGroup struct {
 	Reaction  string      `json:"reaction"`
 	PlayerIDs []uuid.UUID `json:"player_ids"`
+}
+
+// EloHistory is one player's Elo rating in one group and its curve, the shape
+// GET /groups/:id/elo/me returns (the caller's own, never another player's).
+type EloHistory struct {
+	Rating      float64           `json:"rating"`
+	GamesPlayed int               `json:"games_played"`
+	Points      []EloHistoryPoint `json:"points"`
+}
+
+// EloHistoryPoint is the rating right after one match, and how much that
+// match moved it.
+type EloHistoryPoint struct {
+	MatchID uuid.UUID `json:"match_id"`
+	Date    Date      `json:"date"`
+	Rating  float64   `json:"rating"`
+	Delta   float64   `json:"delta"`
 }

@@ -687,6 +687,13 @@ export const getAgoranking = async (season, groupId) => {
   }
 };
 
+// The caller's own Elo in a group and its curve (the group's elo-curve
+// feature; 403 without it). Never another player's.
+export const getMyEloHistory = async (groupId) => {
+  const response = await api.get(`/groups/${groupId}/elo/me`);
+  return response.data;
+};
+
 export const getSeasons = async (groupId) => {
   try {
     const response = await api.get(`/standings/seasons${query({ group_id: groupId })}`);

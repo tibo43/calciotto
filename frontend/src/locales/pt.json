@@ -697,7 +697,16 @@
       "roleError": "Não foi possível mudar o papel."
     },
     "createGroup": "Criar um grupo",
-    "joinGroup": "Entrar em um grupo"
+    "joinGroup": "Entrar em um grupo",
+    "elo": {
+      "title": "Seu Elo",
+      "note": "Sua pontuação neste grupo, visível só para você. Todos começam em {n}; ela sobe quando seu time vence e cai quando perde, e um resultado contra um time mais forte conta mais.",
+      "matches": "{n} partida | {n} partidas",
+      "lastChange": "{delta} na última partida",
+      "start": "Início {n}",
+      "empty": "Ainda sem pontuação: jogue uma partida neste grupo para ter uma.",
+      "chart": "Seu Elo após cada partida, de {from} a {to}, de {first} a {last}."
+    }
   },
   "chat": {
     "label": "@:glossary.agora",
@@ -897,7 +906,8 @@
     "push_not_configured": "As notificações não estão configuradas.",
     "push_device_not_subscribed": "Este aparelho não está inscrito.",
     "push_subscription_gone": "A inscrição deste aparelho não é mais válida.",
-    "push_test_failed": "O serviço de notificações recusou o teste."
+    "push_test_failed": "O serviço de notificações recusou o teste.",
+    "group_feature_not_enabled": "Este recurso não está disponível para este grupo."
   },
   "groupForm": {
     "name": "Nome do grupo",

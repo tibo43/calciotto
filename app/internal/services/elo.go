@@ -148,6 +148,36 @@ func sortMatchesChronologically(matches []models.MatchWithDetails) []models.Matc
 // the match has already been computed, so it affects a player's next match,
 // never this one.
 func ComputeEloStandings(matches []models.MatchWithDetails) []models.EloStandingRow {
+	players := replayElo(matches, nil)
+
+	rows := make([]models.EloStandingRow, 0, len(players))
+	for id, st := range players {
+		rows = append(rows, models.EloStandingRow{
+			PlayerID:    id,
+			Name:        st.name,
+			Rating:      st.rating,
+			GamesPlayed: st.games,
+		})
+	}
+
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Rating != rows[j].Rating {
+			return rows[i].Rating > rows[j].Rating
+		}
+		return rows[i].Name < rows[j].Name
+	})
+	return rows
+}
+
+// eloMatchVisit is called by replayElo once per rated match, after every
+// participant's rating has moved: deltas holds each participant's change.
+type eloMatchVisit func(match models.MatchWithDetails, players map[uuid.UUID]*ratingState, deltas map[uuid.UUID]float64)
+
+// replayElo is the replay itself, shared by ComputeEloStandings (the final
+// ratings) and ComputeEloHistory (one player's rating after each match), so
+// the curve can never disagree with the standings. See ComputeEloStandings
+// for the rules.
+func replayElo(matches []models.MatchWithDetails, visit eloMatchVisit) map[uuid.UUID]*ratingState {
 	sorted := sortMatchesChronologically(matches)
 
 	players := make(map[uuid.UUID]*ratingState)
@@ -205,51 +235,61 @@ func ComputeEloStandings(matches []models.MatchWithDetails) []models.EloStanding
 		// Compute every participant's delta from pre-match state before
 		// applying any of them, so a team's update can never leak into the
 		// other team's own delta computation for the same match.
-		type playerDelta struct {
-			id    uuid.UUID
-			value float64
-		}
-		deltas := make([]playerDelta, 0, len(teamA.Players)+len(teamB.Players))
+		deltas := make(map[uuid.UUID]float64, len(teamA.Players)+len(teamB.Players))
 		for _, p := range teamA.Players {
-			k := eloKFactor(players[p.ID].games)
-			deltas = append(deltas, playerDelta{p.ID, k * (actualA - expectedA)})
+			deltas[p.ID] = eloKFactor(players[p.ID].games) * (actualA - expectedA)
 		}
 		for _, p := range teamB.Players {
-			k := eloKFactor(players[p.ID].games)
-			deltas = append(deltas, playerDelta{p.ID, k * (actualB - expectedB)})
+			deltas[p.ID] = eloKFactor(players[p.ID].games) * (actualB - expectedB)
 		}
 
-		for _, d := range deltas {
-			players[d.id].rating += d.value
+		for id, d := range deltas {
+			players[id].rating += d
 		}
 		// Only now, after every delta for this match has been both computed
 		// and applied, does each participant's games-played counter advance
 		// — so it affects their K-factor starting with their *next* match.
-		for _, p := range teamA.Players {
-			players[p.ID].games++
+		for id := range deltas {
+			players[id].games++
 		}
-		for _, p := range teamB.Players {
-			players[p.ID].games++
+		if visit != nil {
+			visit(match, players, deltas)
 		}
 	}
+	return players
+}
 
-	rows := make([]models.EloStandingRow, 0, len(players))
-	for id, st := range players {
-		rows = append(rows, models.EloStandingRow{
-			PlayerID:    id,
-			Name:        st.name,
-			Rating:      st.rating,
-			GamesPlayed: st.games,
+// ComputeEloHistory is one player's Elo after each match they played, oldest
+// first, from the same replay as ComputeEloStandings (so the last point is
+// that player's rating in the standings). Rating is the current rating
+// (EloStartingRating with no match) and GamesPlayed the number of points.
+func ComputeEloHistory(matches []models.MatchWithDetails, playerID uuid.UUID) models.EloHistory {
+	history := models.EloHistory{Rating: EloStartingRating, Points: []models.EloHistoryPoint{}}
+	replayElo(matches, func(match models.MatchWithDetails, players map[uuid.UUID]*ratingState, deltas map[uuid.UUID]float64) {
+		delta, played := deltas[playerID]
+		if !played {
+			return
+		}
+		history.Points = append(history.Points, models.EloHistoryPoint{
+			MatchID: match.ID,
+			Date:    match.Date,
+			Rating:  players[playerID].rating,
+			Delta:   delta,
 		})
-	}
-
-	sort.Slice(rows, func(i, j int) bool {
-		if rows[i].Rating != rows[j].Rating {
-			return rows[i].Rating > rows[j].Rating
-		}
-		return rows[i].Name < rows[j].Name
+		history.Rating = players[playerID].rating
 	})
-	return rows
+	history.GamesPlayed = len(history.Points)
+	return history
+}
+
+// GetEloHistory is GetEloStandings' replay (whole history, counted matches
+// only) for a single player: their own curve, never anyone else's.
+func (s *StandingsService) GetEloHistory(groupID, playerID uuid.UUID) (models.EloHistory, error) {
+	matches, err := s.MatchService.GetMatchesDetails(groupID, "")
+	if err != nil {
+		return models.EloHistory{}, err
+	}
+	return ComputeEloHistory(FilterCountedMatches(matches, time.Now()), playerID), nil
 }
 
 // GetEloStandings ranks a single group's players by their continuous Elo

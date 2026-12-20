@@ -703,7 +703,16 @@
       "roleError": "Could not change the role."
     },
     "createGroup": "Create a group",
-    "joinGroup": "Join a group"
+    "joinGroup": "Join a group",
+    "elo": {
+      "title": "Your Elo",
+      "note": "Your rating in this group, visible only to you. Everyone starts at {n}; it goes up when your team wins and down when it loses, and a result against a stronger team counts more.",
+      "matches": "{n} match | {n} matches",
+      "lastChange": "{delta} last match",
+      "start": "Start {n}",
+      "empty": "No rating yet: play a match in this group to get one.",
+      "chart": "Your Elo after each match, from {from} to {to}, {first} to {last}."
+    }
   },
   "chat": {
     "label": "@:glossary.agora",
@@ -903,7 +912,8 @@
     "push_not_configured": "Push notifications are not configured.",
     "push_device_not_subscribed": "This device is not subscribed.",
     "push_subscription_gone": "Push subscription is no longer valid.",
-    "push_test_failed": "The push service refused the test."
+    "push_test_failed": "The push service refused the test.",
+    "group_feature_not_enabled": "This feature is not available for this group."
   },
   "groupForm": {
     "name": "Group name",

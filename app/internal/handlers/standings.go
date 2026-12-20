@@ -6,6 +6,7 @@ import (
 	"app/internal/services"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 type StandingsHandler struct {
@@ -104,6 +105,29 @@ func (h *StandingsHandler) GetAgoranking(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, result)
+}
+
+// GetMyEloHistory returns the caller's own Elo rating in the group named in
+// the path and its curve (GET /groups/:id/elo/me, members of a group with the
+// elo-curve feature). The player is always the JWT's: nobody sees anyone
+// else's rating, so there is no /elo/:playerId.
+func (h *StandingsHandler) GetMyEloHistory(c *gin.Context) {
+	playerID, ok := playerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
+		return
+	}
+	groupID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, messageBody("invalid group id"))
+		return
+	}
+	history, err := h.Service.GetEloHistory(groupID, playerID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, errorBody(err))
+		return
+	}
+	c.JSON(http.StatusOK, history)
 }
 
 // GetPlayerProfile returns the authenticated caller's own stats across every
