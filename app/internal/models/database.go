@@ -127,6 +127,31 @@ const FeatureChat = "chat"
 // were hidden are simply redundant. To launch another feature, add it here.
 var LaunchedFeatures = []string{FeatureDesignV2, FeaturePWAInstall, FeaturePushNotifications, FeatureAgoranking, FeatureChat}
 
+// GroupFeature switches a feature on for a whole group: one row per
+// (group, feature), on for every member of the group. They are the group's
+// paid features to come; until billing exists, a row is added by hand:
+//
+//	INSERT INTO group_features (group_id, feature) VALUES ('<group uuid>', 'elo-curve');
+//
+// and removed with the matching DELETE. Same composite key and foreign key
+// reasoning as PlayerFeature: a hand-written INSERT needs no generated id,
+// and a mistyped group id fails instead of enabling the feature for nobody.
+type GroupFeature struct {
+	GroupID uuid.UUID `gorm:"type:uuid;primaryKey" json:"group_id"`
+	Feature string    `gorm:"type:text;primaryKey" json:"feature"`
+	Group   Group     `gorm:"foreignKey:GroupID" json:"-"`
+}
+
+// GroupFeatureEloCurve shows each member their own Elo rating and its curve
+// over the group's matches, on the group's profile page. Nobody sees anyone
+// else's rating.
+const GroupFeatureEloCurve = "elo-curve"
+
+// GroupFeatureTeamProposals offers admins three proposed line-ups on the
+// edit page (balanced, regulars together, a new mix) in place of the
+// random split.
+const GroupFeatureTeamProposals = "team-proposals"
+
 // PushSubscription is one device a player receives push notifications on,
 // as the browser's PushManager hands it over: the push service's endpoint
 // URL plus the two keys the payload is encrypted with. A player can have

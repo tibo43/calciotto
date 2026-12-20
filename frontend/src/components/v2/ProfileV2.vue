@@ -49,6 +49,7 @@
           </div>
         </div>
       </section>
+      <EloCurveV2 v-if="page === 'group' && groupHas('elo-curve')" :group-id="groupId" />
       <section v-if="page === 'home'" class="sec">
         <div class="sec-head"><h2>{{ $t('profile.groups') }}</h2></div>
         <p v-if="rows.length === 0" class="scope">{{ $t('profile.noGroup') }}</p>
@@ -299,6 +300,7 @@ import { getPushState, enablePush, disablePush, checkPushOnLoad, sendTestToThisD
 import { getInstallTracker, INSTALL_STATE, PWA_INSTALL_FEATURE } from '@/services/pwaInstall';
 import { buildGroupInviteShareText } from '@/services/shareMessages';
 import InvitationV2 from './InvitationV2.vue';
+import EloCurveV2 from './EloCurveV2.vue';
 import GroupDetailsForm from './GroupDetailsForm.vue';
 import GroupLocationForm from './GroupLocationForm.vue';
 import GearLink from './GearLink.vue';
@@ -346,7 +348,7 @@ function playerIdFromToken() {
 
 export default {
   name: 'ProfileV2',
-  components: { AppToast, DialogV2, GearLink, GroupDetailsForm, GroupDialogV2, GroupLocationForm, InvitationV2, LanguageSelectorV2, PasskeysV2 },
+  components: { AppToast, DialogV2, EloCurveV2, GearLink, GroupDetailsForm, GroupDialogV2, GroupLocationForm, InvitationV2, LanguageSelectorV2, PasskeysV2 },
   inject: {
     v2Context: { default: () => ({}) },
     openGuide: { default: () => {} },
@@ -550,6 +552,10 @@ export default {
     this.v2Context.confirming = false;
   },
   methods: {
+    // A feature switched on for the group on screen (GET /groups/me).
+    groupHas(feature) {
+      return Array.isArray(this.currentGroup?.features) && this.currentGroup.features.includes(feature);
+    },
     showText,
     onChildConfirming(open) {
       this.childConfirming = open;

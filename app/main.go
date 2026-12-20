@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"app/internal/handlers"
+	"app/internal/models"
 	"app/internal/services"
 
 	"app/pkg/database"
@@ -352,6 +353,10 @@ func main() {
 	r.GET("/standings/predictions", authRequired, requireGroupMember, standingsHandler.GetPredictionStandings)
 	r.GET("/standings/agoranking", authRequired, requireGroupMember, standingsHandler.GetAgoranking)
 	r.GET("/standings/seasons", authRequired, requireGroupMember, standingsHandler.GetSeasons)
+	// Group features (models.GroupFeature): on for a whole group, checked
+	// after the membership.
+	r.GET("/groups/:id/elo/me", authRequired, requireGroupMemberByPathID,
+		handlers.RequireGroupFeatureByPathParam(db, "id", models.GroupFeatureEloCurve), standingsHandler.GetMyEloHistory)
 
 	// Auth entry points are unauthenticated by necessity (a caller signing up,
 	// logging in or resetting a lost password has no token yet), which also
