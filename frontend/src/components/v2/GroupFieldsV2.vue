@@ -7,6 +7,11 @@
         @input="$emit('update:name', $event.target.value)">
       <p v-if="errorField === 'name'" class="field-error">{{ showText(error) }}</p>
     </div>
+    <div class="field">
+      <CityPickerV2 :id-prefix="idPrefix" :model-value="city" :invalid="errorField === 'city'"
+        @update:model-value="$emit('update:city', $event)" />
+      <p v-if="errorField === 'city'" class="field-error">{{ showText(error) }}</p>
+    </div>
     <fieldset class="field teams">
       <legend class="label">{{ $t('groupForm.teams') }}</legend>
       <div class="team-pair">
@@ -31,22 +36,26 @@
 
 <script>
 import { showText } from '@/i18n';
+import CityPickerV2 from './CityPickerV2.vue';
 import { MAX_GROUP_NAME_LENGTH, MAX_TEAM_NAME_LENGTH } from '@/services/v2Groups';
 
-// The fields of a group to create: its name and its two teams. Shared by the
+// The fields of a group to create: its name, its city (whose clock its
+// kick-off times are on) and its two teams. Shared by the
 // signup page ("Create a group") and NewGroupV2. The parent checks them
 // (buildNewGroup) and passes back the field a reason is about.
 export default {
   name: 'GroupFieldsV2',
+  components: { CityPickerV2 },
   props: {
     idPrefix: { type: String, default: 'group' },
     name: { type: String, default: '' },
     first: { type: String, default: '' },
     second: { type: String, default: '' },
+    city: { type: Object, default: null },
     errorField: { type: String, default: '' },
     error: { type: [Object, String], default: '' },
   },
-  emits: ['update:name', 'update:first', 'update:second'],
+  emits: ['update:name', 'update:first', 'update:second', 'update:city'],
   data() {
     return { maxGroup: MAX_GROUP_NAME_LENGTH, maxTeam: MAX_TEAM_NAME_LENGTH };
   },

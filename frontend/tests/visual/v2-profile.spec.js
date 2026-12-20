@@ -147,6 +147,22 @@ test.describe('design v2 profile', () => {
     expectEverythingStubbed(unstubbed);
   });
 
+  // The group's city: its search list, open over the page.
+  test('group settings, searching the city @mobile', async ({ page }) => {
+    const { unstubbed } = await openProfile(page, `${GROUP}/settings`, { groups: groupsWithDetails });
+    await expect(page.locator('#group-location-city')).toHaveValue('Milano');
+    await page.fill('#group-location-city', 'Nap');
+    const options = page.locator('#group-location-city-list [role="option"]');
+    await expect(options).toHaveCount(2);
+    await expect(options.first()).toContainText('Napoli');
+    await expect(options.first()).toContainText('Campania, Italy');
+    await expect(options.nth(1)).toContainText('Florida, United States');
+    await page.locator('#group-location-city-list').scrollIntoViewIfNeeded();
+    await expect(page).toHaveScreenshot('v2-profile-settings-city-search-mobile.png');
+    await expectNoHorizontalOverflow(page);
+    expectEverythingStubbed(unstubbed);
+  });
+
   test('account', async ({ page }) => {
     const { unstubbed } = await openProfile(page, '/profile/account');
     await expect(page.getByRole('heading', { name: 'Identity' })).toBeVisible();

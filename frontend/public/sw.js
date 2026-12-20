@@ -316,8 +316,21 @@ function fill(template, values) {
   return template.replace(/\{(\w+)\}/g, (_, key) => (values[key] == null ? '' : String(values[key])));
 }
 
-// Intl's own text for the language, in the phone's time zone.
-function formatKickoff(iso, language) {
+// The group's zone (its city's, payload timeZone), the clock the app shows
+// kick-offs on; the phone's own zone when the payload has none or the
+// browser does not know it.
+function zoneOption(timeZone) {
+  if (!timeZone) return {};
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone }).format(0);
+    return { timeZone };
+  } catch {
+    return {};
+  }
+}
+
+// Intl's own text for the language, on the group's clock.
+function formatKickoff(iso, language, timeZone) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleString(INTL_TAG[language], {
@@ -326,13 +339,14 @@ function formatKickoff(iso, language) {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
+    ...zoneOption(timeZone),
   });
 }
 
-function formatTime(iso, language) {
+function formatTime(iso, language, timeZone) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString(INTL_TAG[language], { hour: 'numeric', minute: '2-digit' });
+  return date.toLocaleTimeString(INTL_TAG[language], { hour: 'numeric', minute: '2-digit', ...zoneOption(timeZone) });
 }
 
 function formatScore(score) {
@@ -395,7 +409,7 @@ function formatPointsSentence(points, language, text) {
 // one.
 function buildNotification(data, language = DEFAULT_LANGUAGE) {
   const text = TEXT[language] || TEXT[DEFAULT_LANGUAGE];
-  const kickoff = data.kickoffAt ? formatKickoff(data.kickoffAt, language) : '';
+  const kickoff = data.kickoffAt ? formatKickoff(data.kickoffAt, language, data.timeZone) : '';
   const prefix = data.groupName ? `${data.groupName}${text.colon}` : '';
   switch (data.type) {
     case 'registration_open':
@@ -414,7 +428,7 @@ function buildNotification(data, language = DEFAULT_LANGUAGE) {
         body: fill(text.predictionsOpen.body, { prefix, kickoff }),
       };
     case 'kickoff_reminder': {
-      const time = formatTime(data.kickoffAt, language);
+      const time = formatTime(data.kickoffAt, language, data.timeZone);
       return {
         title: text.kickoffReminder.title,
         body: data.teamName

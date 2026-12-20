@@ -1,11 +1,12 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import GroupDialogV2 from '@/components/v2/GroupDialogV2.vue';
 import WelcomeV2 from '@/components/v2/WelcomeV2.vue';
+import CityPickerV2 from '@/components/v2/CityPickerV2.vue';
 import { groupDialogOf, withGroupDialog } from '@/services/v2Groups';
 import { createGroup, getInviteCode, joinGroup } from '@/services/api';
 import { clearMyGroupsCache, loadMyGroups, setActiveGroupId } from '@/services/activeGroup';
 
-vi.mock('@/services/api', () => ({ createGroup: vi.fn(), getInviteCode: vi.fn(), joinGroup: vi.fn() }));
+vi.mock('@/services/api', () => ({ createGroup: vi.fn(), getInviteCode: vi.fn(), joinGroup: vi.fn(), searchCities: vi.fn() }));
 vi.mock('@/services/activeGroup', () => ({ clearMyGroupsCache: vi.fn(), loadMyGroups: vi.fn(), setActiveGroupId: vi.fn() }));
 
 let assign;
@@ -173,6 +174,8 @@ describe('GroupDialogV2.vue, creating', () => {
     await wrapper.find('#new-group-name').setValue(name);
     await wrapper.find('#new-group-first').setValue(first);
     await wrapper.find('#new-group-second').setValue(second);
+    wrapper.findComponent(CityPickerV2).vm.pick({ id: 3451190, name: 'Rio de Janeiro', region: 'Rio de Janeiro', country_code: 'BR', time_zone: 'America/Sao_Paulo' });
+    await flushPromises();
   }
 
   it('creates the group, then shows its invite code to share', async () => {
@@ -183,7 +186,7 @@ describe('GroupDialogV2.vue, creating', () => {
     await fill(wrapper, { name: ' Thursday Five ' });
     await wrapper.find('form').trigger('submit');
     await flushPromises();
-    expect(createGroup).toHaveBeenCalledWith('Thursday Five', ['Reds', 'Blues']);
+    expect(createGroup).toHaveBeenCalledWith('Thursday Five', ['Reds', 'Blues'], { id: 3451190, name: 'Rio de Janeiro' });
     expect(setActiveGroupId).toHaveBeenCalledWith('g9');
     expect(clearMyGroupsCache).toHaveBeenCalled();
     expect(wrapper.find('.dialog-v2-title').text()).toBe('Your group is ready');

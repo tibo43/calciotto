@@ -149,7 +149,11 @@ type PushMessage struct {
 	Tag       string     `json:"tag"`
 	GroupName string     `json:"groupName,omitempty"`
 	KickoffAt *time.Time `json:"kickoffAt,omitempty"`
-	TeamName  string     `json:"teamName,omitempty"`
+	// TimeZone is the group's zone (its city's), set by send on a message
+	// with a kick-off: the service worker writes the time in it, the same
+	// clock the app shows, whatever zone the phone is in.
+	TimeZone string `json:"timeZone,omitempty"`
+	TeamName string `json:"teamName,omitempty"`
 	// PlayerName is who joined the group (member_joined), wrote the message
 	// (chat_message, chat_mention) or reacted (chat_reaction).
 	PlayerName string `json:"playerName,omitempty"`
@@ -344,9 +348,19 @@ func (s *NotificationService) send(groupID uuid.UUID, messages map[uuid.UUID]Pus
 		return
 	}
 	locales := s.chosenLocales(playerIDs)
+	timeZone := ""
+	for _, message := range messages {
+		if message.KickoffAt != nil {
+			timeZone = s.groupTimeZone(groupID)
+			break
+		}
+	}
 	for _, sub := range subs {
 		message := messages[sub.PlayerID]
 		message.Locale = locales[sub.PlayerID]
+		if message.KickoffAt != nil {
+			message.TimeZone = timeZone
+		}
 		if optedOut[sub.PlayerID][message.Type] {
 			log.Printf("[push] %s skipped for player %s subscription %s: turned off", message.Type, sub.PlayerID, sub.ID)
 			continue
@@ -451,6 +465,16 @@ func (s *NotificationService) groupName(groupID uuid.UUID) string {
 		return ""
 	}
 	return group.Name
+}
+
+// groupTimeZone is the zone the group's kick-off times are written in; ""
+// when it cannot be read, and the phone's own zone is then used.
+func (s *NotificationService) groupTimeZone(groupID uuid.UUID) string {
+	var group models.Group
+	if err := s.DB.Select("time_zone").First(&group, "id = ?", groupID).Error; err != nil {
+		return ""
+	}
+	return group.TimeZone
 }
 
 // MemberJoined implements MemberJoinedNotifier.

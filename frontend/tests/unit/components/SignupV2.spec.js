@@ -1,9 +1,12 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import AppToast from '@/components/AppToast.vue';
 import SignupV2 from '@/components/v2/SignupV2.vue';
+import CityPickerV2 from '@/components/v2/CityPickerV2.vue';
 import { signup, setToken } from '@/services/api';
 
-vi.mock('@/services/api', () => ({ signup: vi.fn(), setToken: vi.fn() }));
+vi.mock('@/services/api', () => ({ signup: vi.fn(), setToken: vi.fn(), searchCities: vi.fn() }));
+
+const ROME = { id: 3169070, name: 'Roma', region: 'Lazio', country_code: 'IT', time_zone: 'Europe/Rome' };
 
 function mountSignup(query = {}) {
   const push = vi.fn();
@@ -38,6 +41,8 @@ async function fillGroup(wrapper, { name = 'Thursday Five', first = 'Reds', seco
   await wrapper.find('#signup-group-name').setValue(name);
   await wrapper.find('#signup-group-first').setValue(first);
   await wrapper.find('#signup-group-second').setValue(second);
+  wrapper.findComponent(CityPickerV2).vm.pick(ROME);
+  await flushPromises();
 }
 
 async function submit(wrapper) {
@@ -146,7 +151,7 @@ describe('SignupV2.vue', () => {
     await submit(wrapper);
     expect(signup).toHaveBeenCalledWith({
       name: 'Damien Rossi', email: 'damien@calciotto.test', password: 'password',
-      group: { name: 'Thursday Five', teams: ['Reds', 'Blues'] },
+      group: { name: 'Thursday Five', teams: ['Reds', 'Blues'], city: { id: 3169070, name: 'Roma' } },
     });
   });
 

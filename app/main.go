@@ -201,6 +201,11 @@ func main() {
 	r.GET("/groups/me", authRequired, groupHandler.GetMyGroups)
 	r.GET("/groups/:id", authRequired, requireGroupMemberByPathID, groupHandler.GetGroupByID)
 	r.PUT("/groups/:id/details", authRequired, requireGroupAdminByPathID, groupHandler.UpdateGroupDetails)
+	r.PUT("/groups/:id/location", authRequired, requireGroupAdminByPathID, groupHandler.UpdateGroupLocation)
+	// The cities a group picks from. Open without a session (the signup form
+	// creates a group before the account exists); it reads no database, so a
+	// per-IP limit is enough.
+	r.GET("/cities", handlers.RateLimit(rate.Every(200*time.Millisecond), 20), handlers.SearchCities)
 	r.GET("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.GetInviteCode)
 	r.POST("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.ChangeInvitation)
 	r.DELETE("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.ChangeInvitation)

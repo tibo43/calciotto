@@ -178,6 +178,12 @@
       "save": "Enregistrer les infos",
       "saved": "Infos du groupe enregistrées.",
       "saveError": "Impossible d’enregistrer les infos du groupe."
+    },
+    "location": {
+      "title": "Ville",
+      "note": "Les heures des matchs sont saisies et affichées à l’heure de cette ville, où que soient les joueurs.",
+      "saved": "Ville enregistrée.",
+      "saveError": "Impossible d’enregistrer la ville."
     }
   },
   "auth": {
@@ -263,6 +269,7 @@
     "kickoff": "Coup d’envoi",
     "day": "Jour",
     "time": "Heure",
+    "clockHint": "Heure de {city}.",
     "signups": "Inscriptions",
     "opensOn": "Ouverture le",
     "opensHint": "Tout de suite par défaut. Avant le coup d’envoi.",
@@ -808,6 +815,8 @@
     "group_description_too_long": "La description ne peut pas dépasser 1 000 caractères.",
     "group_details_save_failed": "Impossible d’enregistrer les infos du groupe.",
     "group_link_invalid": "Saisis une adresse HTTP ou HTTPS valide de 2 048 caractères maximum.",
+    "group_city_required": "Choisis la ville du groupe.",
+    "group_city_not_found": "Cette ville n’est pas dans la liste.",
     "group_link_label_too_long": "Le nom du lien ne peut pas dépasser 100 caractères.",
     "group_not_found": "Groupe introuvable.",
     "group_positions_load_failed": "Impossible de charger les postes.",
@@ -893,6 +902,11 @@
   "groupForm": {
     "name": "Nom du groupe",
     "namePlaceholder": "Foot du jeudi",
+    "city": "Ville",
+    "cityPlaceholder": "Rome",
+    "cityNoResult": "Aucune ville trouvée. Essaie une ville proche.",
+    "cityZone": "Fuseau horaire : {zone}",
+    "cityCredit": "Liste des villes : {source}",
     "teams": "Équipes",
     "firstTeam": "Première équipe",
     "secondTeam": "Deuxième équipe",

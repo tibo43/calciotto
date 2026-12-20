@@ -56,6 +56,8 @@ var sentinelCodes = []errorCode{
 	{services.ErrGroupDescriptionTooLong, "group_description_too_long"},
 	{services.ErrGroupWebsiteLabelTooLong, "group_link_label_too_long"},
 	{services.ErrInvalidGroupWebsite, "group_link_invalid"},
+	{services.ErrGroupCityRequired, "group_city_required"},
+	{services.ErrGroupCityNotFound, "group_city_not_found"},
 	{services.ErrLastMember, "last_member"},
 	{services.ErrCannotRemoveSelf, "cannot_remove_self"},
 	{services.ErrInvalidRole, "invalid_role"},

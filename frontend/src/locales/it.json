@@ -178,6 +178,12 @@
       "save": "Salva dettagli",
       "saved": "Dettagli del gruppo salvati.",
       "saveError": "Impossibile salvare i dettagli del gruppo."
+    },
+    "location": {
+      "title": "Città",
+      "note": "Gli orari delle partite si inseriscono e si mostrano con l’ora di questa città, ovunque siano i giocatori.",
+      "saved": "Città salvata.",
+      "saveError": "Impossibile salvare la città."
     }
   },
   "auth": {
@@ -263,6 +269,7 @@
     "kickoff": "Calcio d’inizio",
     "day": "Giorno",
     "time": "Ora",
+    "clockHint": "Ora di {city}.",
     "signups": "Iscrizioni",
     "opensOn": "Aprono il",
     "opensHint": "Subito, di default. Prima del calcio d’inizio.",
@@ -808,6 +815,8 @@
     "group_description_too_long": "La descrizione può contenere al massimo 1.000 caratteri.",
     "group_details_save_failed": "Impossibile salvare i dettagli del gruppo.",
     "group_link_invalid": "Inserisci un indirizzo HTTP o HTTPS valido, di al massimo 2.048 caratteri.",
+    "group_city_required": "Scegli la città del gruppo.",
+    "group_city_not_found": "Questa città non è nell’elenco.",
     "group_link_label_too_long": "Il nome del link può contenere al massimo 100 caratteri.",
     "group_not_found": "Gruppo non trovato.",
     "group_positions_load_failed": "Impossibile caricare i ruoli.",
@@ -893,6 +902,11 @@
   "groupForm": {
     "name": "Nome del gruppo",
     "namePlaceholder": "Calcetto del giovedì",
+    "city": "Città",
+    "cityPlaceholder": "Roma",
+    "cityNoResult": "Nessuna città trovata. Prova una città vicina.",
+    "cityZone": "Fuso orario: {zone}",
+    "cityCredit": "Elenco delle città: {source}",
     "teams": "Squadre",
     "firstTeam": "Prima squadra",
     "secondTeam": "Seconda squadra",

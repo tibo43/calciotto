@@ -235,6 +235,10 @@ func (s *AuthService) RequestSignup(spec SignupSpec, frontendOrigin, acceptLangu
 		pending.GroupName = spec.NewGroup.Name
 		pending.FirstTeam = spec.NewGroup.Teams[0].Name
 		pending.SecondTeam = spec.NewGroup.Teams[1].Name
+		if spec.NewGroup.City != nil {
+			pending.CityID = spec.NewGroup.City.ID
+			pending.CityName = spec.NewGroup.City.Name
+		}
 	}
 	if err := s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("expires_at <= ?", time.Now()).Delete(&models.PendingSignup{}).Error; err != nil {
@@ -280,6 +284,9 @@ func (s *AuthService) CompleteSignup(token string) (SignupResult, error) {
 	spec := SignupSpec{Name: pending.Name, Email: pending.Email, InviteCode: pending.InviteCode}
 	if pending.GroupName != "" {
 		spec.NewGroup = &NewGroupSpec{Name: pending.GroupName, Teams: [2]TeamSpec{{Name: pending.FirstTeam}, {Name: pending.SecondTeam}}}
+		if pending.CityID != 0 {
+			spec.NewGroup.City = &CityChoice{ID: pending.CityID, Name: pending.CityName}
+		}
 	}
 
 	var result SignupResult

@@ -178,6 +178,12 @@
       "save": "Save details",
       "saved": "Group details saved.",
       "saveError": "Could not save group details."
+    },
+    "location": {
+      "title": "City",
+      "note": "Kick-off times are typed and shown on this city’s clock, wherever the players are.",
+      "saved": "City saved.",
+      "saveError": "Could not save the city."
     }
   },
   "auth": {
@@ -263,6 +269,7 @@
     "kickoff": "Kick-off",
     "day": "Day",
     "time": "Time",
+    "clockHint": "Times are in {city} time.",
     "signups": "Sign-ups",
     "opensOn": "Open on",
     "opensHint": "Right away by default. Must be before kick-off.",
@@ -814,6 +821,8 @@
     "group_description_too_long": "Description must be at most 1000 characters.",
     "group_details_save_failed": "Could not save group details.",
     "group_link_invalid": "Enter a valid HTTP or HTTPS address up to 2048 characters.",
+    "group_city_required": "Choose the group's city.",
+    "group_city_not_found": "This city is not in the list.",
     "group_link_label_too_long": "Link label must be at most 100 characters.",
     "group_not_found": "Group not found.",
     "group_positions_load_failed": "Could not load positions.",
@@ -899,6 +908,11 @@
   "groupForm": {
     "name": "Group name",
     "namePlaceholder": "Thursday Football",
+    "city": "City",
+    "cityPlaceholder": "Rome",
+    "cityNoResult": "No city found. Try a nearby one.",
+    "cityZone": "Time zone: {zone}",
+    "cityCredit": "City list: {source}",
     "teams": "Teams",
     "firstTeam": "First team",
     "secondTeam": "Second team",

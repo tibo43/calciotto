@@ -8,7 +8,11 @@ import {
   formatCalendarDay,
   formatCalendarDayLong,
   formatCalendarDayShort,
-  seasonOf
+  seasonOf,
+  setGroupTimeZone,
+  getGroupTimeZone,
+  groupWallClock,
+  sameClockAsGroup,
 } from '@/services/datetime';
 
 // The machine's own zone must never decide whether these pass — a test that
@@ -276,5 +280,58 @@ describe('seasonOf', () => {
   it('an earlier month belongs to the season that started the previous year', () => {
     expect(seasonOf(new Date(2027, 0, 1))).toBe('2026-2027'); // Jan 1
     expect(seasonOf(new Date(2027, 7, 31))).toBe('2026-2027'); // Aug 31 — the last day of the season
+  });
+});
+
+// The incident this exists for: an admin in Rio scheduled a Roman 19:45
+// kick-off, the phone stamped Rio's offset, and every player in Rome read 23:45.
+describe("the group's clock", () => {
+  afterEach(() => setGroupTimeZone(''));
+
+  it("stamps a typed time with the group's offset, whatever the phone's", () => {
+    setGroupTimeZone('Europe/Rome');
+    withOffset(180, () => {
+      // Winter: Rome is +01:00.
+      expect(toLocalRFC3339('2026-12-17', '19:45')).toBe('2026-12-17T19:45:00+01:00');
+      expect(dateTimeLocalToRFC3339('2026-12-16T11:00')).toBe('2026-12-16T11:00:00+01:00');
+      // Summer: +02:00, the offset in force that day.
+      expect(toLocalRFC3339('2026-07-02', '21:00')).toBe('2026-07-02T21:00:00+02:00');
+    });
+    setGroupTimeZone('America/Sao_Paulo');
+    expect(toLocalRFC3339('2026-12-17', '19:45')).toBe('2026-12-17T19:45:00-03:00');
+    setGroupTimeZone('Asia/Kolkata');
+    expect(toLocalRFC3339('2026-12-17', '19:45')).toBe('2026-12-17T19:45:00+05:30');
+  });
+
+  it('takes the offset of the day the clocks change', () => {
+    setGroupTimeZone('Europe/Rome');
+    // 29 March 2026, clocks go forward at 02:00: the evening is +02:00.
+    expect(toLocalRFC3339('2026-03-29', '20:00')).toBe('2026-03-29T20:00:00+02:00');
+    expect(toLocalRFC3339('2026-03-29', '01:30')).toBe('2026-03-29T01:30:00+01:00');
+    // 25 October 2026, clocks go back at 03:00: the evening is +01:00.
+    expect(toLocalRFC3339('2026-10-25', '20:00')).toBe('2026-10-25T20:00:00+01:00');
+  });
+
+  it("reads an instant on the group's clock", () => {
+    setGroupTimeZone('Europe/Rome');
+    const wall = groupWallClock('2026-12-17T22:45:00Z');
+    expect([wall.getFullYear(), wall.getMonth(), wall.getDate(), wall.getHours(), wall.getMinutes()]).toEqual([2026, 11, 17, 23, 45]);
+    const rio = groupWallClock('2026-12-17T18:45:00Z');
+    setGroupTimeZone('America/Sao_Paulo');
+    const inRio = groupWallClock('2026-12-17T18:45:00Z');
+    expect(rio.getHours()).toBe(19);
+    expect(inRio.getHours()).toBe(15);
+    expect(formatDateTimeShort('2026-12-17T22:45:00Z')).toBe('Dec 17, 2026, 7:45 PM');
+  });
+
+  it("falls back to the phone's zone without a usable group zone", () => {
+    setGroupTimeZone('Mars/Olympus');
+    expect(getGroupTimeZone()).toBe('');
+    const at = new Date('2026-12-17T18:45:00Z');
+    expect(groupWallClock(at).getTime()).toBe(at.getTime());
+    expect(sameClockAsGroup()).toBe(true);
+    withOffset(-60, () => {
+      expect(toLocalRFC3339('2026-12-17', '19:45')).toBe('2026-12-17T19:45:00+01:00');
+    });
   });
 });

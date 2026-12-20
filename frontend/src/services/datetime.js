@@ -1,10 +1,11 @@
 import { formatDate } from '@/services/intl';
 
-// Local-offset RFC3339 formatting for the scheduling fields of POST /matches.
+// RFC3339 formatting for the scheduling fields of POST /matches.
 //
 // The backend derives a scheduled match's calendar day (and therefore its
 // season) from `scheduled_at` **in the offset the client sent**, so the string
-// has to carry the browser's own UTC offset.
+// has to carry the UTC offset of the zone the time was typed in: the group's
+// (see "The group's zone" below), else the browser's.
 //
 // This is why nothing here goes through `Date.prototype.toISOString()`: that
 // always returns UTC with a `Z` suffix, which silently moves a late-evening
@@ -28,17 +29,92 @@ export const formatUTCOffset = (offsetMinutes) => {
   return `${sign}${hours}:${minutes}`;
 };
 
+// ---------------------------------------------------------------------------
+// The group's zone.
+//
+// A kick-off is typed and shown on the clock of the group's city
+// (Group.time_zone, from its city), not of the phone looking at it: an admin
+// travelling to Rio who types 19:45 for a match in Rome means 19:45 in Rome,
+// and a player on holiday wants the time printed on the invitation, not a
+// conversion. The page that loads a group sets its zone here
+// (resolveActiveGroup, findMatchInMyGroups); until one does, or when the zone
+// is unknown to this browser, the browser's own zone is used, as before.
+//
+// Only the kick-off and sign-up times go through it. Chat times stay on the
+// viewer's clock, and calendar days (Match.Date) have no zone at all.
+
+let groupTimeZone = '';
+
+const isValidTimeZone = (zone) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const setGroupTimeZone = (zone) => {
+  groupTimeZone = zone && isValidTimeZone(zone) ? zone : '';
+};
+
+export const getGroupTimeZone = () => groupTimeZone;
+
+// Whether the browser's own zone gives the same clock as the group's: false
+// for a player abroad, whose screens then say which clock they read.
+export const sameClockAsGroup = (at = new Date()) => {
+  if (!groupTimeZone) return true;
+  return zoneOffsetMinutes(at.getTime(), groupTimeZone) === -at.getTimezoneOffset();
+};
+
+// The zone's offset from UTC at an instant, in minutes (Rome in winter: 60).
+const zoneOffsetMinutes = (ms, zone) => {
+  const parts = {};
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+  }).formatToParts(new Date(ms)).forEach(({ type, value }) => { parts[type] = Number(value); });
+  const asUTC = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  return Math.round((asUTC - Math.floor(ms / 1000) * 1000) / 60000);
+};
+
+// The instant as a Date whose *local* fields (getHours, getDate...) read the
+// group's clock, so every formatter written for local dates prints the
+// group's time without knowing about zones. The browser's own zone (the
+// value as it is) when no group zone is set. A wall-clock time the browser's
+// own zone skips (its DST gap) moves by an hour; kick-offs at 2 a.m. on the
+// night the clocks change are not a case worth more code.
+export const groupWallClock = (value) => {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime()) || !groupTimeZone) return date;
+  const shifted = new Date(date.getTime() + zoneOffsetMinutes(date.getTime(), groupTimeZone) * 60000);
+  return new Date(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate(),
+    shifted.getUTCHours(), shifted.getUTCMinutes(), shifted.getUTCSeconds());
+};
+
+// The UTC offset, in getTimezoneOffset's sign convention, of a wall-clock
+// time typed in `zone`. The zone's offset just before and after can differ
+// (DST), so it is computed twice: once from the time read as UTC, once from
+// the instant that gives.
+const typedOffset = (year, month, day, hours, minutes, seconds, zone) => {
+  const asUTC = Date.UTC(year, month - 1, day, hours, minutes, seconds);
+  const first = zoneOffsetMinutes(asUTC, zone);
+  const second = zoneOffsetMinutes(asUTC - first * 60000, zone);
+  return -second;
+};
+
 // Combines a calendar day (`YYYY-MM-DD`, what the modal's hand-rolled picker
 // produces) and a wall-clock time (`HH:MM` or `HH:MM:SS`, what an
 // `<input type="time">` produces) into `YYYY-MM-DDTHH:MM:SS±HH:MM`.
 //
-// The offset is read from a Date built at that exact local instant rather than
-// from `new Date()`, so a match scheduled across a DST boundary is stamped with
-// the offset in force *then*, not the one in force today.
+// The time is read on the group's clock (`zone`, the group's zone by
+// default), else the browser's. The offset is the one in force at that very
+// time rather than today's, so a match scheduled across a DST boundary is
+// stamped with the right one.
 //
 // Returns '' for missing/malformed input — callers validate before submitting,
 // and an empty string is never a valid scheduling field.
-export const toLocalRFC3339 = (day, time) => {
+export const toLocalRFC3339 = (day, time, zone = groupTimeZone) => {
   if (!day || !time) return '';
 
   const dayParts = day.split('-').map(Number);
@@ -57,7 +133,10 @@ export const toLocalRFC3339 = (day, time) => {
   const datePart = `${year}-${pad(month)}-${pad(dayOfMonth)}`;
   const timePart = `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 
-  return `${datePart}T${timePart}${formatUTCOffset(local.getTimezoneOffset())}`;
+  const offset = zone
+    ? typedOffset(year, month, dayOfMonth, hours, minutes, seconds, zone)
+    : local.getTimezoneOffset();
+  return `${datePart}T${timePart}${formatUTCOffset(offset)}`;
 };
 
 // Same thing for a raw `<input type="datetime-local">` value, which packs the
@@ -80,11 +159,9 @@ export const dateTimeLocalToRFC3339 = (value) => {
 // The language is the active one (intl.js: en-US in English, so the examples
 // below hold there).
 //
-// Rendering is deliberately in the *browser's* zone (no `timeZone` option), not
-// in the zone the timestamp was created in: a kick-off is a single instant, and
-// a player travelling or living elsewhere wants to know when it happens for
-// them. That is also why nothing here re-reads the offset the string carries —
-// `Date` has already resolved it to an instant by then.
+// Rendering is on the group's clock (groupWallClock, above), else the
+// browser's: never in the offset the string happens to carry, which `Date` has
+// already resolved to an instant by then.
 
 // Accepts an RFC3339 string, a Date, or anything Date can parse; returns null
 // for empty/unparseable input so the callers below can degrade to '' instead of
@@ -92,7 +169,7 @@ export const dateTimeLocalToRFC3339 = (value) => {
 const toDate = (value) => {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return Number.isNaN(date.getTime()) ? null : groupWallClock(date);
 };
 
 // Full kick-off / sign-ups-open line, e.g. "Sun, Sep 6, 2026, 8:30 PM".

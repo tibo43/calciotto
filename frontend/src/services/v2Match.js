@@ -2,6 +2,7 @@ import { t } from '@/i18n';
 import { apiErrorMessage } from '@/services/apiError';
 import { resolveActiveGroup } from '@/services/activeGroup';
 import { findGroupForMatch } from '@/router/index';
+import { setGroupTimeZone } from '@/services/datetime';
 
 // Loads a match from a bare id (the v2 match and edit pages, a deep link) in
 // the group it actually belongs to. GET /matches/:id/details without a
@@ -19,6 +20,9 @@ export async function findMatchInMyGroups(matchId) {
   if (!found) {
     throw new Error(t('match.notInGroups'));
   }
+  // The match's own group may not be the active one: its times are on its
+  // clock.
+  setGroupTimeZone(found.group.time_zone);
   return { ...found, groups };
 }
 

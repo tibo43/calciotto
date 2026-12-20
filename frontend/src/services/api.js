@@ -229,7 +229,7 @@ export const removeMyPasskey = async (id) => {
 export const signup = async ({ name, email, password, inviteCode = '', group = null }) => {
   const body = { name, email, password };
   if (group) {
-    body.group = { name: group.name, teams: group.teams.map((team) => ({ name: team })) };
+    body.group = { name: group.name, teams: group.teams.map((team) => ({ name: team })), city: group.city };
   } else {
     body.invite_code = inviteCode;
   }
@@ -843,9 +843,24 @@ export const getMyGroups = async () => {
 
 // POST /groups: the caller creates a group and becomes its admin. teams are
 // the two team names, in the order they are shown. Answers the group.
-export const createGroup = async (name, teams) => {
-  const response = await api.post('/groups', { name, teams: teams.map((team) => ({ name: team })) });
+export const createGroup = async (name, teams, city) => {
+  const response = await api.post('/groups', { name, teams: teams.map((team) => ({ name: team })), city });
   return response.data.group;
+};
+
+// GET /cities?q=: the cities a group can pick (`[{ id, name, region,
+// country_code, time_zone }]`), open without a session since the signup form
+// asks for one. Fewer than two letters answer an empty list.
+export const searchCities = async (query, { signal } = {}) => {
+  const response = await api.get('/cities', { params: { q: query }, signal });
+  return response.data.cities || [];
+};
+
+// PUT /groups/:id/location (admins): `city` is `{ id, name }` as picked in
+// searchCities. Answers the group, with its new time_zone.
+export const updateGroupLocation = async (groupId, city) => {
+  const response = await api.put(`/groups/${groupId}/location`, { city });
+  return response.data;
 };
 
 // POST /groups/join: `{ group, already_member }`. An unknown, revoked or

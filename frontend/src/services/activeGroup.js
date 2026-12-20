@@ -1,4 +1,5 @@
 import { getMyGroups } from './api';
+import { setGroupTimeZone } from './datetime';
 
 // Which group the app is currently scoped to. This is a per-device
 // preference, not server state — the backend has no notion of an "active"
@@ -62,6 +63,8 @@ export async function resolveActiveGroup(options) {
   } else if (active.id !== stored) {
     setActiveGroupId(active.id);
   }
+  // Kick-off times are on the active group's clock (datetime.js).
+  setGroupTimeZone(active ? active.time_zone : '');
 
   return { groups, activeGroupId: active ? active.id : '' };
 }

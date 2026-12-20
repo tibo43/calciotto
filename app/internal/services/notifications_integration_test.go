@@ -238,7 +238,7 @@ func TestNotifications_Integration_TeamAssignedThenResult(t *testing.T) {
 		t.Fatalf("Alice got %+v, want only team_assigned from the save", env.sender.sent[aliceEndpoint])
 	}
 	bobTeam := messagesOfType(env.sender.sent[bobEndpoint], services.PushTypeTeamAssigned)
-	if len(bobTeam) != 1 || bobTeam[0].TeamName != env.teamB.Name || bobTeam[0].KickoffAt == nil || bobTeam[0].URL != services.MatchDeepLink(matchID) {
+	if len(bobTeam) != 1 || bobTeam[0].TeamName != env.teamB.Name || bobTeam[0].KickoffAt == nil || bobTeam[0].TimeZone != models.DefaultGroupTimeZone || bobTeam[0].URL != services.MatchDeepLink(matchID) {
 		t.Fatalf("Bob got %+v, want one team_assigned for %q with kick-off and link", env.sender.sent[bobEndpoint], env.teamB.Name)
 	}
 	if len(env.sender.sent[bobEndpoint]) != 1 {
