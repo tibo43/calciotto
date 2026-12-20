@@ -1,0 +1,16 @@
+# Sources and tooling under landing/: never uploaded as public assets.
+build.mjs
+template.html
+locales/
+worker/
+wrangler.jsonc
+wrangler.json
+wrangler.toml
+README.md
+package.json
+package-lock.json
+node_modules/
+.wrangler/
+.dev.vars*
+.assetsignore
+live.src.js
