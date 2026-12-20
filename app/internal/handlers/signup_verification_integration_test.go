@@ -131,7 +131,7 @@ func countPlayers(tx *gorm.DB, email string) int64 {
 }
 
 func newGroupBody(name, first, second string) map[string]any {
-	return map[string]any{"name": name, "teams": []map[string]string{{"name": first}, {"name": second}}}
+	return map[string]any{"name": name, "teams": []map[string]string{{"name": first}, {"name": second}}, "city": romeCity}
 }
 
 // TestSignupVerification_Integration_CreateGroup: signing up with a new group
@@ -174,6 +174,9 @@ func TestSignupVerification_Integration_CreateGroup(t *testing.T) {
 	groups := env.myGroups(t, answer.Token)
 	if len(groups) != 1 || groups[0].Name != "Zzz Tuesday Club" || groups[0].Role != models.RoleAdmin || !groups[0].IsFavorite {
 		t.Fatalf("groups = %+v, want admin of the new group", groups)
+	}
+	if groups[0].City != "Roma" || groups[0].TimeZone != "Europe/Rome" {
+		t.Fatalf("location = %+v, want the city picked in the form", groups[0].GroupLocation)
 	}
 	if len(env.joined.groups) != 0 {
 		t.Fatal("creating a group must not send member_joined")

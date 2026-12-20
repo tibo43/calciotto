@@ -39,9 +39,20 @@ const player = (n, name, goals) => ({
   GoalNumber: goals,
 });
 
+// Both in Italy: the browser runs in Europe/Paris (playwright.config.js),
+// the same clock, so the group's zone moves no time in the screenshots.
 const groups = [
-  { id: GROUP_ID, name: 'Calciotto Milano', role: 'admin', is_favorite: true },
-  { id: OTHER_GROUP_ID, name: 'Sunday League', role: 'member', is_favorite: false },
+  { id: GROUP_ID, name: 'Calciotto Milano', role: 'admin', is_favorite: true, city_id: 3173435, city: 'Milano', country_code: 'IT', time_zone: 'Europe/Rome' },
+  { id: OTHER_GROUP_ID, name: 'Sunday League', role: 'member', is_favorite: false, city_id: 3165524, city: 'Torino', country_code: 'IT', time_zone: 'Europe/Rome' },
+];
+
+// GET /cities: what a search answers, filtered by the stub on the start of
+// a name.
+const cities = [
+  { id: 3173435, name: 'Milano', region: 'Lombardy', country_code: 'IT', time_zone: 'Europe/Rome' },
+  { id: 3172394, name: 'Napoli', region: 'Campania', country_code: 'IT', time_zone: 'Europe/Rome' },
+  { id: 4165565, name: 'Naples', region: 'Florida', country_code: 'US', time_zone: 'America/New_York' },
+  { id: 3165524, name: 'Torino', region: 'Piedmont', country_code: 'IT', time_zone: 'Europe/Rome' },
 ];
 
 // Ascending, as the backend returns them — MatchesAndStandings preselects the
@@ -442,6 +453,7 @@ const chatMembers = Object.values(CHAT_AUTHORS).map(([id, name]) => ({ id, name,
 const chatMessagesFull = Array.from({ length: 50 }, (_, index) => chatMessage(200 + index, index % 2 ? 'marco' : 'pierre', 4, `09:${String(10 + Math.floor(index / 5)).padStart(2, '0')}`, `Message ${index + 1}`));
 
 module.exports = {
+  cities,
   chatMessages,
   chatMessagesRich,
   chatPinnedMessage,

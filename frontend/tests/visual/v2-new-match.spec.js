@@ -38,4 +38,33 @@ test.describe('design v2 new match', () => {
     await expectNoHorizontalOverflow(page);
     expectEverythingStubbed(unstubbed);
   });
+
+  // The incident behind the group's city: an admin abroad (here the browser
+  // is in Paris, the group in Rio) types the group's time, and every screen
+  // shows it on the group's clock.
+  test("a group in another zone: kick-offs are typed and shown on the group's clock", async ({ page }) => {
+    const rio = data.groups.map((group) => group.id === data.GROUP_ID
+      ? { ...group, city_id: 3451190, city: 'Rio de Janeiro', country_code: 'BR', time_zone: 'America/Sao_Paulo' }
+      : group);
+    const { unstubbed } = await gotoApp(page, '/matches/new', { groups: rio });
+    await expect(page.getByText('Times are in Rio de Janeiro time.')).toBeVisible();
+    let sent = null;
+    await page.route('http://127.0.0.1:8080/matches', (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data.scheduledOpenMatch.ID) });
+    });
+    await page.fill('#new-match-day', '2026-09-20');
+    await page.fill('#new-match-time', '19:45');
+    await page.getByRole('button', { name: 'Create match' }).click();
+    await expect.poll(() => sent && sent.scheduled_at).toBe('2026-09-20T19:45:00-03:00');
+    expectEverythingStubbed(unstubbed);
+  });
+
+  test("a group in another zone: home shows the kick-off on the group's clock", async ({ page }) => {
+    const rio = data.groups.map((group) => group.id === data.GROUP_ID ? { ...group, time_zone: 'America/Sao_Paulo' } : group);
+    const { unstubbed } = await gotoApp(page, '/', { groups: rio });
+    // The fixture's 20:30 Paris kick-off is 15:30 in Rio.
+    await expect(page.locator('.hero-time').first()).toHaveText('15:30');
+    expectEverythingStubbed(unstubbed);
+  });
 });

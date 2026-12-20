@@ -67,6 +67,8 @@ func newBootstrapEnv(t *testing.T, tx *gorm.DB) *bootstrapEnv {
 	router.GET("/groups/me", authRequired, groupHandler.GetMyGroups)
 	router.GET("/groups/:id", authRequired, requireGroupMemberByPathID, groupHandler.GetGroupByID)
 	router.PUT("/groups/:id/details", authRequired, requireGroupAdminByPathID, groupHandler.UpdateGroupDetails)
+	router.PUT("/groups/:id/location", authRequired, requireGroupAdminByPathID, groupHandler.UpdateGroupLocation)
+	router.GET("/cities", handlers.SearchCities)
 	router.GET("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.GetInviteCode)
 	router.POST("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.ChangeInvitation)
 	router.DELETE("/groups/:id/invite-code", authRequired, requireGroupAdminByPathID, groupHandler.ChangeInvitation)
@@ -144,9 +146,13 @@ func (e *bootstrapEnv) do(method, path, token string, body any) *httptest.Respon
 // name and two throwaway team specs (names don't matter to any of
 // these tests, only that exactly 2 are present) — CreateGroup now requires
 // both on every group, mirroring services.DefaultTeamSpecs.
+// romeCity is Rome as GET /cities answers it under the name "Roma".
+var romeCity = map[string]any{"id": 3169070, "name": "Roma"}
+
 func createGroupBody(name string) map[string]any {
 	return map[string]any{
 		"name": name,
+		"city": romeCity,
 		"teams": []map[string]string{
 			{"name": "Black"},
 			{"name": "White"},
@@ -225,6 +231,67 @@ func TestGroupDetails_Integration_AdminEditsAndMembersRead(t *testing.T) {
 	}
 }
 
+// TestGroupLocation_Integration: a group with no city has the default zone;
+// only its admins set its city, picked by id, and every member reads it.
+func TestGroupLocation_Integration(t *testing.T) {
+	env := newBootstrapEnv(t, testutil.BeginTx(t, testutil.OpenDB(t)))
+	admin, adminToken := env.newAuthenticatedPlayer(t, "Location admin", "location-admin@example.test")
+	member, memberToken := env.newAuthenticatedPlayer(t, "Location member", "location-member@example.test")
+	group := env.createGroupDirect(t, "Location group", admin)
+	if err := env.memberships.AddPlayerToGroup(group.ID, member); err != nil {
+		t.Fatal(err)
+	}
+	if group.TimeZone != models.DefaultGroupTimeZone || group.City != "" {
+		t.Fatalf("new group location = %+v, want no city and the default zone", group.GroupLocation)
+	}
+	path := "/groups/" + group.ID.String() + "/location"
+	rio := map[string]any{"city": map[string]any{"id": 3451190, "name": "rio de janeiro"}}
+
+	if rec := env.do(http.MethodPut, path, memberToken, rio); rec.Code != http.StatusForbidden {
+		t.Fatalf("member update status = %d, want 403", rec.Code)
+	}
+	for _, body := range []map[string]any{{}, {"city": map[string]any{"id": 1}}} {
+		if rec := env.do(http.MethodPut, path, adminToken, body); rec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid city %v: status = %d, want 400", body, rec.Code)
+		}
+	}
+	if rec := env.do(http.MethodPut, path, adminToken, rio); rec.Code != http.StatusOK {
+		t.Fatalf("admin update status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec := env.do(http.MethodGet, "/groups/me", memberToken, nil)
+	var groups []models.GroupWithRole
+	if err := json.Unmarshal(rec.Body.Bytes(), &groups); err != nil || len(groups) != 1 {
+		t.Fatalf("GET /groups/me: %v %s", err, rec.Body.String())
+	}
+	want := models.GroupLocation{CityID: 3451190, City: "Rio de Janeiro", CountryCode: "BR", TimeZone: "America/Sao_Paulo"}
+	if groups[0].GroupLocation != want {
+		t.Fatalf("member reads %+v, want %+v", groups[0].GroupLocation, want)
+	}
+}
+
+func TestSearchCities_Integration(t *testing.T) {
+	env := newBootstrapEnv(t, testutil.BeginTx(t, testutil.OpenDB(t)))
+	rec := env.do(http.MethodGet, "/cities?q=Napoli", "", nil)
+	var body struct {
+		Cities []struct {
+			ID          int    `json:"id"`
+			Name        string `json:"name"`
+			CountryCode string `json:"country_code"`
+			TimeZone    string `json:"time_zone"`
+		} `json:"cities"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK || len(body.Cities) == 0 {
+		t.Fatalf("GET /cities?q=Napoli = %d %s", rec.Code, rec.Body.String())
+	}
+	if first := body.Cities[0]; first.Name != "Napoli" || first.CountryCode != "IT" || first.TimeZone != "Europe/Rome" {
+		t.Fatalf("first city = %+v", first)
+	}
+	if rec := env.do(http.MethodGet, "/cities?q=a", "", nil); rec.Code != http.StatusOK || rec.Body.String() != `{"cities":[]}` {
+		t.Fatalf("a one-letter search = %d %s, want an empty list", rec.Code, rec.Body.String())
+	}
+}
+
 // TestCreateGroup_Integration_RequiresAuth: an anonymous caller gets 401.
 func TestCreateGroup_Integration_RequiresAuth(t *testing.T) {
 	db := testutil.OpenDB(t)
@@ -248,6 +315,7 @@ func TestCreateGroup_Integration_CreatorBecomesAdmin(t *testing.T) {
 	rec := env.do(http.MethodPost, "/groups", token, map[string]any{
 		"name":  "  Zzz Thursday Five  ",
 		"teams": []map[string]string{{"name": " Bianco "}, {"name": "Nero"}},
+		"city":  map[string]any{"id": 3451190, "name": "Rio de Janeiro"},
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST /groups = %d, want 201: %s", rec.Code, rec.Body.String())
@@ -278,6 +346,12 @@ func TestCreateGroup_Integration_CreatorBecomesAdmin(t *testing.T) {
 	if len(teams) != 2 || teams[0].Name != "Bianco" || teams[1].Name != "Nero" {
 		t.Fatalf("teams = %+v, want Bianco then Nero", teams)
 	}
+	if group.CityID != 3451190 || group.City != "Rio de Janeiro" || group.CountryCode != "BR" || group.TimeZone != "America/Sao_Paulo" {
+		t.Fatalf("location = %+v, want Rio de Janeiro and its zone", group.GroupLocation)
+	}
+	if !strings.Contains(rec.Body.String(), `"time_zone":"America/Sao_Paulo"`) {
+		t.Fatalf("the answer must carry the zone: %s", rec.Body.String())
+	}
 	if len(env.joined.events) != 0 {
 		t.Fatalf("creating a group must not send member_joined")
 	}
@@ -299,6 +373,8 @@ func TestCreateGroup_Integration_Validation(t *testing.T) {
 		{"long team", map[string]any{"name": "G", "teams": []map[string]string{{"name": strings.Repeat("t", services.MaxTeamNameLength+1)}, {"name": "B"}}}, "team_name_too_long"},
 		{"same teams", map[string]any{"name": "G", "teams": []map[string]string{{"name": "Blu"}, {"name": "blu"}}}, "team_names_identical"},
 		{"one team", map[string]any{"name": "G", "teams": []map[string]string{{"name": "A"}}}, ""},
+		{"no city", map[string]any{"name": "G", "teams": []map[string]string{{"name": "A"}, {"name": "B"}}}, "group_city_required"},
+		{"unknown city", map[string]any{"name": "G", "teams": []map[string]string{{"name": "A"}, {"name": "B"}}, "city": map[string]any{"id": 1, "name": "Atlantis"}}, "group_city_not_found"},
 	}
 	for _, tc := range cases {
 		rec := env.do(http.MethodPost, "/groups", token, tc.body)

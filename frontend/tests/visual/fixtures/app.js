@@ -101,6 +101,25 @@ async function stubGiphy(page, unstubbed, overrides) {
   });
 }
 
+// GET /cities (open without a session, so the public pages call it too):
+// the fixture cities one of whose names starts with the query.
+async function stubCities(page, api = API) {
+  await page.route(`${api}/cities?*`, (route) => {
+    const query = (new URL(route.request().url()).searchParams.get('q') || '').trim().toLowerCase();
+    const found = query.length < 2 ? [] : data.cities.filter((city) => city.name.toLowerCase().startsWith(query));
+    return json(route, { cities: found });
+  });
+}
+
+// Types `text` in a city field (CityPickerV2, `#<prefix>-city`) and picks the
+// first city the list offers.
+async function pickCity(page, prefix, text) {
+  await page.fill(`#${prefix}-city`, text);
+  const option = page.locator(`#${prefix}-city-list [role="option"]`).first();
+  await option.waitFor();
+  await option.click();
+}
+
 async function stubApi(page, overrides = {}) {
   const unstubbed = [];
 
@@ -113,6 +132,7 @@ async function stubApi(page, overrides = {}) {
   });
 
   await stubGiphy(page, unstubbed, overrides);
+  await stubCities(page);
 
   await page.route(`${API}/groups/me`, (route) => json(route, overrides.groups ?? data.groups));
   // The group chat (hidden `chat` feature). History: `chatMessages` (latest
@@ -579,6 +599,8 @@ async function pinCarouselScroll(page, carouselSelector, position) {
 
 module.exports = {
   gotoApp,
+  stubCities,
+  pickCity,
   expectEverythingStubbed,
   expectNoHorizontalOverflow,
   waitForCarouselToSettle,

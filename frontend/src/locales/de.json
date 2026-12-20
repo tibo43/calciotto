@@ -178,6 +178,12 @@
       "save": "Details speichern",
       "saved": "Gruppendetails gespeichert.",
       "saveError": "Gruppendetails konnten nicht gespeichert werden."
+    },
+    "location": {
+      "title": "Stadt",
+      "note": "Anstoßzeiten werden in der Uhrzeit dieser Stadt eingegeben und angezeigt, egal wo die Spieler sind.",
+      "saved": "Stadt gespeichert.",
+      "saveError": "Die Stadt konnte nicht gespeichert werden."
     }
   },
   "auth": {
@@ -263,6 +269,7 @@
     "kickoff": "Anstoß",
     "day": "Tag",
     "time": "Uhrzeit",
+    "clockHint": "Uhrzeit in {city}.",
     "signups": "Anmeldung",
     "opensOn": "Öffnet am",
     "opensHint": "Standardmäßig sofort. Muss vor dem Anstoß liegen.",
@@ -808,6 +815,8 @@
     "group_description_too_long": "Die Beschreibung darf höchstens 1.000 Zeichen lang sein.",
     "group_details_save_failed": "Die Gruppendetails konnten nicht gespeichert werden.",
     "group_link_invalid": "Gib eine gültige HTTP- oder HTTPS-Adresse mit höchstens 2.048 Zeichen ein.",
+    "group_city_required": "Wähle die Stadt der Gruppe.",
+    "group_city_not_found": "Diese Stadt ist nicht in der Liste.",
     "group_link_label_too_long": "Die Linkbezeichnung darf höchstens 100 Zeichen lang sein.",
     "group_not_found": "Gruppe nicht gefunden.",
     "group_positions_load_failed": "Die Positionen konnten nicht geladen werden.",
@@ -893,6 +902,11 @@
   "groupForm": {
     "name": "Gruppenname",
     "namePlaceholder": "Donnerstagskick",
+    "city": "Stadt",
+    "cityPlaceholder": "Rom",
+    "cityNoResult": "Keine Stadt gefunden. Versuch es mit einer Stadt in der Nähe.",
+    "cityZone": "Zeitzone: {zone}",
+    "cityCredit": "Städteliste: {source}",
     "teams": "Teams",
     "firstTeam": "Erstes Team",
     "secondTeam": "Zweites Team",

@@ -18,6 +18,7 @@
             <input id="new-match-time" v-model="time" type="time">
           </div>
         </div>
+        <p v-if="clockCity" class="note clock-hint">{{ $t('newMatch.clockHint', { city: clockCity }) }}</p>
         <p v-if="errorFor('day') || errorFor('time')" class="field-error">{{ errorFor('day') || errorFor('time') }}</p>
       </section>
 
@@ -60,7 +61,7 @@ import { createMatch } from '@/services/api';
 import { apiErrorMessage } from '@/services/apiError';
 import { messageKey, showText } from '@/i18n';
 import { resolveActiveGroup } from '@/services/activeGroup';
-import { buildNewMatch, localDateTimeValue, DEFAULT_MAX_PLAYERS } from '@/services/v2NewMatch';
+import { buildNewMatch, groupClockCity, localDateTimeValue, DEFAULT_MAX_PLAYERS } from '@/services/v2NewMatch';
 
 // Creating a match in design v2: a page of its own, reached from the home
 // page's "New match" button, for an admin of the active group only (the
@@ -76,6 +77,7 @@ export default {
     return {
       loading: true,
       groupId: '',
+      clockCity: '',
       today: localDateTimeValue(now).slice(0, 10),
       day: '',
       time: '',
@@ -98,6 +100,12 @@ export default {
         return;
       }
       this.groupId = group.id;
+      this.clockCity = groupClockCity(group);
+      // resolveActiveGroup has just set the group's clock: "today" and "now"
+      // are the group's.
+      const now = new Date();
+      this.today = localDateTimeValue(now).slice(0, 10);
+      this.opensAt = localDateTimeValue(now);
     } catch (error) {
       console.error('Error resolving the active group:', error);
       this.$router.replace('/');
@@ -153,3 +161,10 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.clock-hint {
+  margin: 6px 0 0;
+  line-height: 1.4;
+}
+</style>

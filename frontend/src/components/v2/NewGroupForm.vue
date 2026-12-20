@@ -12,7 +12,7 @@
     <form v-else novalidate @submit.prevent="create">
       <p class="lead">{{ $t('newGroup.lead') }}</p>
       <GroupFieldsV2 id-prefix="new-group" v-model:name="name" v-model:first="first" v-model:second="second"
-        :error-field="invalid.field" :error="invalid.error" />
+        v-model:city="city" :error-field="invalid.field" :error="invalid.error" />
       <p v-if="formError" class="field-error" role="alert">{{ showText(formError) }}</p>
       <button class="btn btn-block" type="submit" :disabled="creating">{{ creating ? $t('newGroup.creating') : $t('newGroup.create') }}</button>
     </form>
@@ -29,8 +29,8 @@ import { clearMyGroupsCache, setActiveGroupId } from '@/services/activeGroup';
 import { buildGroupInviteShareText } from '@/services/shareMessages';
 import { buildNewGroup, fieldOfGroupError } from '@/services/v2Groups';
 
-// Creating a group, for a signed-in player (POST /groups): its name and its
-// two teams. The player becomes its admin. It then shows the group's invite
+// Creating a group, for a signed-in player (POST /groups): its name, its
+// city and its two teams. The player becomes its admin. It then shows the group's invite
 // code with a share button, since inviting players is the next thing to do,
 // and opens the group (a full load, as every page reads the active group
 // once). Shown in GroupDialogV2's pop-up, which `created` retitles.
@@ -43,6 +43,7 @@ export default {
       name: '',
       first: '',
       second: '',
+      city: null,
       invalid: { field: '', error: '' },
       formError: '',
       creating: false,
@@ -64,7 +65,7 @@ export default {
     async create() {
       if (this.creating) return;
       this.formError = '';
-      const built = buildNewGroup({ name: this.name, first: this.first, second: this.second });
+      const built = buildNewGroup({ name: this.name, first: this.first, second: this.second, city: this.city });
       if (built.error) {
         this.invalid = built;
         return;
@@ -72,7 +73,7 @@ export default {
       this.invalid = { field: '', error: '' };
       this.creating = true;
       try {
-        this.created = await createGroup(built.group.name, built.group.teams);
+        this.created = await createGroup(built.group.name, built.group.teams, built.group.city);
         setActiveGroupId(this.created.id);
         clearMyGroupsCache();
         this.$emit('created');

@@ -40,6 +40,19 @@ describe('buildNotification', () => {
       .toBe(`Kick-off at ${kickoffTime}.`);
   });
 
+  it("writes the kick-off on the group's clock, not the phone's", () => {
+    // 19:00Z is 21:00 in Rome and 16:00 in Rio in September.
+    expect(buildNotification({ type: 'kickoff_reminder', kickoffAt: KICKOFF, timeZone: 'Europe/Rome' }).body)
+      .toBe('Kick-off at 9:00 PM.');
+    expect(buildNotification({ type: 'kickoff_reminder', kickoffAt: KICKOFF, timeZone: 'America/Sao_Paulo' }).body)
+      .toBe('Kick-off at 4:00 PM.');
+    expect(buildNotification({ type: 'registration_open', groupName: 'G', kickoffAt: KICKOFF, timeZone: 'America/Sao_Paulo' }).body)
+      .toBe('G: match on Sun, Sep 6, 4:00 PM. Grab your spot.');
+    // A zone the browser doesn't know falls back to the phone's.
+    expect(buildNotification({ type: 'kickoff_reminder', kickoffAt: KICKOFF, timeZone: 'Mars/Olympus' }).body)
+      .toBe(`Kick-off at ${kickoffTime}.`);
+  });
+
   it('gives the final score and asks for an MVP vote', () => {
     expect(buildNotification({
       type: 'result_recorded',

@@ -279,6 +279,22 @@ type GroupDetails struct {
 	WebsiteLabel string `gorm:"not null;default:''" json:"website_label"`
 }
 
+// GroupLocation is the group's city, picked from the cities list
+// (internal/cities), and the time zone that comes with it. The zone is what
+// kick-off and sign-up times are typed and shown in, whoever looks at them
+// and wherever they are. A group created before the city existed has none
+// (CityID 0, City "") and the zone of the first groups, Europe/Rome, until an
+// admin picks its city.
+type GroupLocation struct {
+	CityID      int    `gorm:"not null;default:0" json:"city_id"`
+	City        string `gorm:"not null;default:''" json:"city"`
+	CountryCode string `gorm:"not null;default:''" json:"country_code"`
+	TimeZone    string `gorm:"not null;default:'Europe/Rome'" json:"time_zone"`
+}
+
+// DefaultGroupTimeZone is the zone of a group with no city.
+const DefaultGroupTimeZone = "Europe/Rome"
+
 // Group représente un groupe de joueurs (ex: un club, une salle). Team et
 // Match sont scopés par groupe ; un Player peut appartenir à plusieurs
 // groupes via GroupMembership.
@@ -287,6 +303,7 @@ type GroupDetails struct {
 type Group struct {
 	BaseModel
 	GroupDetails
+	GroupLocation
 	Name       string `gorm:"type:string" json:"name"`
 	InviteCode string `gorm:"type:string;uniqueIndex" json:"-"`
 	// InviteExpiresAt is when the code stops working. An active code never
@@ -315,15 +332,19 @@ type Group struct {
 // rows are swept on the next signup request.
 type PendingSignup struct {
 	BaseModel
-	Email        string    `gorm:"not null;index"`
-	Name         string    `gorm:"not null"`
-	PasswordHash string    `gorm:"not null"`
-	InviteCode   string    `gorm:"not null;default:''"`
-	GroupName    string    `gorm:"not null;default:''"`
-	FirstTeam    string    `gorm:"not null;default:''"`
-	SecondTeam   string    `gorm:"not null;default:''"`
-	TokenHash    string    `gorm:"not null;uniqueIndex"`
-	ExpiresAt    time.Time `gorm:"not null;index"`
+	Email        string `gorm:"not null;index"`
+	Name         string `gorm:"not null"`
+	PasswordHash string `gorm:"not null"`
+	InviteCode   string `gorm:"not null;default:''"`
+	GroupName    string `gorm:"not null;default:''"`
+	FirstTeam    string `gorm:"not null;default:''"`
+	SecondTeam   string `gorm:"not null;default:''"`
+	// The new group's city (cities.Lookup), 0 for a signup sent before the
+	// city was asked for.
+	CityID    int       `gorm:"not null;default:0"`
+	CityName  string    `gorm:"not null;default:''"`
+	TokenHash string    `gorm:"not null;uniqueIndex"`
+	ExpiresAt time.Time `gorm:"not null;index"`
 }
 
 // InviteNeverExpires is the InviteExpiresAt of a code that stays valid until

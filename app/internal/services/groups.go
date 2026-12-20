@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"app/internal/cities"
 	"app/internal/models"
 
 	"github.com/google/uuid"
@@ -43,6 +44,8 @@ var (
 	ErrGroupDescriptionTooLong  = errors.New("description must be at most 1000 characters")
 	ErrGroupWebsiteLabelTooLong = errors.New("link label must be at most 100 characters")
 	ErrInvalidGroupWebsite      = errors.New("enter a valid HTTP or HTTPS address up to 2048 characters")
+	ErrGroupCityRequired        = errors.New("choose the group's city")
+	ErrGroupCityNotFound        = errors.New("this city is not in the list")
 )
 
 const (
@@ -75,6 +78,29 @@ const (
 type NewGroupSpec struct {
 	Name  string
 	Teams [2]TeamSpec
+	// City is the city picked in the list. Nil leaves the group with no city
+	// (the default zone): the seed, the tests, and a signup sent before the
+	// city was asked for. The routes require one (handlers.newGroupRequest).
+	City *CityChoice
+}
+
+// CityChoice is a city picked in the list (GET /cities): its id, and the
+// name it was picked under, which is one of its names ("Napoli" or "Naples").
+type CityChoice struct {
+	ID   int
+	Name string
+}
+
+// location resolves the choice into the group's location.
+func (choice CityChoice) location() (models.GroupLocation, error) {
+	if choice.ID <= 0 {
+		return models.GroupLocation{}, ErrGroupCityRequired
+	}
+	city, ok := cities.Lookup(choice.ID, choice.Name)
+	if !ok {
+		return models.GroupLocation{}, ErrGroupCityNotFound
+	}
+	return models.GroupLocation{CityID: city.ID, City: city.Name, CountryCode: city.CountryCode, TimeZone: city.TimeZone}, nil
 }
 
 // normalize trims every name and checks it, returning the first problem.
@@ -95,6 +121,11 @@ func (spec NewGroupSpec) normalize() (NewGroupSpec, error) {
 	}
 	if strings.EqualFold(spec.Teams[0].Name, spec.Teams[1].Name) {
 		return spec, ErrTeamNamesIdentical
+	}
+	if spec.City != nil {
+		if _, err := spec.City.location(); err != nil {
+			return spec, err
+		}
 	}
 	return spec, nil
 }
@@ -200,6 +231,13 @@ func createGroup(tx *gorm.DB, spec NewGroupSpec, createdBy *uuid.UUID) (*models.
 		return nil, err
 	}
 	group := &models.Group{Name: spec.Name, InviteCode: inviteCode, InviteExpiresAt: models.InviteNeverExpires, CreatedByID: createdBy}
+	if spec.City != nil {
+		location, err := spec.City.location()
+		if err != nil {
+			return nil, err
+		}
+		group.GroupLocation = location
+	}
 	if err := tx.Create(group).Error; err != nil {
 		return nil, err
 	}
@@ -260,6 +298,32 @@ func (s *GroupService) UpdateGroupDetails(groupID, adminID uuid.UUID, details mo
 		}
 		group.GroupDetails = details
 		return tx.Model(&group).Select("description", "website_url", "website_label").Updates(&group).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &group, nil
+}
+
+// UpdateGroupLocation sets the group's city, and with it the zone its
+// kick-off times are typed and shown in. Matches already scheduled keep
+// their instant: a 19:45 kick-off typed in Rome stays the same moment, shown
+// in the new zone.
+func (s *GroupService) UpdateGroupLocation(groupID, adminID uuid.UUID, choice CityChoice) (*models.Group, error) {
+	location, err := choice.location()
+	if err != nil {
+		return nil, err
+	}
+	var group models.Group
+	err = s.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&group, "id = ?", groupID).Error; err != nil {
+			return err
+		}
+		if err := verifyGroupAdmin(tx, groupID, adminID); err != nil {
+			return err
+		}
+		group.GroupLocation = location
+		return tx.Model(&group).Select("city_id", "city", "country_code", "time_zone").Updates(&group).Error
 	})
 	if err != nil {
 		return nil, err

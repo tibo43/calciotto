@@ -12,8 +12,10 @@ const runes = (text) => Array.from(text).length;
 
 // Either { field, error } for the first problem (error is a messageKey, so it
 // follows a language switch), or { group: { name, teams } } trimmed, ready
-// for api.signup / api.createGroup. field is 'name', 'first' or 'second'.
-export function buildNewGroup({ name, first, second }) {
+// for api.signup / api.createGroup. field is 'name', 'first', 'second' or
+// 'city'. city is the one picked in CityPickerV2 ({ id, name, ... }); the
+// group's kick-off times are typed and shown on its clock.
+export function buildNewGroup({ name, first, second, city }) {
   const groupName = String(name || '').trim();
   if (!groupName) return { field: 'name', error: messageKey('apiError.group_name_required') };
   if (runes(groupName) > MAX_GROUP_NAME_LENGTH) {
@@ -30,7 +32,8 @@ export function buildNewGroup({ name, first, second }) {
   if (teams[0].toLocaleLowerCase() === teams[1].toLocaleLowerCase()) {
     return { field: 'second', error: messageKey('apiError.team_names_identical') };
   }
-  return { group: { name: groupName, teams } };
+  if (!city || !city.id) return { field: 'city', error: messageKey('apiError.group_city_required') };
+  return { group: { name: groupName, teams, city: { id: city.id, name: city.name } } };
 }
 
 // Which field a backend refusal is about, so the page can show it there.
@@ -41,6 +44,9 @@ export function fieldOfGroupError(code) {
       return 'name';
     case 'team_names_identical':
       return 'second';
+    case 'group_city_required':
+    case 'group_city_not_found':
+      return 'city';
     default:
       return '';
   }

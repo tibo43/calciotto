@@ -178,6 +178,12 @@
       "save": "Salvar informações",
       "saved": "Informações do grupo salvas.",
       "saveError": "Não foi possível salvar as informações do grupo."
+    },
+    "location": {
+      "title": "Cidade",
+      "note": "Os horários das partidas são digitados e mostrados no horário desta cidade, onde quer que os jogadores estejam.",
+      "saved": "Cidade salva.",
+      "saveError": "Não foi possível salvar a cidade."
     }
   },
   "auth": {
@@ -263,6 +269,7 @@
     "kickoff": "Horário",
     "day": "Dia",
     "time": "Horário",
+    "clockHint": "Horário de {city}.",
     "signups": "Inscrições",
     "opensOn": "Abertura em",
     "opensHint": "Na hora, por padrão. Precisa ser antes do início.",
@@ -808,6 +815,8 @@
     "group_description_too_long": "A descrição pode ter no máximo 1.000 caracteres.",
     "group_details_save_failed": "Não foi possível salvar as informações do grupo.",
     "group_link_invalid": "Digite um endereço HTTP ou HTTPS válido de até 2.048 caracteres.",
+    "group_city_required": "Escolha a cidade do grupo.",
+    "group_city_not_found": "Esta cidade não está na lista.",
     "group_link_label_too_long": "O nome do link pode ter no máximo 100 caracteres.",
     "group_not_found": "Grupo não encontrado.",
     "group_positions_load_failed": "Não foi possível carregar as posições.",
@@ -893,6 +902,11 @@
   "groupForm": {
     "name": "Nome do grupo",
     "namePlaceholder": "Futebol de quinta",
+    "city": "Cidade",
+    "cityPlaceholder": "Roma",
+    "cityNoResult": "Nenhuma cidade encontrada. Tente uma cidade próxima.",
+    "cityZone": "Fuso horário: {zone}",
+    "cityCredit": "Lista de cidades: {source}",
     "teams": "Times",
     "firstTeam": "Primeiro time",
     "secondTeam": "Segundo time",

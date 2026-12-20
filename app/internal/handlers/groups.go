@@ -50,7 +50,8 @@ func (h *GroupHandler) CreateGroup(c *gin.Context) {
 	case errors.Is(err, services.ErrGroupLimitReached):
 		c.JSON(http.StatusConflict, errorBody(err))
 	case isAnyOf(err, []error{services.ErrGroupNameRequired, services.ErrGroupNameTooLong,
-		services.ErrTeamNameRequired, services.ErrTeamNameTooLong, services.ErrTeamNamesIdentical}):
+		services.ErrTeamNameRequired, services.ErrTeamNameTooLong, services.ErrTeamNamesIdentical,
+		services.ErrGroupCityRequired, services.ErrGroupCityNotFound}):
 		c.JSON(http.StatusBadRequest, errorBody(err))
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, messageBody("unable to create the group"))
@@ -199,6 +200,41 @@ func (h *GroupHandler) UpdateGroupDetails(c *gin.Context) {
 	case errors.Is(err, services.ErrGroupDescriptionTooLong),
 		errors.Is(err, services.ErrGroupWebsiteLabelTooLong),
 		errors.Is(err, services.ErrInvalidGroupWebsite):
+		c.JSON(http.StatusBadRequest, errorBody(err))
+	case errors.Is(err, services.ErrGroupAdminRequired):
+		c.JSON(http.StatusForbidden, errorBody(err))
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		c.JSON(http.StatusNotFound, messageBody("group not found"))
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, messageBody("could not save group details"))
+	default:
+		c.JSON(http.StatusOK, group)
+	}
+}
+
+// UpdateGroupLocation is PUT /groups/:id/location (admins): the group's city,
+// picked in GET /cities, as {"city": {"id": 3169070, "name": "Roma"}}.
+func (h *GroupHandler) UpdateGroupLocation(c *gin.Context) {
+	groupID, ok := authorizedGroupIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, messageBody("group not resolved"))
+		return
+	}
+	adminID, ok := playerIDFromContext(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, messageBody("missing authentication"))
+		return
+	}
+	var body struct {
+		City *cityRequest `json:"city"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, messageBody("invalid group details"))
+		return
+	}
+	group, err := h.Service.UpdateGroupLocation(groupID, adminID, body.City.choice())
+	switch {
+	case errors.Is(err, services.ErrGroupCityRequired), errors.Is(err, services.ErrGroupCityNotFound):
 		c.JSON(http.StatusBadRequest, errorBody(err))
 	case errors.Is(err, services.ErrGroupAdminRequired):
 		c.JSON(http.StatusForbidden, errorBody(err))

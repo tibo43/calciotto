@@ -56,6 +56,21 @@ type newGroupRequest struct {
 	Teams []struct {
 		Name string `json:"name"`
 	} `json:"teams"`
+	City *cityRequest `json:"city"`
+}
+
+// cityRequest is a city picked in GET /cities: its id and the name it was
+// picked under.
+type cityRequest struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+func (r *cityRequest) choice() services.CityChoice {
+	if r == nil {
+		return services.CityChoice{}
+	}
+	return services.CityChoice{ID: r.ID, Name: r.Name}
 }
 
 var errTwoTeamsRequired = errors.New("exactly 2 teams are required")
@@ -67,9 +82,13 @@ func (r *newGroupRequest) spec() (*services.NewGroupSpec, error) {
 	if len(r.Teams) != 2 {
 		return nil, errTwoTeamsRequired
 	}
+	// A group created through the app always has a city: its kick-off
+	// times are typed and shown in that city's zone.
+	city := r.City.choice()
 	return &services.NewGroupSpec{
 		Name:  r.Name,
 		Teams: [2]services.TeamSpec{{Name: r.Teams[0].Name}, {Name: r.Teams[1].Name}},
+		City:  &city,
 	}, nil
 }
 
@@ -90,6 +109,8 @@ var signupValidationErrors = []error{
 	services.ErrTeamNameRequired,
 	services.ErrTeamNameTooLong,
 	services.ErrTeamNamesIdentical,
+	services.ErrGroupCityRequired,
+	services.ErrGroupCityNotFound,
 }
 
 func isAnyOf(err error, targets []error) bool {

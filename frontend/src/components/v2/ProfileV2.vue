@@ -208,6 +208,7 @@
 
     <template v-else-if="page === 'settings'">
       <GroupDetailsForm v-if="isAdmin" :key="groupId" :group="currentGroup" @saved="applyGroupDetails" />
+      <GroupLocationForm v-if="isAdmin" :key="`location-${groupId}`" :group="currentGroup" @saved="applyGroupDetails" />
       <section class="sec">
         <div class="sec-head"><h2>{{ $t('profile.teams.title') }}</h2></div>
         <p class="scope">{{ $t('profile.teams.note') }}</p>
@@ -299,6 +300,7 @@ import { getInstallTracker, INSTALL_STATE, PWA_INSTALL_FEATURE } from '@/service
 import { buildGroupInviteShareText } from '@/services/shareMessages';
 import InvitationV2 from './InvitationV2.vue';
 import GroupDetailsForm from './GroupDetailsForm.vue';
+import GroupLocationForm from './GroupLocationForm.vue';
 import GearLink from './GearLink.vue';
 import LanguageSelectorV2 from './LanguageSelectorV2.vue';
 import { MOTM_ANNOUNCED_KEY } from '@/services/notificationLabels';
@@ -344,7 +346,7 @@ function playerIdFromToken() {
 
 export default {
   name: 'ProfileV2',
-  components: { AppToast, DialogV2, GearLink, GroupDetailsForm, GroupDialogV2, InvitationV2, LanguageSelectorV2, PasskeysV2 },
+  components: { AppToast, DialogV2, GearLink, GroupDetailsForm, GroupDialogV2, GroupLocationForm, InvitationV2, LanguageSelectorV2, PasskeysV2 },
   inject: {
     v2Context: { default: () => ({}) },
     openGuide: { default: () => {} },

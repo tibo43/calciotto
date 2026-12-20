@@ -4,7 +4,7 @@
 
 const { test, expect } = require('@playwright/test');
 const data = require('./fixtures/data');
-const { gotoApp, expectEverythingStubbed, expectNoHorizontalOverflow } = require('./fixtures/app');
+const { gotoApp, expectEverythingStubbed, expectNoHorizontalOverflow, pickCity } = require('./fixtures/app');
 
 const NO_GROUP = { groups: [] };
 
@@ -12,7 +12,8 @@ async function fillGroup(page) {
   await page.fill('#new-group-name', 'Thursday Football');
   await page.fill('#new-group-first', 'Saint-Etienne');
   await page.fill('#new-group-second', 'Napoli');
-  await page.locator('#new-group-second').blur();
+  await pickCity(page, 'new-group', 'Mila');
+  await page.locator('#new-group-city').blur();
 }
 
 for (const theme of ['light', 'dark']) {

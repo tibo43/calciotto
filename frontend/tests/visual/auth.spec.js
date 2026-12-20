@@ -5,7 +5,7 @@
 // shot full page at 1280 and 360, light and dark.
 
 const { test, expect } = require('@playwright/test');
-const { expectEverythingStubbed, expectNoHorizontalOverflow } = require('./fixtures/app');
+const { expectEverythingStubbed, expectNoHorizontalOverflow, pickCity, stubCities } = require('./fixtures/app');
 
 // api.js's two clients: the API origin, and same-origin /api for the
 // session calls (signup, forgot and reset password).
@@ -22,6 +22,7 @@ async function openPage(page, path, { dark = false, width, stubs = {} } = {}) {
       await route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"not stubbed"}' });
     });
   }
+  await stubCities(page);
   for (const [endpoint, { status, body }] of Object.entries(stubs)) {
     await page.route(`${SESSION_API}${endpoint}`, (route) => route.fulfill({
       status, contentType: 'application/json', body: JSON.stringify(body),
@@ -91,6 +92,7 @@ const STATES = {
     await page.fill('#signup-group-name', 'Thursday Football');
     await page.fill('#signup-group-first', 'Saint-Etienne');
     await page.fill('#signup-group-second', 'Napoli');
+    await pickCity(page, 'signup-group', 'Mila');
     await fillSignup(page);
     return opened;
   },
@@ -103,6 +105,7 @@ const STATES = {
     await page.fill('#signup-group-name', 'Thursday Football');
     await page.fill('#signup-group-first', 'Saint-Etienne');
     await page.fill('#signup-group-second', 'Napoli');
+    await pickCity(page, 'signup-group', 'Mila');
     await fillSignup(page);
     await page.getByRole('button', { name: 'Sign up', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
@@ -263,6 +266,7 @@ test.describe('auth pages', () => {
     await page.fill('#signup-group-name', 'Thursday Football');
     await page.fill('#signup-group-first', 'Reds');
     await page.fill('#signup-group-second', 'Blues');
+    await pickCity(page, 'signup-group', 'Mila');
     await fillSignup(page);
     await page.getByRole('button', { name: 'Sign up', exact: true }).click();
     await expect(page.locator('.field-error')).toHaveText('The two teams need different names.');

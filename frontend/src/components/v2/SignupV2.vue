@@ -59,7 +59,7 @@
           <p id="invite-code-hint" class="hint">{{ inviteHint }}</p>
         </div>
         <GroupFieldsV2 v-else-if="mode === 'create'" id-prefix="signup-group" v-model:name="groupName" v-model:first="firstTeam"
-          v-model:second="secondTeam" :error-field="groupError.field" :error="groupError.error" />
+          v-model:second="secondTeam" v-model:city="groupCity" :error-field="groupError.field" :error="groupError.error" />
 
         <button class="btn btn-block" type="submit" :disabled="isSubmitting">{{ isSubmitting ? $t('auth.signup.submitting') : $t('auth.signup.submit') }}</button>
       </form>
@@ -108,6 +108,7 @@ export default {
       groupName: '',
       firstTeam: '',
       secondTeam: '',
+      groupCity: null,
       groupError: { field: '', error: '' },
       choiceMissing: false,
       emailTaken: false,
@@ -159,7 +160,7 @@ export default {
         }
         return { ...account, inviteCode: this.inviteCode };
       }
-      const built = buildNewGroup({ name: this.groupName, first: this.firstTeam, second: this.secondTeam });
+      const built = buildNewGroup({ name: this.groupName, first: this.firstTeam, second: this.secondTeam, city: this.groupCity });
       if (built.error) {
         this.groupError = built;
         return null;

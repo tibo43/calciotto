@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { apiErrorMessage } from './apiError';
 import en from '@/locales/en.json';
-import { parseCalendarDay } from './datetime';
+import { groupWallClock, parseCalendarDay } from './datetime';
 import { activeTag, dateLabel, monthName, weekdayName } from './intl';
 import { getLocale } from './locale';
 import { deriveRegistrationState, REGISTRATION_NOT_OPEN_YET, REGISTRATION_OPEN } from './matchRegistration';
@@ -79,10 +79,10 @@ const hasKickoff = (value) => Boolean(value) && !/^\d{4}-\d{2}-\d{2}$/.test(Stri
 const WEEKDAY_TIME = { weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
 
 function localParts(value) {
-  const at = new Date(value);
+  const at = groupWallClock(value);
   if (Number.isNaN(at.getTime())) return null;
-  // No timeZone option, on purpose: a kick-off is one instant shown in the
-  // viewer's own zone, the same rule as formatDateTimeShort in datetime.js.
+  // On the group's clock (its city's zone), the same rule as
+  // formatDateTimeShort in datetime.js.
   return new Intl.DateTimeFormat(activeTag(), WEEKDAY_TIME).formatToParts(at);
 }
 
@@ -122,12 +122,12 @@ export function kickoffLabel(scheduledAt) {
 
 // When sign-ups open, as the « not open yet » block reads it: the day
 // (« Sat 6 Sep ») and the clock (« 12:00 ») apart, so the clock can take the
-// accent. Both are in the viewer's own zone, 24-hour. null when the opening
+// accent. Both are on the group's clock, 24-hour. null when the opening
 // has no usable time — a bare day, or nothing parseable — and the block then
 // says only that sign-ups are not open yet.
 export function signupOpensLabel(opensAt) {
   if (!hasKickoff(opensAt)) return null;
-  const at = new Date(opensAt);
+  const at = groupWallClock(opensAt);
   if (Number.isNaN(at.getTime())) return null;
   const day = dateLabel(at, { weekday: 'short', day: 'numeric', month: 'short' },
     () => t('date.hero', { weekday: weekdayName(at), day: at.getDate(), month: monthName(at) }));
@@ -153,7 +153,7 @@ export function signupOpensInMs(match, nowMs) {
 export function weekdayTimeLabel(scheduledAt) {
   const time = kickoffLabel(scheduledAt);
   if (!time) return '';
-  if (getLocale() !== 'en') return dateLabel(scheduledAt, WEEKDAY_TIME);
+  if (getLocale() !== 'en') return dateLabel(groupWallClock(scheduledAt), WEEKDAY_TIME);
   const parts = localParts(scheduledAt);
   const weekday = parts && parts.find((part) => part.type === 'weekday');
   return weekday ? t('date.weekdayTime', { weekday: weekday.value, time }) : time;
@@ -174,14 +174,14 @@ export function placesLeft(match, confirmedCount) {
 }
 
 // When the vote closes, as read in « vote open until … ». A scheduled match
-// closes 24 hours after kick-off, at a clock time in the viewer's zone
+// closes 24 hours after kick-off, at a clock time on the group's clock
 // (« 27 Nov 19:45 »); one without a kick-off is open through the day after
 // its Date (« 4 Sep midnight »). See motmVotingDeadlineMs.
 export function voteDeadlineLabel(match) {
   const deadline = motmVotingDeadlineMs(match);
   if (Number.isNaN(deadline)) return '';
   if (hasKickoff(match.ScheduledAt)) {
-    const at = new Date(deadline);
+    const at = groupWallClock(deadline);
     const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
     return dateLabel(at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
       () => t('date.deadline', { day: at.getDate(), month: monthName(at), time }));

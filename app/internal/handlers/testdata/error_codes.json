@@ -25,6 +25,8 @@
   "creator_on_unscheduled_match": "cannot auto-register the creator on an unscheduled match",
   "email_already_used": "email already in use",
   "email_required": "email must not be empty",
+  "group_city_not_found": "this city is not in the list",
+  "group_city_required": "choose the group's city",
   "group_creation_failed": "unable to create the group",
   "group_description_too_long": "description must be at most 1000 characters",
   "group_details_save_failed": "could not save group details",
