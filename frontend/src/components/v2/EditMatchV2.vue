@@ -117,12 +117,18 @@
         <section class="sec">
           <div class="sec-head"><h2>{{ $t('edit.signups.waitingList') }}</h2></div>
           <p class="note">{{ $t('edit.teams.waitingNote') }}</p>
-          <div v-for="entry in waiting" :key="entry.PlayerID" class="wait-row">
-            <div>
-              <div class="who">{{ entry.Name }}</div>
-              <div class="meta">{{ $t('edit.teams.waitingMeta', { n: entry.Position }) }}</div>
+          <template v-for="player in waitingReserve" :key="player.ID">
+            <button class="p-row wait-pick" :class="{ 'is-picked': pickedId === player.ID, 'has-tag': tagOf(player) }" type="button" :data-player="player.ID"
+              aria-haspopup="menu" :aria-expanded="pickedId === player.ID ? 'true' : 'false'" @click="pick(player)">
+              <span class="pos">{{ posLabel(player) }}</span>
+              <span class="nm">{{ player.Name }}</span>
+              <span v-if="tagOf(player)" class="pos-tag">{{ tagOf(player) }}</span>
+            </button>
+            <div v-if="pickedId === player.ID" class="move-menu" role="menu" :aria-label="$t('edit.teams.moveTo', { name: player.Name })" @keydown="onMenuKey">
+              <button v-for="dest in destinations" :key="dest.key" class="move-opt" role="menuitem" type="button" @click="assign(dest.index)">{{ dest.label }}</button>
             </div>
-          </div>
+          </template>
+          <p v-if="!waitingReserve.length" class="note">{{ $t('edit.signups.noWaiting') }}</p>
           <div class="actions">
             <button class="btn btn-ghost" type="button" @click="toggleGuests">{{ $t('edit.teams.addGuest') }}</button>
           </div>
@@ -321,6 +327,15 @@ export default {
       });
       return rows;
     },
+    // The waiting list, minus whoever the admin already put on a team: when a
+    // confirmed player drops out at the last minute, the next one can take
+    // their place without reopening sign-ups.
+    waitingReserve() {
+      const placed = new Set(this.teamPlayers.flat().map((player) => player.ID));
+      return this.waiting
+        .filter((entry) => !placed.has(entry.PlayerID))
+        .map((entry) => this.materialize({ ID: entry.PlayerID, Name: entry.Name, Position: entry.Position }));
+    },
     bothSides() {
       return this.teamPlayers[0].length > 0 && this.teamPlayers[1].length > 0;
     },
@@ -381,14 +396,16 @@ export default {
       if (this.teamsSaved) return 'score';
       return this.signupsClosed ? 'teams' : null;
     },
-    // The same rule as the next step's colour: Teams opens once sign-ups are
-    // closed, Score and goals once the teams are saved. Until then a step
-    // stays in place, greyed and inert.
+    // Teams can be adjusted at any time, sign-ups open or closed, before or
+    // after kick-off: a player who doesn't turn up is replaced without
+    // reopening the list. Score and goals opens once the teams are saved.
+    // The next step to do (orange) still follows the usual order: teams once
+    // sign-ups are closed.
     stepItems() {
       return [
         { key: 'signups', n: 1, label: this.$t('edit.steps.signups') },
-        { key: 'teams', n: 2, label: this.$t('edit.steps.teams'), inactive: !this.signupsClosed },
-        { key: 'score', n: 3, label: this.$t('edit.steps.score'), inactive: !this.signupsClosed || !this.teamsSaved },
+        { key: 'teams', n: 2, label: this.$t('edit.steps.teams') },
+        { key: 'score', n: 3, label: this.$t('edit.steps.score'), inactive: !this.teamsSaved },
       ].map((item) => ({ ...item, todo: this.progress === item.key && !item.inactive }));
     },
     sizeCount() {
@@ -401,17 +418,20 @@ export default {
       if (!this.pickedId) return null;
       return this.teamPlayers.flat().find((player) => player.ID === this.pickedId)
         || this.reserve.find((player) => player.ID === this.pickedId)
+        || this.waitingReserve.find((player) => player.ID === this.pickedId)
         || null;
     },
     // Where the picked player can go: the two teams and the reserve, minus
-    // where they already are. All alike; none is a default.
+    // where they already are. All alike; none is a default. A player on the
+    // waiting list goes back there rather than to the reserve.
     destinations() {
       if (!this.picked) return [];
       const here = this.teamOf(this.picked.ID);
+      const isWaiting = this.waiting.some((entry) => entry.PlayerID === this.picked.ID);
       return [
         { key: 'team-0', index: 0, label: this.teamName(0) },
         { key: 'team-1', index: 1, label: this.teamName(1) },
-        { key: 'reserve', index: null, label: this.$t('edit.teams.reserve') },
+        { key: 'reserve', index: null, label: isWaiting ? this.$t('edit.signups.waitingList') : this.$t('edit.teams.reserve') },
       ].filter((dest) => dest.index !== here);
     },
     draftTeams() {

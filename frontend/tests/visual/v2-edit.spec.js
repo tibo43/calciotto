@@ -302,30 +302,79 @@ test.describe('design v2 admin editing', () => {
     });
   }
 
-  // Teams opens once sign-ups are closed, Score and goals once the teams are
-  // saved: until then they stay greyed, aria-disabled and inert.
+  // Teams can be adjusted at any time, sign-ups open included; Score and
+  // goals opens once the teams are saved, greyed, aria-disabled and inert
+  // until then.
   for (const [stage, match] of [
     ['not open yet', () => closedMatch({ RegistrationsClosedAt: undefined, RegistrationOpensAt: '2026-09-05T12:00:00+02:00' })],
     ['open', STAGES.open],
   ]) {
-    test(`steps, sign-ups ${stage}, teams and score inactive`, async ({ page }) => {
+    test(`steps, sign-ups ${stage}, teams open and score inactive`, async ({ page }) => {
       const { unstubbed } = await openEdit(page, EDIT, { match: match() });
-      for (const name of ['2 Teams', '3 Score and goals']) {
-        const item = page.getByRole('button', { name });
-        await expect(item).toHaveAttribute('aria-disabled', 'true');
-        await expect(item).toHaveClass(/is-inactive/);
-        await item.click({ force: true });
-        await expect(page).toHaveURL(new RegExp(`/matches/${ID}/edit$`));
-      }
+      const score = page.getByRole('button', { name: '3 Score and goals' });
+      await expect(score).toHaveAttribute('aria-disabled', 'true');
+      await expect(score).toHaveClass(/is-inactive/);
+      await score.click({ force: true });
+      await expect(page).toHaveURL(new RegExp(`/matches/${ID}/edit$`));
+      const teams = page.getByRole('button', { name: '2 Teams' });
+      await expect(teams).not.toHaveAttribute('aria-disabled', 'true');
       await expect(page.locator('.step-i.is-todo')).toHaveCount(0);
+      await teams.click();
+      await expect(page).toHaveURL(/step=teams/);
+      await expect(page.getByRole('button', { name: 'Split automatically' })).toBeVisible();
       expectEverythingStubbed(unstubbed);
     });
   }
 
+  // A confirmed player doesn't turn up: once the teams are saved, the admin
+  // swaps them for the first player on the waiting list, sign-ups still
+  // closed, and saves.
+  test('teams, a player on the waiting list replaces an absent one', async ({ page }) => {
+    const confirmed = registrations.filter((entry) => !entry.IsWaiting);
+    const base = closedMatch();
+    const match = {
+      ...base,
+      Teams: base.Teams.map((team, index) => ({
+        ...team,
+        Players: confirmed.filter((_, at) => at % 2 === index)
+          .map((entry) => ({ ID: entry.PlayerID, Name: entry.Name, GoalNumber: 0, OwnGoals: 0 })),
+      })),
+    };
+    const { unstubbed } = await openEdit(page, `${EDIT}?step=teams`, { match });
+    let saved = null;
+    await page.route(`**/matches/${ID}`, async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      saved = route.request().postDataJSON();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(saved) });
+    });
+    const absent = match.Teams[0].Players[0];
+    const firstWaiting = registrations.find((entry) => entry.IsWaiting);
+
+    await page.locator('.compose-col').nth(1).locator('.p-row', { hasText: absent.Name }).click();
+    await page.getByRole('menu', { name: `Move ${absent.Name} to` }).getByRole('menuitem', { name: 'Reserve' }).click();
+
+    const waitingRow = page.locator('.wait-pick', { hasText: firstWaiting.Name });
+    await waitingRow.click();
+    const menu = page.getByRole('menu', { name: `Move ${firstWaiting.Name} to` });
+    await expect(menu.getByRole('menuitem')).toHaveText([match.Teams[0].Name, match.Teams[1].Name]);
+    await menu.getByRole('menuitem', { name: match.Teams[0].Name }).click();
+    await expect(page.locator('.wait-pick', { hasText: firstWaiting.Name })).toHaveCount(0);
+    await expect(page.locator('.compose-col').nth(1).locator('.p-row', { hasText: firstWaiting.Name })).toHaveCount(1);
+    await expect(page.locator('.compose-col').first().locator('.p-row', { hasText: absent.Name })).toHaveCount(1);
+    await expect(page).toHaveScreenshot('v2-edit-teams-waiting-swap.png', { fullPage: true });
+
+    await page.getByRole('button', { name: 'Confirm the teams' }).click();
+    await expect.poll(() => saved).not.toBeNull();
+    const ids = saved.Teams[0].Players.map((player) => player.ID);
+    expect(ids).toContain(firstWaiting.PlayerID);
+    expect(ids).not.toContain(absent.ID);
+    expectEverythingStubbed(unstubbed);
+  });
+
   test('steps, a link to a step not open yet shows the last open one', async ({ page }) => {
     const { unstubbed } = await openEdit(page, `${EDIT}?step=score`, { match: STAGES.open() });
-    await expect(page.getByRole('button', { name: '1 Sign-ups' })).toHaveAttribute('aria-current', 'step');
-    await expect(page).toHaveURL(new RegExp(`/matches/${ID}/edit$`));
+    await expect(page.getByRole('button', { name: '2 Teams' })).toHaveAttribute('aria-current', 'step');
+    await expect(page).toHaveURL(/step=teams/);
     expectEverythingStubbed(unstubbed);
   });
 
